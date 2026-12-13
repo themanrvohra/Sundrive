@@ -16,10 +16,14 @@ function record(n,instances=1){
  let stage=vars.lightPass?'shadow':vars.capturing?'reflection':'view'
  stats[stage]=(stats[stage]||0)+n*instances/3
 }
+const slow=process.argv.includes('--slow-link')
+let programs=0
 const gl=new Proxy({
+ createProgram:()=>++programs,
+ useProgram:p=>assert.strictEqual(p,1),
  TEXTURE0:0,NO_ERROR:0,FRAMEBUFFER_COMPLETE:100,
- getParameter:()=>16384,getExtension:()=>null,getError:()=>0,
- checkFramebufferStatus:()=>100,getProgramParameter:()=>true,getShaderParameter:()=>true,
+ getParameter:()=>16384,getExtension:k=>slow&&k==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:91}:null,getError:()=>0,
+ checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p===1;assert.strictEqual(p,1);return true},getShaderParameter:()=>true,
  createFramebuffer:()=>({}),createTexture:()=>({}),createBuffer:()=>({length:0}),
  bindFramebuffer:(_,v)=>fb=v,framebufferTexture2D:(a,b,c,t)=>fb.attached=t,
  activeTexture:i=>active=i,bindTexture:(_,v)=>textures[active]=v,
@@ -53,6 +57,7 @@ const run=code.slice(0,code.indexOf('let row=0')).replace('const $=id=>','const 
 w=1360;h=780;f=h;clock=1;frameDt=.017;let steps=[]
 hardware=await graphics(async(label,n)=>steps.push(n),true)
 assert(steps.filter(n=>n===94).length>=8)
+assert(!steps.includes(88)&&steps.length<160)
 assert(steps[0]===87&&steps.at(-1)===97)
 assert(steps.every((n,i)=>!i||n>=steps[i-1]))
 console.log('GPU setup yields',steps.length)

@@ -48,7 +48,7 @@ function releaseGPU(){
 if(!safeStart){
  try{
   try{sessionStorage.setItem(bootKey,'pending')}catch{}
-  const compact=low||matchMedia('(pointer:coarse)').matches&&!ultra||globalThis.navigator?.deviceMemory<=4
+  const compact=matchMedia('(pointer:coarse)').matches&&!ultra||globalThis.navigator?.deviceMemory<=4
   hardware=await graphics(async(label,progress)=>{
    if(safeStart)throw Error('Safe mode requested')
    $('load').style.setProperty('--progress',progress+'%')
@@ -71,10 +71,12 @@ $('gpu').addEventListener('webglcontextlost',e=>{
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=0x1264f5,paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
 function resize(){
- let cap=hardware?balanced?2450000:superUltra?16600000:ultra?11600000:5500000:low?320000:balanced?720000:superUltra?3220000:ultra?2240000:1600000
- let k=min(low?.74:superUltra?max(hardware?2:1.5,min(3,devicePixelRatio)):ultra?max(hardware?1.62:1.25,min(2.5,devicePixelRatio)):max(hardware?1.12:1,min(2,devicePixelRatio)),sqrt(cap/(innerWidth*innerHeight)))
- k*=renderScale*autoRatio
- if(!hardware)k=min(k,sqrt(min(cap,3100000)/(innerWidth*innerHeight)))
+ // Budget in actual pixels. Avoid multiplying desktop resolution by
+ // supersampling and device pixel ratio before the first frame.
+ const cap=hardware?(low?1550000:balanced?2073600:superUltra?5300000:ultra?3600000:2560000)
+                   :(low?410000:balanced?500000:superUltra?860000:ultra?720000:610000)
+ const density=hardware?(low?1.34:balanced?1.6:superUltra?2.5:2):1.25
+ const k=min(max(1,min(devicePixelRatio||1,density)),sqrt(cap/(innerWidth*innerHeight)))*renderScale*autoRatio
  w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
 }
 addEventListener('resize',resize)
@@ -86,10 +88,18 @@ function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true){
  for(let id of ['balanced','lo','hi','ultra','super']){
   $(id).classList.toggle('active',id===level);$(id).setAttribute('aria-pressed',id===level)
  }
- $('renderLabel').textContent=(hardware?'GPU':'Software')+' • '+(balanced?'Adaptive resolution, extended view and live reflections':low?'Reduced distance and resolution':superUltra?'Full distance, soft shadows, enhanced materials and '+(hardware?'768':'448')+' px reflections every frame':ultra?'Maximum distance, supersampling and full-rate reflections':'Extended view and live reflections')
+ $('renderLabel').textContent=hardware?('WebGL 2 • '+(low?'Sharp roads and lighter scenery':balanced?'Adaptive resolution and live reflections':ultra?'Extended view, soft shadows and high detail':'Extended view and live reflections')):
+  'Software rendering • Reduced detail and resolution to keep controls responsive.'
+ $('retryGPU').hidden=!!hardware
  resize()
 }
 quality(low,ultra,superUltra,balanced,false)
+$('retryGPU').onclick=()=>{
+ const url=new URL(location.href);url.searchParams.delete('safe')
+ try{sessionStorage.removeItem(bootKey)}catch{}
+ if(url.href===location.href)location.reload()
+ else location.replace(url.href)
+}
 $('balanced').onclick=()=>quality(false,false,false,true)
 $('lo').onclick=()=>quality(true);$('hi').onclick=()=>quality(false);$('ultra').onclick=()=>quality(false,true)
 $('super').onclick=()=>quality(false,true,true)
@@ -927,17 +937,14 @@ let probeSerial=0,glassEnd=0,probeX=0,probeZ=0,probeTime=0,probeFlags=-1,frameDt
 function updateProbe(){
  let flags=climate*1024+2*traffic+4*walkers+64*low+128*ultra+256*superUltra+(hardware?512:0),dist=hypot(probeX-x,probeZ-z)
  let all=dist>16||probeFlags!==flags
- if(typeof balanced!=="undefined"&&balanced&&!all&&dist<.12&&clock-probeTime<.05)return
+ if(!all&&dist<.12&&clock-probeTime<(hardware?.065:.18))return
  if(low&&!all&&dist<.48&&clock-probeTime<.065)return
  probeFlags=flags;probeX=x;probeZ=z;probeTime=clock
  if(!hardware){
-  if(balanced&&!all){
-   // The two principal directions share priority with the sides over four frames.
-   let axis=(round(yaw*2/PI)+4000)%4
-   for(let j of [0,[1,2,3][probeSerial%3]])E.capture((axis+j)%4,x,z,dynamicStart,glassEnd,+rain)
-  }
-  else if(!low||all)for(let j=0;j<4;j++)E.capture(j,x,z,dynamicStart,E.size(),+rain)
-  else for(let j=0;j<2;j++)E.capture((probeSerial*2+j)%4,x,z,dynamicStart,E.size(),+rain)
+  // Refresh all faces after a teleport. Reuse the other directions
+  // between frames while driving instead of redrawing four city views.
+  if(all)for(let j=0;j<4;j++)E.capture(j,x,z,dynamicStart,glassEnd,+rain)
+  else E.capture(probeSerial%4,x,z,dynamicStart,glassEnd,+rain)
  }
  probeSerial++
 }
@@ -993,7 +1000,7 @@ function paintScene(){
  for(let i=0;i<4;i++)E.tireRoll(i,sin(wheelRoll[i]),cos(wheelRoll[i]))
  E.suspensionPose(liftAt[0]-curb,liftAt[1]-curb,liftAt[2]-curb,liftAt[3]-curb,(carModelInfo.width||1.04)-.13,axle?.414:.363,curbRoll,curbPitch)
  let sunAngle=(islandHour-6)*PI/12
- E.conditionsNow(+(!hardware&&balanced),surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin(sunAngle),cos(sunAngle),+(speed<-.16),clock%.72<.36?turnSwitch:0)
+ E.conditionsNow(+!hardware,surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin(sunAngle),cos(sunAngle),+(speed<-.16),clock%.72<.36?turnSwitch:0)
  E.speedo(round(abs(speed)*2.237));E.elevation(hop+curb+E.ground(z));let turn=.81*Math.tanh(steering*4.8);E.helm(sin(turn),cos(turn))
  E.lamps(+headlight());E.atmosphere(renderClimate(),glassShade,cam===2?1:0);E.settings(clock,+(surfaceFilm>.18),superUltra?3:ultra?2:+low,lights(0),lights(1),roll+shock,dive+punch,sin(spin),cos(spin),sin(steering),cos(steering),models[vehicle].wb,models[vehicle].cab??(vehicle>=4?0:vehicle))
  dashUpdate();updateProbe()
@@ -1001,7 +1008,7 @@ function paintScene(){
   ctx.clearRect(0,0,w,h)
   hardware(X,up,Z,A,B,C,D,mode,isBraking)
  }else{
- let sea=nearSea(A,B)?min((superUltra?940:ultra?636:420)/w,720/h):0
+ let sea=nearSea(A,B)?min((superUltra?428:ultra?380:314)/w,320/h):0
  E.planar(round(w*sea),round(h*sea),f*sea,X,up,Z,A,B,C,D,dynamicStart,glassEnd)
  let p=E.render(w,h,f,X,up,Z,A,B,C,D,x,z,sin(yaw),cos(yaw),paint,...carRanges[vehicle],dynamicStart,mode,isBraking,glassEnd)
  if(!frame)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,p,w*h*4),w,h)
@@ -1030,7 +1037,7 @@ function paintScene(){
   }
   ctx.globalCompositeOperation='source-over'
  }
- if(climate>=5&&!low&&(hardware||!balanced)){
+ if(climate>=5&&!low&&hardware){
   const b=bloom.getContext('2d')
   b.filter='brightness(1.24) contrast(2.1)';b.drawImage(hardware?$('gpu'):canvas,0,0,bloom.width,bloom.height)
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=climate===5?.127:.26-.036*cityExposure()
@@ -1282,12 +1289,13 @@ function driveFrame(t){
  // Let the atlas own painting and the frame budget while driving is paused.
  if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
- if(balanced&&!paused&&dt>0&&!document.hidden){
+ if(!paused&&dt>0&&!document.hidden&&lastPaint){
   budgetFrames++;budgetTime+=dt
-  if(budgetTime>1.65){
+  if(budgetTime>.88&&budgetFrames>=5){
    let avg=budgetTime/budgetFrames,prev=autoRatio
-   if(avg>.026)autoRatio=max(hardware?.72:.62,autoRatio-(avg>.072?.155:.07))
-   else if(avg<.018)autoRatio=min(1,autoRatio+.035)
+   const floorRatio=hardware?(low?.85:balanced?.78:.73):(low?.84:.72)
+   if(avg>(hardware?.036:.069))autoRatio=max(floorRatio,autoRatio-(avg>.066?.14:.065))
+   else if(avg<(hardware?.022:.039))autoRatio=min(1,autoRatio+.04)
    if(prev!==autoRatio)resize()
    budgetFrames=budgetTime=0
   }

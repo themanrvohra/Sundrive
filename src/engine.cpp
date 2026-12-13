@@ -178,7 +178,7 @@ extern "C" void instance(int first,int last,float x,float z,float s,float c){
 }
 extern "C" void rewind(int n){count=n;}
 extern "C" void settings(float t,int wet,int low,int ns,int ew,float roll,float pitch,float ss,float cc,float ws,float wc,float wb,int model){
- clockTime=t;rain=wet;lean=low==1;ultra=low>=2;maxed=low==3;PS=maxed?448:ultra?320:lean?128:192;signalState[0]=ns;signalState[1]=ew;bodyRoll=roll;bodyPitch=pitch;spinS=ss;spinC=cc;wheelS=ws;wheelC=wc;wheelBase=wb;which=model;
+ clockTime=t;rain=wet;lean=low==1;ultra=low>=2;maxed=low==3;PS=adaptive?(maxed?192:ultra?160:lean?96:128):maxed?448:ultra?320:lean?128:192;signalState[0]=ns;signalState[1]=ew;bodyRoll=roll;bodyPitch=pitch;spinS=ss;spinC=cc;wheelS=ws;wheelC=wc;wheelBase=wb;which=model;
 }
 extern "C" unsigned short *atlas(){return depths;}
 inline U fetch(int id,int lod,float u,float v){
@@ -551,7 +551,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   if(mat&2097152)lod=0;
   U s=fetch(id,lod,t.x,t.y);
   
-  c=(maxed&&z<74&&!(mat&1024)?filtered(id,lod,t.x,t.y):un(s))*tint*(1/255.f);if(mat&1024)c=c*(.76f+float(s>>24)*.0015f);
+  c=(maxed&&!adaptive&&z<74&&!(mat&1024)?filtered(id,lod,t.x,t.y):un(s))*tint*(1/255.f);if(mat&1024)c=c*(.76f+float(s>>24)*.0015f);
  }
  if(mat&65536)return c;
  if(mat&2048){
@@ -559,14 +559,14 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   float wave=(un(fetch(1,1,p.x*.012f+a,p.z*.099f)).x-116)*.0011f;
   float wave2=(un(fetch(1,1,p.z*.018f-a,p.x*.113f+a)).x-116)*.0008f;
   V n=V{wave,1,wave2}.unit(),r=d-n*(2*n.dot(d));r.y=absf(r.y);
-  V col=trace(p,r);
+  V col;
   if(seaW>0&&face<0){
    V v=camera(p);
    float u=(.5f+F*v.x/(W*v.z)+wave*.026f)*seaW;
    float q=(.5f+F*v.y/(H*v.z)+wave2*.076f)*seaH;
    int i=lo(seaW-1,hi(0,u)),j=lo(seaH-1,hi(0,q));
    col=un(mirrorSea[j*seaW+i]);
-  }
+  }else col=trace(p,r);
   float contrast=sat(1-absf(z)*.0021f);col=mix(sky(V{d.x,.015f,d.z}.unit(),false)*.66f,col,contrast);
   float sunSpot=1/(.001f+sq(r.x-sun.x)+sq(r.y-sun.y)+sq(r.z-sun.z));
   if(climate>=6)return mix({6,15,31},col,.47f);
@@ -718,6 +718,8 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
   }
   a.p=camera(a.p);b.p=camera(b.p);c.p=camera(c.p);
   if(hi(a.p.z,hi(b.p.z,c.p.z))<.09f)continue;
+  if(a.p.y*F>L*a.p.z&&b.p.y*F>L*b.p.z&&c.p.y*F>L*c.p.z)continue;
+  if(a.p.y*F< -L*a.p.z&&b.p.y*F< -L*b.p.z&&c.p.y*F< -L*c.p.z)continue;
   if(a.p.x*F < -K*a.p.z && b.p.x*F < -K*b.p.z && c.p.x*F < -K*c.p.z)continue;
   if(a.p.x*F > K*a.p.z && b.p.x*F > K*b.p.z && c.p.x*F > K*c.p.z)continue;
   constexpr float near=.09f;
@@ -748,10 +750,10 @@ static int nextDraw[74000];
 static int propLinks[65000];
 static void scenery(bool probeView){
  int bins[80]={};
- const float threshold=probeView?70:lean?69:adaptive?42:maxed?9:ultra?15:28;
+ const float threshold=probeView?94:lean?75:adaptive?(ultra?43:58):maxed?9:ultra?15:28;
  for(int i=0;i<numProps;i++){
   auto &o=props[i];V d=camera({o.x,o.h+o.elev,o.z});float r=o.r;
-  if(d.z< -r||d.z>(probeView?(maxed?206:ultra?152.f:lean?72.f:108.f):o.range<0?-o.range*(lean?.52f:maxed?1.52f:1):lean?lo(355,o.range):ultra?hi(o.range,maxed?2850:2100):o.range)+r||absf(d.x)>K/F*hi(0,d.z)+r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+r*(1+L/F))continue;
+  if(d.z< -r||d.z>(probeView?(adaptive?72.f:maxed?206:ultra?152.f:lean?72.f:108.f):o.range<0?-o.range*(lean?.52f:maxed?1.52f:1):lean?lo(355,o.range):ultra?hi(o.range,maxed?2850:2100):o.range)+r||absf(d.x)>K/F*hi(0,d.z)+r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+r*(1+L/F))continue;
   int slot=lo(79,hi(0,d.z*.13f));
   propLinks[i]=bins[slot];bins[slot]=i+1;
  }
@@ -811,7 +813,8 @@ extern "C" void capture(int f,float x,float z,int begin,int end,int wet){
  memset(dep,0,W*H*4);
  for(int i=0;i<nGroup;i++){
   auto &g=groups[i];V d=camera(g.p);
-  if(d.z< -g.r||d.z>(maxed?206:ultra?152:lean?71:96)+g.r||absf(d.x)>d.z+1.42f*g.r||absf(d.y)>d.z+1.42f*g.r)continue;
+  if(d.z< -g.r||d.z>(adaptive?76:maxed?206:ultra?152:lean?71:96)+g.r||absf(d.x)>d.z+1.42f*g.r||absf(d.y)>d.z+1.42f*g.r)continue;
+  if(adaptive&&d.z>g.lim+g.r)continue;
   draw(g.i,g.end,false);
  }
  if(end>begin)draw(begin,end,false);
@@ -892,7 +895,11 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
   auto&t=tris[owner[i]];float z=1/dep[i];
   return rgb(shade(eye+r*z,params[i]*z,t.tint,t.mat,z,r,mipLevel[i]));
  };
+ // Shade even rows first. Reconstruct interior samples vertically only
+ // where both neighbours belong to this exact triangle. Preserve thin
+ // features, car panels and all silhouette edges at raster resolution.
  for(int j=0;j<H;j++){
+  if(adaptive&&(j&1)&&j+1<H)continue;
   V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
   int i=j*W,last=i+W;
   if((lean||adaptive)&&W>4){
@@ -906,6 +913,14 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
    }
   }
   for(;i<last;i++,r=r+step)pix[i]=sample(i,r);
+ }
+ if(adaptive)for(int j=1;j+1<H;j+=2){
+  V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
+  for(int i=j*W,last=i+W;i<last;i++,r=r+step){
+   bool same=dep[i]?dep[i-W]&&dep[i+W]&&owner[i-W]==owner[i]&&owner[i+W]==owner[i]&&!(tris[owner[i]].mat&(4096|2097152)):!dep[i-W]&&!dep[i+W];
+   if(same){U a=pix[i-W],b=pix[i+W];pix[i]=(a&b)+(((a^b)&0xfefefefeu)>>1);}
+   else pix[i]=sample(i,r);
+  }
  }
  __builtin_memcpy(glassData,pix,w*h*4);glassPass=true;
  if(mode!=1)draw(carStart,carEnd,true,mode==2);

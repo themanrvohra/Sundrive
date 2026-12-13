@@ -58,7 +58,7 @@ Balanced and higher WebGL settings use a second camera for wet reflections on fl
 
 Press J to open Explore. Crown Estates starts on Ocean View between the larger homes. Use the driveway entrances to see the patios and pools from behind the houses. Golf Club has two landscaped blocks west of the bridge. Ferry Pier faces the eastern deck. The six piers end at a safety rail. The short lanes through downtown blocks are drivable shortcuts outside GPS routing.
 
-Balanced adapts pixel resolution to sustained frame times while preserving the High draw distance. It also uses a smaller environment map. Ultra and Super Ultra retain full-rate reflection updates. Car contact shading uses a shared lighting texture. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
+All presets adapt resolution to sustained frame times. Performance targets a sharp image with a smaller draw distance. High and above limit total pixel count and refresh parts of the environment map each frame. Use Restart with GPU in settings to leave Safe Mode. Car contact shading uses a shared lighting texture. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
 
 ## Supercars
 
