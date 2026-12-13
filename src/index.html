@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<!--
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
+<head>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,@src/icon.svg">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sundrive">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#181623"><title>Sundrive — Pacifica Island</title>
+<style>
+@font-face{font-family:Sport;src:url(data:font/ttf;base64,@src/sport.ttf)}
+@font-face{font-family:Inter;src:url(data:font/ttf;base64,@src/inter.ttf)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none}
+body{margin:0;color:white;background:#16151c;overflow:hidden;user-select:none;font:14px Inter,Arial,sans-serif;--pad:clamp(20px,2.7vw,54px);--dial:clamp(160px,min(15vw,24vh),244px);--gold:#ffac37}
+#gpu,#screen,#shade,#pausePane,#load{position:fixed;inset:0;width:100%;height:100%}
+#screen{cursor:grab}#screen:active{cursor:grabbing}
+#shade{pointer-events:none;background:linear-gradient(#14132650,transparent 18%,transparent 68%,#07091773),radial-gradient(ellipse at center,transparent 48%,#160e2029 100%)}
+.brand{position:absolute;left:var(--pad);top:calc(var(--pad)*.85);display:flex;align-items:center;gap:10px;filter:drop-shadow(0 2px 9px #08071370)}
+.brand strong{font:oblique 34px Sport,Impact,sans-serif;letter-spacing:1.15px;transform:scaleX(1.16);transform-origin:left}
+.brand svg{width:49px;height:37px}
+nav{position:absolute;display:flex;top:calc(var(--pad)*.8);right:var(--pad);gap:12px}
+button{border:1px solid #ffffff40;background:#11101d99;color:white;font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;box-shadow:0 3px 14px #17152a17}
+button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85}
+nav button,#close{width:46px;height:46px;backdrop-filter:blur(10px)}
+button:hover{background-color:#242331dd;border-color:white}button:active,.down{background-color:#ec8628bf!important}
+#navMap{position:absolute;left:var(--pad);bottom:var(--pad);display:flex;align-items:center;flex-direction:column;gap:12px;pointer-events:none;filter:drop-shadow(0 3px 5px #06061066)}
+#map{width:calc(var(--dial)*.92);height:calc(var(--dial)*.92)}
+#area{display:flex;gap:6px;align-items:center;font-size:13px;text-shadow:0 1px 3px #101023;letter-spacing:1.7px;text-transform:uppercase}
+#area svg{fill:var(--gold);height:16px}
+#instruments{position:absolute;bottom:calc(var(--pad)*.64);right:calc(var(--pad)*.83);width:calc(var(--dial)*1.17);aspect-ratio:1;filter:drop-shadow(0 4px 8px #1511206e);pointer-events:none}
+#rpm{width:100%;height:100%}
+#readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;container-type:inline-size}
+#speed{font:40cqw/.95 Sport,sans-serif;letter-spacing:-.018em;text-shadow:0 3px 17px #1b0d1940;padding-right:.045em}
+#mph{font:7cqw Inter;letter-spacing:.18em;margin:3.5% 0 0 2%;color:#ffffffdc}
+#gear{font:10cqw/1 Sport;text-align:center;color:var(--gold);position:absolute;bottom:10%;left:45%;width:10%}
+#hint{position:absolute;bottom:calc(var(--pad)*1.02);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:24px;font-size:13px;text-shadow:0 2px 5px #10071799;transition:opacity .8s;white-space:nowrap}
+#hint span{display:flex;align-items:center;gap:4px}
+kbd{font:12px Inter;display:inline-flex;align-items:center;justify-content:center;height:25px;min-width:25px;padding:0 6px;border:1px solid #ffffff8a;border-radius:5px;background:#1e1e2d5c;box-shadow:0 1px 1px #0003}
+kbd:last-of-type{margin-right:5px}
+#pausePane,#load{display:grid;place-items:center;z-index:2;background:#12112075;backdrop-filter:blur(12px)}
+#load{background:radial-gradient(ellipse at 50% 120%,#c6612e,#442b3c 43%,#151729 82%);letter-spacing:3px;color:#ffbd68;text-align:center}
+#load strong{display:block;font:oblique clamp(40px,8vw,83px) Sport;color:white;letter-spacing:2px;margin-bottom:18px}
+#load small{font-size:11px}
+#load i{display:block;margin:17px auto;height:3px;background:#fff2;overflow:hidden;border-radius:5px}
+#load i:before{content:"";display:block;width:var(--progress,7%);height:100%;border-radius:5px;background:linear-gradient(90deg,#ff6d28,#ffcf62);transition:width .33s}
+@keyframes slideIn{from{transform:translateX(0)}to{transform:translateX(94%)}}
+[hidden]{display:none!important}
+.panel{width:min(410px,92vw);padding:28px;border-radius:24px;background:linear-gradient(145deg,#242633f7,#10121dfc);box-shadow:0 22px 68px #0005;border:1px solid #ffffff30;max-height:94dvh;overflow:auto;touch-action:pan-y}
+.panel *{touch-action:pan-y}
+.row{display:flex;align-items:center;justify-content:space-between;gap:9px}
+h1{font:42px/1 Sport;margin:0;text-transform:uppercase}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:1.7px;color:#c1c2d1;margin:23px 0 12px}
+#colors button{width:36px;height:36px;border:2px solid #ffffff20}
+#colors button.active{outline:2px solid white;outline-offset:3px}
+.wide button,#resume{height:44px;flex:1;border-radius:11px;font-size:14px}
+#resume{margin-top:26px;background:var(--gold);color:#1a161b;width:100%;font-size:16px}
+.help{display:grid;grid-template-columns:1fr auto;line-height:2;color:#d9d8de}
+.help b{text-align:right;color:white}
+#touch{display:none}
+#races{display:grid;gap:6px}#races button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;text-align:left}#races small{color:#ffca79;font:600 11px system-ui}
+#eventHUD{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);background:#0e1421ed;color:white;padding:10px 19px;border-radius:10px;border-bottom:3px solid #ffbb52;text-align:center;pointer-events:none;white-space:nowrap;font:600 13px system-ui;font-variant-numeric:tabular-nums}
+#eventHUD strong{letter-spacing:1.5px;color:#ffcd79;display:block;margin-bottom:3px;text-transform:uppercase;font-size:12px}
+#eventHUD.chasing{border-color:#5596ff}#eventHUD.chasing strong{color:#8cc5ff}
+body:is(.inspect,.clean) #eventHUD{visibility:hidden}
+@media(max-width:960px){#eventHUD{top:69px;padding:6px 10px;font-size:11px}#eventHUD strong{font-size:10px}}
+#flash{position:absolute;top:16%;left:50%;transform:translateX(-50%);background:#131525b8;padding:11px 20px;border-radius:40px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+@media(max-width:850px){#hint{gap:12px;font-size:12px}#hint span:last-child{display:none}body{--dial:145px}}
+@media(pointer:coarse),(max-width:690px){
+ body{--pad:16px;--dial:min(28vw,18vh,145px)}
+ #touch{display:block}
+ #hint{display:none}
+ .brand{gap:6px}.brand strong{font-size:24px}.brand svg{width:36px}
+ nav button{width:39px;height:39px}nav{gap:7px}
+ #navMap{bottom:111px;gap:3px}#area{font-size:10px;letter-spacing:1px}
+ #instruments{bottom:108px}
+ .pad{position:absolute;display:flex;align-items:end;bottom:max(19px,env(safe-area-inset-bottom));gap:9px;left:var(--pad)}
+ .pad+ .pad{left:auto;right:var(--pad)}
+ .pad button{width:clamp(53px,15vw,78px);height:65px;border-radius:20px;background:#15152687;backdrop-filter:blur(6px)}
+ .pad svg{width:29px;height:29px}.pad #gas{height:81px;background:#e78a28aa}
+}
+@media(max-height:530px){body{--dial:88px;--pad:14px}#navMap{bottom:105px}#instruments{bottom:105px}#area{display:none}.panel{width:min(620px,94vw)}.help{display:none}h2{margin:15px 0 10px}#resume{margin-top:16px}.panel{padding:16px 25px}}
+#download{color:#e5e5f1;text-align:center;display:block;margin:16px auto 0;font:13px Inter;text-underline-offset:3px}
+#map{cursor:pointer;pointer-events:auto}
+#gpsPane{position:fixed;inset:0;display:grid;place-items:center;background:#13152285;backdrop-filter:blur(8px);z-index:3}
+.gps{width:min(510px,95vw);display:flex;flex-direction:column;height:92dvh}
+.gps .wide button{font-size:12px;line-height:1.2;padding:0 4px;min-width:0}
+.gps p{margin:8px 0 12px;color:#bacada}
+#atlas{width:100%;min-height:100px;flex:1;cursor:crosshair;border-radius:14px;margin:0 0 15px;touch-action:none}
+#exitGPS{width:36px;height:36px}
+#directions{position:absolute;left:var(--pad);top:calc(var(--pad) + 54px);padding:12px 16px;gap:17px;border-radius:12px;backdrop-filter:blur(12px)}
+#remaining{color:#ffbf54}
+#toggles button:before{content:'';width:7px;height:7px;border-radius:50%;background:#585e72;margin-right:7px}
+#toggles button[aria-pressed=true]:before{background:var(--gold)}
+nav button[aria-pressed=true],.panel button.active,#drive,#toggles button[aria-pressed=true]{background:#493726;color:#ffd18a;border-color:#efab49}
+.panel h2{margin:16px 0 9px}.panel{padding:21px 26px}
+#renderLabel{font:12px/1.45 Inter;color:#b2b9cd;margin:8px 0}
+.panel button:disabled{opacity:.4;cursor:default}
+details{margin-top:16px}summary{cursor:pointer;color:#e7e8ef}
+#resume{margin-top:14px}.panel .wide button{height:40px}
+@media(max-width:575px){.brand strong{display:none}nav{gap:6px}#directions{top:70px}.panel{padding:18px}.panel .wide button{font-size:12px}}
+@media(max-height:530px){.gps{padding:9px 17px}.gps h1{font-size:24px}.gps .wide button{font-size:12px;line-height:1.2;padding:0 4px;min-width:0}
+.gps p{margin:3px 0 5px}#atlas{margin-bottom:6px}.help{display:grid}}
+#status{position:absolute;bottom:calc(100% + 5px);left:0;width:100%;font:italic clamp(12px,1.4vw,18px) Sport;text-align:center;color:#ffbf63;text-shadow:0 2px 6px #111;letter-spacing:2px}
+#launchInfo{margin:11px 2px 0;color:#ffd39a;font-size:13px;line-height:1.4}
+#garage button{padding:2px 5px;line-height:1.08}
+#slide{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;width:51px;height:51px;font-size:12px;font-weight:bold}
+@media(pointer:coarse),(max-width:690px){#status{font-size:11px;letter-spacing:.75px}}
+@media(max-width:390px){#slide{bottom:78px;width:43px;height:43px;font-size:10px}}
+
+#pausePane .panel{width:min(785px,95vw);padding:22px 28px;scrollbar-width:thin;scrollbar-color:#6a6876 transparent}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+#skyModes,#modes{display:grid;grid-template-columns:repeat(3,1fr)}
+#skyModes button{gap:6px}
+#skyModes svg{width:18px;height:18px;stroke-width:1.6}
+#modes{grid-template-columns:1fr 1fr}
+#controlNote,#renderLabel{font:12px/1.5 Inter;color:#c6cade;margin:9px 0 0}
+#pausePane .wide button{font-size:13px}
+#pausePane .wide{gap:7px}
+#pausePane h2{margin:18px 0 9px}
+#pausePane #resume{margin-top:10px}
+#pausePane #download{margin-top:12px}
+#pausePane details{border-top:1px solid #ffffff20;padding-top:12px}
+@media(max-width:705px){
+ #pausePane .panel{width:min(438px,95vw);padding:18px}
+ .columns{grid-template-columns:1fr;gap:0}
+ #pausePane .wide button{font-size:12px}
+ #pausePane #resume{position:sticky;bottom:0;box-shadow:0 8px 10px #171722}
+ #skyModes button{gap:3px}
+}
+
+body.driver #instruments{height:44px;width:129px;background:#10121cd6;border:1px solid #ffffff36;border-radius:13px}
+body.driver #rpm,body.driver #hint{display:none}
+body.driver #readout{flex-direction:row;gap:9px}
+body.driver #gear{position:static;width:22px;font-size:24px;border-left:1px solid #ffffff50;padding-left:8px}
+body.driver #speed{font-size:30px}
+body.driver #mph{margin:0;letter-spacing:1px;font-size:11px}
+#service{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;background:#ffc369;color:#191517}
+#starts,#garage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#starts button,#garage button{width:100%;padding:2px}
+#tank{position:absolute;bottom:0;left:50%;width:62%;transform:translate(-50%,32%);background:#121825df;border:1px solid #fff4;border-radius:9px;padding:5px 8px;text-align:center;color:#9fe2ff;font:600 clamp(8px,.76vw,11px) Inter;letter-spacing:.055em;white-space:nowrap}
+body.driver #tank{bottom:calc(100% + 15px);width:100%}body.driver #status{bottom:calc(100% + 40px)}
+#tank i,#tank b{display:block;height:3px;border-radius:4px}
+#tank i{background:#fff2;margin-top:4px}#tank b{background:currentColor}#tank.firing{color:#ffb450}
+#zoom{margin:0 0 9px}#zoom button{height:32px}#boostNote{font:12px/1.45 Inter;color:#c6cade}
+@media(max-width:705px),(max-height:530px){#tank{width:83%}}
+#colors{gap:6px}#colors button{flex:1;aspect-ratio:1;width:auto;height:auto}
+#spec{margin:10px 0 0;color:#ffd295;font:12px Inter}
+#pausePane #garage button,#pausePane #starts button{font-size:12px;min-width:0;height:34px}
+body{--tray:min(440px,43vw)}
+#pausePane{background:none;backdrop-filter:none;place-items:stretch start;pointer-events:none}
+#pausePane .panel{width:var(--tray);max-height:100dvh;height:100dvh;border-radius:0;pointer-events:auto;padding:clamp(18px,2.4vw,32px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(141deg,#232634,#141824 52%,#14151e);border:0;border-right:1px solid #ffffff27;overflow:hidden}
+#pausePane h1{font-size:36px;font-style:italic}
+#tabs{border-bottom:1px solid #fff2;flex-shrink:0}
+#pausePane #tabs button{background:none;border:0;border-bottom:3px solid transparent;height:40px;box-shadow:none;border-radius:0;color:#abb0bc;font-weight:600}
+#pausePane #tabs button.active{color:#ffc168;border-color:#ffb442}
+#pages{overflow:auto;scrollbar-width:thin;flex:1;overscroll-behavior:contain;margin:0 -9px;padding:0 9px 12px}
+#pages section>*:first-child{margin-top:2px}
+#pages h2{margin:24px 0 11px;font:600 11px Inter;letter-spacing:1.8px}
+#pages p{font-size:12px;line-height:1.55}
+#pausePane #garage button,#pausePane #starts button{height:42px}
+#pausePane #angles button,#pausePane #cameras button{font-size:12px}
+#pages #colors{padding:5px}
+#pausePane #foot{border-top:1px solid #fff2;padding-top:16px;flex-shrink:0}
+#pausePane #resume{margin:0;font-size:14px;position:static;height:46px}
+#foot #reset{height:46px}
+.setting{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}
+.setting output{color:#ffc674}
+#pages input{width:100%;accent-color:#ffb543;touch-action:none;margin:12px 0}
+#pages .big{width:100%;height:43px;color:#ffbe59;margin-top:11px;border-radius:10px;font-weight:600}
+#touchBoost{position:absolute;left:50%;transform:translateX(-50%);bottom:78px;width:56px;height:42px;border-radius:13px;color:#a5e5ff;font-size:12px}
+body.inspect #gpu,body.inspect #screen,body.inspect #shade{transform:translateX(calc(var(--tray)*.5))}
+body:is(.inspect,.clean) :is(.brand,#hint,#navMap,#directions,#instruments,nav,#touch,#service){visibility:hidden}
+body.clean #touch{visibility:visible}
+#trace{position:fixed;top:calc(var(--pad) + 63px);right:var(--pad);width:211px;background:#101622d9;border:1px solid #fff3;border-radius:14px;padding:13px;backdrop-filter:blur(14px);font:600 11px Inter;font-variant-numeric:tabular-nums;pointer-events:none}
+#trace .row{justify-content:space-between;gap:4px}
+#traceMode{color:#88d7fc}
+#traceDist{font:italic 24px Sport}
+.traceBar{height:4px;border-radius:2px;background:#fff3;margin:10px 0 7px;overflow:hidden}
+#tracePedal{display:block;width:0;height:100%;background:#ff9954}
+#fps{position:fixed;left:50%;top:var(--pad);transform:translateX(-50%);background:#141c29c9;padding:8px 12px;font:600 11px Inter;font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:12px;pointer-events:none}
+@media(max-width:760px){#fps{top:auto;bottom:5px;font-size:9px;padding:3px}}
+body:is(.inspect,.clean) :is(#trace,#fps){visibility:hidden}
+@media(max-width:635px){#trace{top:128px;width:165px;padding:7px;font-size:9px}#traceDist{font-size:18px}}
+@media(max-height:520px){#trace{top:58px;padding:6px;width:166px;font-size:9px}#traceDist{font-size:17px}}
+#pausePane button:disabled{opacity:.45;cursor:default}
+#hubLabel{position:absolute;bottom:9%;left:calc(var(--tray) + 4%);pointer-events:none;font:italic clamp(36px,4.3vw,82px)/1 Sport;text-transform:uppercase;text-shadow:0 2px 10px #000a}
+#hubLabel small{display:block;font:600 11px Inter;letter-spacing:2px;color:#ffd189;margin:0 0 10px 4px}
+body:not(.inspect) #hubLabel{display:none}
+@media(max-width:900px){body{--tray:min(370px,49vw)}#pausePane .panel{padding:19px}}
+@media(max-width:705px){body{--tray:100vw}#pausePane .panel{padding:18px;gap:11px}#pausePane #garage button,#pausePane #starts button{height:35px}#hubLabel,#angles,#anglesTitle{display:none}body.inspect #gpu,body.inspect #screen,body.inspect #shade{transform:none}}
+@media(max-height:490px){#pausePane .panel{gap:8px;padding:10px 16px}#pausePane #foot{padding-top:8px}#pausePane #tabs button{height:32px}}
+#skyModes{grid-template-columns:1fr 1fr}
+#pausePane #leather button,#pausePane #alloy button{padding:0 2px;font-size:12px;min-width:0}
+#garage button:nth-child(n+13){order:-1;color:#ffd898;border-color:#ae8252}#garage button.active{background:#ffbf64;color:#171412;border-color:#ffdb92}#garage:before,#garage:after{grid-column:1/-1;font:bold 10px system-ui;letter-spacing:2px;color:#ead4af;padding:5px 0}#garage:before{content:"SUPERCARS";order:-2}#garage:after{content:"COLLECTION";order:-1}
+#skyModes #neon{grid-column:1/-1;background:#202836;color:#ffdeab;border:1px solid #dda56877}
+#skyModes #neon.active{background:#52391f;color:#ffdfaa;border-color:#ffbd66}
+#patrolNote,#cityNote{margin:8px 0;color:#bcc6d6;font-size:12px;line-height:1.45}
+body.manualPad #touch{display:block}
+body.noPad #touch{display:none}
+body.manualPad :is(#hint,.help){display:none}
+body.manualPad #navMap,body.analog #navMap{bottom:max(145px,calc(127px + env(safe-area-inset-bottom)))}
+body.manualPad #instruments{bottom:119px}
+#touch .pad{position:absolute;display:flex;align-items:end;bottom:max(17px,env(safe-area-inset-bottom));gap:9px;left:max(16px,env(safe-area-inset-left))}
+#touch .pad+.pad{left:auto;right:max(16px,env(safe-area-inset-right))}
+#touch .pad button{width:clamp(49px,14vw,74px);height:69px;border-radius:20px;background:#10132499;backdrop-filter:blur(8px)}
+#touch .pad svg{width:27px;height:27px}
+#touch .pad #gas{height:88px;background:linear-gradient(155deg,#ffb43fc2,#be571ba6)}
+#touch button.down{background:#ffd15d!important;color:#261800;transform:translateY(3px)}
+#touch #slide.down,#touch #touchBoost.down{transform:translateX(-50%) scale(.95)}
+#stick{display:none;position:relative;width:clamp(100px,27vw,124px);aspect-ratio:1;border-radius:50%;border:1.5px solid #ffffff68;background:radial-gradient(circle,#26324674,#0b1126aa);box-shadow:inset 0 0 16px #10132680,0 4px 16px #05102738;touch-action:none}
+#stick:before,#stick:after{content:"";position:absolute;top:45%;left:8%;width:9%;height:9%;border:solid #fff9;border-width:0 0 2px 2px;transform:rotate(45deg)}
+#stick:after{left:auto;right:8%;transform:rotate(225deg)}
+#stick span{position:absolute;inset:18%;border-radius:100%;border:1px dashed #fff4}
+#stick i{position:absolute;inset:28%;border-radius:50%;background:linear-gradient(145deg,#fffef0ed,#9da8bbbf);box-shadow:0 4px 10px #0006,inset 0 0 0 2px #fff9;transition:transform .095s}
+#stick.pressed i{transition:none;background:linear-gradient(145deg,#ffefac,#ff9d37)}
+body.analog #stick{display:block}
+body.analog #stick~button{display:none}
+#install{margin-top:17px}
+#installNote{padding:10px 0;color:#f4d19d}
+@media(max-height:500px){#stick{width:99px}body.manualPad #navMap,body.analog #navMap{bottom:124px}body.manualPad{--dial:82px}body.manualPad #instruments{bottom:112px}}
+@media(max-width:430px){#touch .pad button{width:49px}#touch .pad+.pad{gap:5px}#slide{bottom:21px}#touchBoost{bottom:82px}}
+@media(max-width:355px){#touch .pad button{width:44px}#stick{width:88px}#slide{bottom:19px}#touch .pad{left:9px}#touch .pad+.pad{right:9px}}
+.mapOptions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.mapOptions #mapHelp{margin:0;text-align:left;line-height:1.3;font-size:12px;color:#c3c9d8}
+#landmark{border:1px solid #ffffff35;border-radius:10px;background:#1e2432 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%23a9d9fa' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center/15px;color:#e8f7ff;font:600 12px Inter;padding:9px 32px 9px 12px;max-width:53%;appearance:none;cursor:pointer}
+@media(max-height:530px){.mapOptions{margin:3px 0}#landmark{padding-block:5px}#zoom{margin-bottom:5px}.gps .wide button{height:32px}}
+@media(max-width:575px){.gps .wide button{font-size:11px;padding:0 5px;min-width:0}.gps{padding:13px}}
+</style>
+</head>
+<body>
+<canvas id="gpu" hidden></canvas><canvas id="screen" aria-label="Sundrive open world driving game"></canvas>
+<div id="shade"></div>
+<div class="brand">
+<svg viewBox="0 0 56 42" aria-hidden="true"><defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdc5a"/><stop offset="1" stop-color="#ff631d"/></linearGradient></defs><path fill="url(#sun)" d="M9 17a22 22 0 0 1 43 0ZM4 20h47l-2 5H2Zm-2 8h45l-4 4H0Zm6 7h32l-6 4H6Z"/></svg>
+<strong>SUNDRIVE</strong></div>
+<nav aria-label="Game controls">
+<button id="openGPS" title="GPS map (G)" aria-label="GPS map"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg></button>
+<button id="weather" title="Rain (V)" aria-label="Rain" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 15a4.6 4.6 0 0 1 1.1-9 6.3 6.3 0 0 1 12 1.9 3.7 3.7 0 0 1 1.2 7.2M9 14l-2 5m6-4-2.5 7M17 14l-2 5"/></svg></button>
+<button id="sound" title="Sound (M)" aria-label="Turn on sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="view" title="Camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7.5h4L9 4h6l2 3.5h4q1 0 1 1v10q0 1.5-2 1.5H4q-2 0-2-2V9q0-1.5 1-1.5Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" style="fill:white;stroke:none"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></button>
+</nav>
+<div id="navMap"><canvas id="map" width="480" height="480"></canvas><div id="area"><svg viewBox="0 0 16 20"><path fill-rule="evenodd" d="M8 20Q0 11 0 8a8 8 0 1 1 16 0q0 3-8 12ZM8 5a3 3 0 1 0 .01 6A3 3 0 0 0 8 5Z"/></svg><span id="district">Downtown</span></div></div>
+<output id="fps" hidden></output>
+<aside id="trace" hidden><div class="row"><b id="traceFrom"></b><span id="traceMode"></span></div>
+<div class="traceBar"><i id="tracePedal"></i></div>
+<div class="row"><strong id="traceDist"></strong><span id="traceG"></span></div></aside>
+<button id="service" hidden>Service &amp; tune · E</button>
+<div id="instruments"><div id="tank"><span id="jet"></span><i><b id="tankFill"></b></i></div><div id="status" hidden></div><canvas id="rpm" width="540" height="540"></canvas><div id="readout"><div id="speed">0</div><div id="mph">MPH</div><div id="gear">N</div></div></div>
+<div id="hint"><span><kbd>Esc</kbd> Garage</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>R</kbd> Repair</span></div>
+<div id="touch"><button data-control="b" id="touchBoost" hidden>Boost</button><button id="slide" aria-label="Handbrake" data-control=" ">Drift</button><div class="pad">
+<div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+<div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
+<button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
+<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
+<div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Region</button><button id="nearMap">Locate</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><canvas id="atlas"></canvas>
+<div class="row wide"><button id="repairGPS">Nearest garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
+<div id="hubLabel"><small>PACIFICA  /  FREE DRIVE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
+<div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">
+<div class="row"><h1>Paused</h1><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+<div id="tabs" class="row wide"><button>Garage</button><button>Driving</button><button>Explore</button><button>Settings</button></div>
+<div id="pages">
+<section><h2>Choose a car</h2><div class="row wide" id="garage"></div><p id="spec"></p>
+<p id="launchInfo" hidden>Gas boost · Hold accelerate from rest for a 0–60 mph launch in 0.6 s.</p>
+<h2>Car color</h2><div class="row" id="colors"></div>
+<h2>Window tint</h2><div class="row wide" id="tint"><button>Clear glass</button><button>Smoke</button><button>Privacy</button></div>
+
+<h2>Upholstery</h2><div class="row wide" id="leather"><button>Stock</button><button>Onyx</button><button>Wine</button><button>Ivory</button><button>Tan</button></div>
+<h2>Wheel finish</h2><div class="row wide" id="alloy"><button>Silver</button><button>Black</button><button>Bronze</button><button>Chrome</button></div>
+<h2 id="anglesTitle">Preview · Drag to rotate</h2><div class="row wide" id="angles"><button>Rear</button><button>Side</button><button>Front</button><button>Cabin</button></div>
+<button class="big" id="photo">Save photo</button>
+</section>
+<section hidden><h2>Handling</h2><div class="row wide" id="driveMode"><button>Street</button><button>Sport</button><button>Drift</button></div>
+<p id="controlNote"></p><h2>Gas brake assist</h2><div id="assist" class="row wide"><button>Off</button><button>Auto</button><button>Manual</button></div><p id="boostNote"></p>
+
+<h2>Reverse after stopping</h2><div class="row wide" id="hold"><button>Press again</button><button>Keep holding</button></div><p id="holdNote"></p>
+<h2>Brake data</h2><div id="brakeData" class="row wide"><button>Hidden</button><button>Telemetry</button></div>
+<p>See pedal pressure, stopping distance, time and peak deceleration. Hold the brake to a full stop to keep the result.</p>
+<h2>Tires</h2><div id="tires" class="row wide"><button>Road</button><button>Track</button><button>All-terrain</button></div>
+<p id="tiresNote"></p>
+<label class="setting">Steering response <output id="steerPct"></output></label><input aria-label="Steering response" id="steerAmt" type="range" min="70" max="145" step="5" value="100">
+<label class="setting">Brake strength <output id="brakePct"></output></label><input aria-label="Brake strength" id="brakeAmt" type="range" min="75" max="135" step="5" value="100">
+<h2>Transmission</h2><div class="row wide" id="shift"><button>Automatic</button><button>Manual</button></div><p id="shiftNote"></p>
+</section>
+<section hidden><h2>Street races</h2><div id="races"></div><button class="big" id="quitRace" hidden>Leave race</button><p>Three rivals · Closed roads · Personal best times</p>
+<h2>Police pursuit</h2><button class="big" id="startChase">Start downtown pursuit</button><p>Turns on traffic and police. Get 125 m ahead for 4 seconds to escape, or stop near the cruiser for 3 seconds.</p>
+<h2>Endless drives</h2><div id="endless" class="row wide"><button>Urban</button><button>Suburban</button><button>Rural</button></div>
+<h2>Pacifica Island</h2><div class="row wide" id="starts"><button id="town">Downtown</button><button id="bay">Bridge</button><button id="hills">Suburbs</button></div>
+
+<button id="find" class="big">Open GPS map</button>
+<h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
+<p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
+<h2>World</h2><div class="row wide" id="toggles"><button aria-pressed="true" id="traffic">Traffic</button><button aria-pressed="true" id="people">Walkers</button><button aria-pressed="true" id="police">Police</button></div><p id="patrolNote">Blue dots show patrol cars. Speeding past one starts a pursuit.</p>
+
+<h2>Headlights</h2><div class="row wide" id="lamps"><button>Auto</button><button>On</button><button>Off</button></div>
+</section>
+<section hidden><h2>Graphics</h2><div class="wide" id="modes"><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
+<p id="renderLabel"></p>
+<label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
+<div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
+<h2>Touch controls</h2><div class="row wide" id="pads"><button>Auto</button><button>Joystick</button><button>Arrows</button><button>Off</button></div>
+<p>Drag left or right to steer. Hold the right pedal for gas. Stop, release and brake again to reverse.</p>
+<h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button></div>
+<label class="setting">Field of view <output id="fovPct"></output></label><input aria-label="Field of view" id="fovAmt" type="range" min="80" max="125" step="5" value="100">
+<label class="setting">Sound volume <output id="volumePct"></output></label><input aria-label="Sound volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
+<h2>Display</h2><div class="row wide" id="measure"><button>MPH</button><button>KM/H</button></div>
+<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
+
+<details><summary>Controller</summary><p>Steer with the left stick. RT accelerates and LT brakes. A pulls the handbrake, B activates manual brake assist, Y changes camera and X repairs. Use the bumpers to shift. Press the menu button to pause.</p></details>
+<div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
+<button id="install" class="big">Add to Home Screen</button>
+<p id="installNote" hidden></p>
+<a download="Sundrive-Pursuit.html" id="download" href="./index.html">Download HTML for offline play</a>
+</section></div>
+<div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
+<div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
+<script>
+(async()=>{
+'use strict'
+const $=id=>document.getElementById(id)
+async function loadStage(label,progress){
+ $('load').style.setProperty('--progress',progress+'%')
+ $('phase').textContent=label+'  ·  '+progress+'%'
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+}
+await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
+const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=>c.charCodeAt(0)))).instance.exports
+@world.js
+@geometry.js
+@car.js
+@physics.js
+@impacts.js
+@actors.js
+@events.js
+@gps.js
+@gpu.js
+@region.js
+@frontier.js
+await loadStage('MAPPING PACIFICA',17)
+await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
+@game.js
+})().catch(err=>{document.getElementById('load').hidden=false;document.getElementById('load').textContent=err.message;console.error(err)})
+</script></body></html>

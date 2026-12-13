@@ -1,0 +1,15 @@
+{
+ "id":"./",
+ "name":"Sundrive — Pacifica Island",
+ "short_name":"Sundrive",
+ "start_url":"./",
+ "scope":"./",
+ "display":"standalone",
+ "orientation":"landscape",
+ "background_color":"#10121d",
+ "theme_color":"#181623",
+ "icons":[
+  {"src":"icon-192.png","type":"image/png","sizes":"192x192"},
+  {"src":"icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}
+ ]
+}

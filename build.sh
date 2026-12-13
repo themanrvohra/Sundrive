@@ -1,0 +1,28 @@
+#!/bin/bash
+set -e
+export PATH=/tmp/toolchain/usr/bin:$PATH
+export LD_LIBRARY_PATH=/tmp/toolchain/usr/lib/x86_64-linux-gnu
+if command -v clang++-19 >/dev/null && command -v wasm-ld-19 >/dev/null; then
+clang++-19 --target=wasm32 -std=c++17 -nostdlib -O3 -ffast-math -flto -mbulk-memory -Wl,--no-entry -Wl,--export-all -Wl,-z,stack-size=524288 -Wl,--strip-all -o /tmp/sun.wasm src/engine.cpp
+else
+ cp vendor/engine.wasm /tmp/sun.wasm
+fi
+python3 - <<'PY'
+from pathlib import Path
+import base64,re
+seen=set()
+data=Path('src/index.html').read_text()
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js','events.js','gps.js','gpu.js','region.js','frontier.js','game.js']:
+ src=Path('src/'+f).read_text()
+ for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
+  if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)
+  seen.add(ident)
+ data=data.replace('@'+f,src)
+for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg']:
+ data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
+Path('dist/index.html').write_text(data)
+PY
+node -e "new Function(require('fs').readFileSync('dist/index.html','utf8').split('<script>')[1].split('</script>')[0])"
+
+cp src/icon.svg dist/favicon.svg
+cp dist/index.html dist/*.png dist/favicon.ico dist/favicon.svg dist/manifest.webmanifest dist/sw.js .

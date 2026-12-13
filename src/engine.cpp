@@ -1,0 +1,827 @@
+// Sundrive • compact perspective rasterizer with a directional depth atlas
+// and single-bounce ray tracing for the vehicle clear coat and glass.
+using U=unsigned;
+inline float lo(float a,float b){return a<b?a:b;}
+inline float hi(float a,float b){return a>b?a:b;}
+inline float sat(float a){return lo(hi(a,0),1);}
+inline float sq(float a){return a*a;}
+inline float absf(float a){return __builtin_fabsf(a);}
+struct V{
+ float x,y,z;
+ V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
+ V operator-(V b)const{return {x-b.x,y-b.y,z-b.z};}
+ V operator*(float b)const{return {x*b,y*b,z*b};}
+ V operator*(V b)const{return {x*b.x,y*b.y,z*b.z};}
+ float dot(V b)const{return x*b.x+y*b.y+z*b.z;}
+ V unit()const{return *this*(1/__builtin_sqrtf(dot(*this)+1e-15f));}
+};
+inline float ease(float x){float a=sat(x);return a*a*(3-2*a);}
+constexpr int STREAM=20, PATCH=432, SPAN=1024;
+static float upland[STREAM*2];
+static const float heights[16]={0,0,9,9,-3,-2,10,16,16,9,5,5,2,3,0,0};
+extern "C" void setHill(int k,float elevation){upland[k%(STREAM*2)]=elevation;}
+extern "C" float ground(float z){
+ if(z>=3627){
+  float a=(z-3627)/216;int k=int(a);
+  if(z<6800)return 34.8f+heights[k]*(1-ease(a-k))+heights[k+1]*ease(a-k);
+  return 34.8f+upland[k%40]*(1-ease(a-k))+upland[(k+1)%40]*ease(a-k);
+ }
+ if(z<=1120)return 0;
+ return 14*ease((z-1120)/300)-4*ease((z-1804)/150)+2.8f*ease((z-2410)/140)+33*ease((z-2910)/460)-11*ease((z-3370)/256);
+}
+inline V mix(V a,V b,float w){return a+(b-a)*w;}
+inline U rgb(V c){return 0xff000000u|(U)lo(255,hi(0,c.x))|((U)lo(255,hi(0,c.y))<<8)|((U)lo(255,hi(0,c.z))<<16);}
+inline V un(U c){return {float(c&255),float((c>>8)&255),float((c>>16)&255)};}
+inline V color(int c){return un((c<<16)|(c&65280)|((c>>16)&255));}
+constexpr int cap=3300000;
+static U pix[cap],glassData[cap],pool[28*1024*1024];
+static float dep[cap];
+struct Texture {U *data[11];int size;};
+static Texture tex[256]; static int head=0;
+struct Vertex{V p,t;};
+struct Tri{Vertex a,b,c; V tint; int mat;};
+static Tri tris[1790000];static int count=0;
+struct Block{int i,end; V p;float r,lim;};
+static Block groups[74000];static int nGroup=0;
+static int streamGroup=0;
+extern "C" void reserveHorizon(){
+ streamGroup=nGroup;
+ for(int i=0;i<STREAM;i++)groups[nGroup++]={0,0,{0,0,0},0,0};
+}
+extern "C" void roadBlock(int slot,int start,int end,float x,float z,float radius){
+ groups[streamGroup+slot]={start,end,{x,62,z},radius,4200};
+}
+struct Box{V a,b;int id;};
+static Box buildings[6000],local[4][10]; static int nb,nl[4];
+static V params[cap];static int owner[cap];static unsigned char mipLevel[cap];
+constexpr int SW=6144,SH=6144;
+static unsigned short depths[SW*SH];
+constexpr int LPAD=68, LHEIGHT=PATCH+LPAD*2;
+static unsigned short scenic[STREAM][SPAN*LHEIGHT];
+static unsigned short island[3328*6144];
+extern "C" unsigned short* coastShadows(){return island;}
+inline bool extension(V p){return p.z>=3615||p.z< -700||(p.z<1027&&absf(p.x)>545);}
+inline V coastUV(V p){return {1664+p.x+.55f*p.y,(p.z>=3615?4088.f+.65f*(p.z-3615):3020.f+p.z)-1.75f*p.y,350*p.y};}
+static int baking=-1;
+static float datum=0;
+extern "C" unsigned short* shadeTile(int slot){return scenic[slot];}
+extern "C" void prepareShadow(int slot,float z){
+ baking=slot;datum=z;
+ if(slot>=0)__builtin_memset(scenic[slot],0,sizeof(scenic[slot]));
+}
+inline V ruralShadow(V p,float base){
+ return {512+(p.x+.72f*(p.y-34.8f))*1.76f,LPAD+p.z-base-(p.y-34.8f)*1.85f,p.y*350};
+}
+static int W,H;static float F,K,L,sy,cy,sp,cp,sa,ca;
+static V eye,car,paint;
+static constexpr V sun={-.113f,.165f,.9798f};
+static float sunVis,clockTime,bodyRoll,bodyPitch,spinS,spinC,wheelS,wheelC,wheelBase;
+static float wheelTurnS,wheelTurnC;extern "C" void helm(float s,float c){wheelTurnS=s;wheelTurnC=c;}
+static int climate=0,glazing=1,cabin=0,maxed=0;
+extern "C" void atmosphere(int mode,int tint,int inside){climate=mode;glazing=tint;cabin=inside;}
+static float grade=0;static float noseC=1,noseS=0;extern "C" void incline(float v,float s,float c){grade=v;noseS=s;noseC=c;}
+static int ultra=0,PS=192;static float lift;static int rain,lean,signalState[2],which;
+extern "C" {
+void *memcpy(void* a,const void*b,unsigned n){auto d=(char*)a;auto s=(const char*)b;for(unsigned i=0;i<n;i++)d[i]=s[i];return a;}
+void *memset(void*a,int b,unsigned n){auto d=(char*)a;for(unsigned i=0;i<n;i++)d[i]=b;return a;}
+U *allocTex(int id,int p){
+ auto&t=tex[id]; t.size=p;
+ for(int i=0;i<=p;i++){t.data[i]=pool+head;head+=1<<(2*(p-i));}
+ if(head>28*1024*1024)__builtin_trap();
+ return t.data[0];
+}
+U *surface(int id){return tex[id].data[0];}
+void mip(int id){
+ auto&t=tex[id];
+ for(int l=1;l<=t.size;l++){
+  int s=1<<(t.size-l); U *p=t.data[l-1],*d=t.data[l];
+  for(int y=0;y<s;y++)for(int x=0;x<s;x++){
+   int k=4*y*s+2*x;U a=p[k],b=p[k+1],c=p[k+s*2],e=p[k+s*2+1];
+   d[y*s+x]=(((a>>2)&0x3f3f3f3f)+((b>>2)&0x3f3f3f3f)+((c>>2)&0x3f3f3f3f)+((e>>2)&0x3f3f3f3f))|0x03010101;
+  }
+ }
+}
+void building(float x,float z,float w,float d,float h,int id){if(nb>=6000)__builtin_trap();buildings[nb++]={{x-w*.5f,0,z-d*.5f},{x+w*.5f,h,z+d*.5f},id};}
+int size(){return count;}
+void begin(float x,float y,float z,float r,float limit){if(nGroup>=74000)__builtin_trap();groups[nGroup]={count,count,{x,y,z},r,limit};}
+void end(){groups[nGroup++].end=count;}
+void raiseSurface(int start,int fixed){
+ for(int i=start;i<count;i++){
+  auto &t=tris[i];if(t.mat&2048)continue;
+  t.a.p.y+=ground(t.a.p.z);t.b.p.y+=ground(t.b.p.z);t.c.p.y+=ground(t.c.p.z);
+ }
+ if(fixed)for(int j=0;j<nGroup;j++)groups[j].p.y+=ground(groups[j].p.z);
+}
+void tri(float x,float y,float z,float u,float v,float a,float b,float c,float s,float t,float i,float j,float k,float l,float m,int col,int mat,float nx,float ny,float nz){
+ if(count>=1790000)__builtin_trap();
+ tris[count++]={{{x,y,z},{u,v,nx}},{{a,b,c},{s,t,ny}},{{i,j,k},{l,m,nz}},color(col),mat};
+}
+}
+struct Dent{float a,b,x,z,p,r;};
+static Dent dents[12];static int nDent=0;
+extern "C" void clearDamage(){nDent=0;}
+extern "C" void dent(float a,float b,float x,float z,float p,float r){if(nDent<12)dents[nDent++]={a,b,x,z,p,r};}
+extern "C" void elevation(float y){lift=y;}
+inline Vertex deform(Vertex v,int mat){
+ if(mat&4194304)return v;
+ V p=v.p;
+ for(int j=0;j<nDent;j++){
+  auto &d=dents[j];
+  float a=(p.x-d.a)/d.r,b=(p.z-d.b)/d.r;
+  float w=1-(a*a+b*b)*.61f-sq((p.y-.53f)*.84f);
+  if(w<=0)continue;
+  float phase=p.x*6.9f+p.z*5.1f+p.y*4.3f;
+  float fold=absf(phase-__builtin_floorf(phase)-.5f)-.25f;
+  float k=w*w*d.p;
+  float depth=k*(.665f+fold*.26f);
+  v.p.x+=d.x*depth;v.p.z+=d.z*depth;
+  v.p.y+=k*(.124f+fold*.44f);
+  if(mat&4096){v.t.x+=k*(a+3*fold);v.t.z+=k*(b-1.7f*fold);v.t.y+=k*fold*2.2f;}
+ }
+ v.p.y=hi(.035f,v.p.y);return v;
+}
+extern "C" void pose(int first,float x,float y,float z,float s,float c){
+ float scale=__builtin_sqrtf(s*s+c*c);
+ for(int i=first;i<count;i++){
+  auto &t=tris[i];
+  auto move=[&](V &p){p={x+c*p.x+s*p.z,y+scale*p.y,z+c*p.z-s*p.x};};
+  move(t.a.p);move(t.b.p);move(t.c.p);
+  if(t.mat&4096){auto rotate=[&](V &p){p={c*p.x+s*p.z,p.y*scale,c*p.z-s*p.x};};rotate(t.a.t);rotate(t.b.t);rotate(t.c.t);}
+ }
+}
+extern "C" void instance(int first,int last,float x,float z,float s,float c){
+ int start=count;if(count+last-first>=1790000)return;
+ __builtin_memcpy(tris+count,tris+first,(last-first)*sizeof(Tri));count+=last-first;
+ pose(start,x,0,z,s,c);
+}
+extern "C" void rewind(int n){count=n;}
+extern "C" void settings(float t,int wet,int low,int ns,int ew,float roll,float pitch,float ss,float cc,float ws,float wc,float wb,int model){
+ clockTime=t;rain=wet;lean=low==1;ultra=low>=2;maxed=low==3;PS=maxed?448:ultra?320:lean?128:192;signalState[0]=ns;signalState[1]=ew;bodyRoll=roll;bodyPitch=pitch;spinS=ss;spinC=cc;wheelS=ws;wheelC=wc;wheelBase=wb;which=model;
+}
+extern "C" unsigned short *atlas(){return depths;}
+inline U fetch(int id,int lod,float u,float v){
+ Texture &t=tex[id];int p=t.size-lod,s=1<<p;
+ return t.data[lod][(((int)__builtin_floorf(v*s)&(s-1))<<p)+((int)__builtin_floorf(u*s)&(s-1))];
+}
+inline V projectSun(V p){
+ if(p.z>=1027)return {4608+(p.x+.55f*p.y)*.98f,440+(p.z-1027-p.y*1.75f)*2.1f,350*p.y};return {(p.x+p.y*.55f)*2.80f+1536,(p.z-p.y*1.75f)*3.28f+2670,p.y*350};}
+// Reuse a projected silhouette for each tree species, branching pattern
+// and rotation. Alpha-tested leaves still use their original texture.
+constexpr int TW=100,TH=136;
+static unsigned short canopy[216][TW*TH];
+static int casting=-1;
+inline V leafProjection(V p){return {40+40*(p.x+p.y*.55f),110+40*(p.z-p.y*1.75f),p.y*30000};}
+extern "C" void bake(int first){
+ for(int q=first;q<count;q++){
+  const Tri&t=tris[q];if(t.mat&8192 || t.mat&256 || t.mat&512 || t.mat&2048)continue;
+  if((t.a.p.z>=1027)!=(t.b.p.z>=1027)||(t.a.p.z>=1027)!=(t.c.p.z>=1027))continue;
+  bool outer=baking<0&&extension(t.a.p);V a,b,c;
+  if(baking<0&&(t.a.p.z>=3615)!=(t.b.p.z>=3615))continue;
+  if(baking<0&&(t.a.p.z>=3615)!=(t.c.p.z>=3615))continue;
+  if(casting>=0){a=leafProjection(t.a.p);b=leafProjection(t.b.p);c=leafProjection(t.c.p);}
+  else if(outer){a=coastUV(t.a.p);b=coastUV(t.b.p);c=coastUV(t.c.p);}
+  else if(baking>=0){a=ruralShadow(t.a.p,datum);b=ruralShadow(t.b.p,datum);c=ruralShadow(t.c.p,datum);}
+  else{a=projectSun(t.a.p);b=projectSun(t.b.p);c=projectSun(t.c.p);}
+  float det=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);if(absf(det)<.01f)continue;
+  int x0=hi(0,lo(a.x,lo(b.x,c.x))),x1=lo((casting>=0?TW:baking>=0?SPAN:outer?3328:SW)-1,hi(a.x,hi(b.x,c.x)));
+  int y0=hi(0,lo(a.y,lo(b.y,c.y))),y1=lo((casting>=0?TH:baking>=0?LHEIGHT:SH)-1,hi(a.y,hi(b.y,c.y)));
+  float dx=(c.y-a.y)/det,dy=(a.x-c.x)/det,ex=(a.y-b.y)/det,ey=(b.x-a.x)/det;
+  for(int y=y0;y<=y1;y++){
+   int left=x0,right=x1;
+   if(x1-x0>18){
+    float l=1e6f,r=-1e6f;
+    auto slice=[&](V u,V v){
+     if((u.y<=y&&v.y>=y)||(v.y<=y&&u.y>=y)){
+      if(absf(u.y-v.y)<.0001f){l=lo(l,lo(u.x,v.x));r=hi(r,hi(u.x,v.x));return;}
+      float x=u.x+(v.x-u.x)*(y-u.y)/(v.y-u.y);l=lo(l,x);r=hi(r,x);
+     }
+    };
+    slice(a,b);slice(b,c);slice(c,a);left=hi(x0,l-1);right=lo(x1,r+1);
+   }
+   float u=(left-a.x)*dx+(y-a.y)*dy,v=(left-a.x)*ex+(y-a.y)*ey;
+   for(int x=left;x<=right;x++,u+=dx,v+=ex){
+    if(u<0||v<0||u+v>1)continue;
+    if((t.mat&1024)&&fetch(t.mat&255,0,t.a.t.x+(t.b.t.x-t.a.t.x)*u+(t.c.t.x-t.a.t.x)*v,t.a.t.y+(t.b.t.y-t.a.t.y)*u+(t.c.t.y-t.a.t.y)*v)<0x80000000u)continue;
+    auto &r=casting>=0?canopy[casting][y*TW+x]:baking>=0?scenic[baking][y*SPAN+x]:outer?island[y*3328+x]:depths[y*SW+x]; r=hi(r,lo(65535,a.z+(b.z-a.z)*u+(c.z-a.z)*v));
+   }
+  }
+ }
+}
+extern "C" void leafMap(int index,int start,int end,float s,float c){
+ int base=count;instance(start,end,0,0,s,c);casting=index;bake(base);casting=-1;count=base;
+}
+extern "C" void treeShadow(int index,float x,float z,float height){
+ float h=ground(z);V p={x,h,z};bool sea=extension(p);
+ float scaleX=sea?1.f:z>=1027?.98f:2.8f,scaleY=sea?(z>=3615?.65f:1):z>=1027?2.1f:3.28f;
+ V q=sea?coastUV(p):projectSun(p);
+ float sx=40/(height*scaleX),sy=40/(height*scaleY);
+ int width=sea?3328:SW;
+ int xl=hi(0,q.x-40/sx),xr=lo(width,q.x+60/sx+1),yl=hi(0,q.y-110/sy),yr=lo(SH,q.y+26/sy+1);
+ auto tile=sea?island:depths;
+ for(int j=yl;j<yr;j++){
+  int v=110+(j-q.y)*sy;if(U(v)>=TH)continue;
+  for(int i=xl;i<xr;i++){
+   int u=40+(i-q.x)*sx;if(U(u)>=TW)continue;
+   U sample=canopy[index][v*TW+u];if(!sample)continue;
+   auto &d=tile[j*width+i];d=hi(d,lo(65535,h*350+sample*height*(350.f/30000)));
+  }
+ }
+}
+inline float lookupShadow(V s,int layer=-1){
+ int x=s.x,y=s.y;
+ int stride=layer==-2?3328:layer<0?SW:SPAN;
+ if(U(x)>=stride-1||U(y)>=(layer<0?SH:LHEIGHT)-1)return 1;
+ auto d=(layer==-2?island:layer<0?depths:scenic[layer])+y*stride+x;float z=s.z+115,fx=s.x-x,fy=s.y-y;
+ return ((d[0]<z)*(1-fx)+(d[1]<z)*fx)*(1-fy)+((d[stride]<z)*(1-fx)+(d[stride+1]<z)*fx)*fy;
+}
+inline float shadow(V p){
+ int layer=-1;V q;
+ if(p.z<8000&&extension(p)){layer=-2;q=coastUV(p);}
+ else if(p.z>=8000){
+  int k=int((p.z-3627)/PATCH);layer=k%STREAM;
+  q=ruralShadow(p,3627+PATCH*k);
+ }else q=projectSun(p);
+ float s=lookupShadow(q,layer);
+ if(lean||sq(p.x-eye.x)+sq(p.z-eye.z)>32400)return s;
+ float r=maxed?.93f:.67f;
+ float a=lookupShadow(q+V{r,.38f,0},layer)+lookupShadow(q-V{r,.38f,0},layer)
+  +lookupShadow(q+V{-.38f,r,0},layer)+lookupShadow(q-V{-.38f,r,0},layer);
+ if(!ultra)return .42f*s+.145f*a;
+ return .25f*s+.1375f*a+.05f*(lookupShadow(q+V{1.57f,-.6f,0},layer)+lookupShadow(q-V{1.57f,-.6f,0},layer)
+  +lookupShadow(q+V{.6f,1.57f,0},layer)+lookupShadow(q-V{.6f,1.57f,0},layer));
+}
+inline V filtered(int id,int lod,float u,float v){
+ int n=1<<(tex[id].size-lod),mask=n-1;auto p=tex[id].data[lod];
+ float a=u*n-.5f,b=v*n-.5f;int x=__builtin_floorf(a),y=__builtin_floorf(b);a-=x;b-=y;
+ int l=x&mask,r=(x+1)&mask,t=(y&mask)*n,k=((y+1)&mask)*n;
+ return mix(mix(un(p[t+l]),un(p[t+r]),a),mix(un(p[k+l]),un(p[k+r]),a),b);
+}
+// RGB irradiance from the actual lamps and shopfronts, sampled on the street.
+static U street[1600*2304];
+extern "C" U* lightfield(){return street;}
+extern "C" void light(float x,float z,float rad,int tint){
+ x=x*.5f+800;z=z*.5f+335;rad*=.5f;
+ int l=hi(0,x-rad),r=lo(1599,x+rad),t=hi(0,z-rad),b=lo(2303,z+rad);
+ V c=color(tint);
+ for(int j=t;j<=b;j++)for(int i=l;i<=r;i++){
+  float d=(sq(x-i)+sq(z-j))/sq(rad),f=sq(sat(1-d))/(1+d*4);
+  U& v=street[j*1600+i];v=rgb(un(v)+c*f);
+ }
+}
+inline V atNight(V c,V p){
+ float a=p.x*.5f+800,b=p.z*.5f+335;
+ V tint=c*V{.20f,.253f,.412f};
+ if(climate==8){
+  float u=p.x*.5f+p.z*.074f,band=absf(u-__builtin_floorf(u*.1f)*10-5)*.2f;
+  V glow=mix({9,170,255},{255,17,122},band);
+  return tint+glow*(c*.0029f+V{.12f,.12f,.12f})*sat(1.1f-(p.y-ground(p.z))*.061f);
+ }
+ if(a<0||a>=1599||b<0||b>=2303)return tint;
+ auto q=street+int(b)*1600+int(a);a-=int(a);b-=int(b);
+ V s=mix(mix(un(*q),un(q[1]),a),mix(un(q[1600]),un(q[1601]),a),b);
+ return tint+s*(c*.0039f+V{.28f,.28f,.28f})*sat(1.27f-(p.y-ground(p.z))*.086f);
+}
+inline V sky(V d,bool clouds){
+ if(climate>=6){
+  float y=sat(d.y),dst=sq(d.x-.271f)+sq(y-.296f)+sq(d.z-.916f);
+  float u=d.x/(y+.1f),v=d.z/(y+.1f);
+  V layer=filtered(1,0,.084f*u+clockTime*.001f,.12f*v);
+  float n=layer.x;
+  float stars=climate==6&&clouds?filtered(1,0,.675f*d.x+.315f*d.z,.813f*d.y).z*sat(4*y)*sat((158-n)*.022f):0;
+  float glow=climate==7?.0015f/(.015f+dst):dst<.00048f?1.f:.0032f/(.01f+dst);
+  if(climate==8)return mix({7,5,29},{121,37,119},sq(sat(1-y*2)))+V{101,221,255}*glow;
+  return mix({6,10,28},{68,77,117},sq(sat(1-y*2)))+V{.68f,.76f,1}*((n-125)*.18f)+V{198,222,255}*glow+V{.81f,.89f,1}*stars;
+ }
+ float y=sat(d.y),a=sat(1-2.3f*y),dist=hi(.00001f,1-d.dot(sun));
+ if(climate==1||climate==2||climate==5){
+  float u=.5f+d.x*.084f/(y+.055f)+.0016f*clockTime,v=.2f+d.z*.125f/(y+.055f);
+  V layer=filtered(1,0,u,v);
+  float n=layer.x+(filtered(1,0,2.43f*u,2.71f*v).x-114)*.155f;
+  if(climate==2)return mix({205,211,214},{150,169,188},y)+V{1,1,1}*((n-118)*.09f);
+  if(climate==5)return mix({17,24,63},{245,128,112},sq(sq(a)))+V{.85f,.7f,.98f}*((n-76)*.25f);
+  V clear=mix({28,123,201},{203,234,247},a*a);
+  V billow=mix({171,198,221},{265,264,260},sat(layer.y*.0061f));
+  return mix(clear,billow,ease((n-124)*.019f)*sat(y*10)) + V{255,241,195}*(.0012f/dist);
+ }
+ V c=mix({49,117,172},{255,159,131},a*a);
+ c=mix(c,{255,222,171},sat(1-y*6));
+ if(clouds){
+  float g=1/(y+.045f);V n=filtered(1,0,d.x*g*.085f+.5f+clockTime*.001f,d.z*g*.12f+.23f);
+  float w=sat((n.x-117)*.028f)*sat(y*12);
+  c=mix(c,mix({255,156,129},{255,229,175},sat((n.x-130)*.024f+(n.y-125)*.004f)),w*.89f);
+ }
+ if(rain){
+ float cloud=filtered(1,0,d.x*.61f+clockTime*.001f,d.z*.59f-y*.4f).x;
+ if(climate==4)return mix({24,34,55},{138,154,169},sat(1-y*2.5f))+V{1,1,1}*((cloud-120)*.65f);
+ return mix({73,93,124},{195,208,218},sat(1-y*1.9f)) + V{1,1,1}*((cloud-120)*.39f);
+ }
+ return c+V{138,94,42}*(.012f/(dist+.012f))+V{255,220,142}*(.00072f/dist);
+}
+inline V trace(V o,V r){
+ float nearest=450; int hit=-1; V inv={1/(r.x+1e-9f),1/(r.y+1e-9f),1/(r.z+1e-9f)};
+ int dir=(r.x>0)+2*(r.z>0);
+ Box* boxes=local[dir];
+ for(int i=0;i<nl[dir];i++){
+  V a=(boxes[i].a-o)*inv,b=(boxes[i].b-o)*inv;
+  float t=hi(hi(lo(a.x,b.x),lo(a.y,b.y)),lo(a.z,b.z));
+  float e=lo(lo(hi(a.x,b.x),hi(a.y,b.y)),hi(a.z,b.z));
+  if(t>0 && t<nearest && t<e){nearest=t;hit=i;}
+ }
+ if(hit<0)return r.y<0?V{54,51,62}:sky(r,false);
+ V p=o+r*nearest;
+ V q=un(fetch(boxes[hit].id,2,(p.x+p.z)/18,-p.y/19));
+ if(climate>=6){
+  V lamps=climate==8?(p.x>o.x?V{19,182,255}:V{250,28,158}):V{163,143,129};
+  return mix(q*.52f+lamps*.26f,sky(r,false),sat(.09f+nearest*.002f));
+ }
+ return mix(q,V{255,174,112},.12f+nearest*.002f);
+}
+inline V chassis(V p,int mat){
+ if(mat&8388608){
+  float a=p.x+.39f,b=p.y-((which==0||which==3)?.882f:which==1?1.309f:.832f);
+  float y=b*wheelTurnC-a*wheelTurnS;
+  float weight=(mat&1048576)?sat((p.z-.082f)/.213f):1.f;
+  p.x+=weight*(a*wheelTurnC+b*wheelTurnS-a);p.y+=weight*(y-b);p.z+=weight*(y-b)*.26f;
+ }
+ if(mat&4194304){
+  float radius=which==1?.414f:.363f,z=p.z>0?wheelBase*.5f:-wheelBase*.5f,a=p.y-radius,b=p.z-z;
+  p.y=radius+a*spinC-b*spinS;p.z=z+a*spinS+b*spinC;
+  if(z>0){float x=p.x>0?.934f:-.934f,l=p.x-x,m=p.z-z;p.x=x+wheelC*l+wheelS*m;p.z=z+wheelC*m-wheelS*l;}
+ }else p.y=hi(.033f,p.y+p.x*bodyRoll+p.z*bodyPitch);p.y+=lift+grade*(p.z*noseC-p.x*noseS);
+ return p;
+}
+static int packed;extern "C" int batchSize(){return packed;}
+extern "C" float *pack(int start,int end,int vehicle,int hood){
+ float* dst=(float*)pix;
+ for(int i=start;i<end;i++){
+  auto &t=tris[i];float mat=t.mat;
+  if(hood>=2 && !(t.mat&8192))continue;
+  if((hood&1)&&(t.a.p.z<.61f||t.b.p.z<.61f||t.c.p.z<.61f||t.a.p.y>(which==1?1.24f:.91f)||t.b.p.y>(which==1?1.24f:.91f)||t.c.p.y>(which==1?1.24f:.91f)))mat=-1;
+  auto put=[&](Vertex a){if(vehicle)a=deform(a,t.mat);V p=vehicle?chassis(a.p,t.mat):a.p;*dst++=p.x;*dst++=p.y;*dst++=p.z;*dst++=a.t.x;*dst++=a.t.y;*dst++=a.t.z;*dst++=t.tint.x;*dst++=t.tint.y;*dst++=t.tint.z;*dst++=mat;};
+  put(t.a);put(t.b);put(t.c);
+ }
+ packed=(dst-(float*)pix)/30;return (float*)pix;
+}
+inline V world(V p){return {car.x+ca*p.x+sa*p.z,car.y+p.y,car.z+ca*p.z-sa*p.x};}
+inline V camera(V p){
+ V a=p-eye;float z=a.z*cy+a.x*sy;
+ return {a.x*cy-a.z*sy,a.y*cp+z*sp,z*cp-a.y*sp};
+}
+inline V dir(float x,float y){
+ float z=cp+y*sp;
+ return {x*cy+z*sy,y*cp-sp,z*cy-x*sy};
+}
+struct Screen{float x,y,d;V t;};
+inline Screen project(Vertex a){float d=1/a.p.z;return {K+F*a.p.x*d,L-F*a.p.y*d,d,a.t*d};}
+
+static bool oceanPass=false;static U mirrorSea[1024*768];static int seaW=0,seaH=0;
+static U probe[4*448*448];static int face=-1;
+extern "C" U* environment(){return probe;}
+inline V reflectCity(V p,V d){
+ float t=hi(absf(d.x),absf(d.z));
+ if(t<.001f||absf(d.y)>t)return trace(p,d);
+ int f=absf(d.x)>absf(d.z)?(d.x>0?1:3):(d.z>0?0:2);
+ float u=(f==0?d.x:f==1?-d.z:f==2?-d.x:d.z)/t;
+ int x=lo(PS-1,hi(0,(u+1)*(.5f*PS))),y=lo(PS-1,hi(0,(1-d.y/t)*(.5f*PS)));
+ auto q=probe+(f*PS+y)*PS+x;
+ if(lean||x==PS-1||y==PS-1)return un(*q);
+ float fx=(u+1)*(.5f*PS)-x,fy=(1-d.y/t)*(.5f*PS)-y;
+ return mix(mix(un(*q),un(q[1]),fx),mix(un(q[PS]),un(q[PS+1]),fx),fy);
+}
+static int dashSpeed;extern "C" void speedo(int speed){dashSpeed=speed;}
+static int roomFirst;extern "C" void setRooms(int id){roomFirst=id;}
+inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
+ float x=uv.x*6.f,y=uv.y*6.f;
+ int ix=__builtin_floorf(x),iy=__builtin_floorf(y);x-=ix;y-=iy;
+ bool side=mat&1048576;
+ float border=(id==9||id==12)?.105f:.043f;
+ if(x<border||x>1-border||y<.105f||y>.902f)return c;
+ float k=1/hi(.08f,absf(side?ray.x:ray.z)),dx=(side?ray.z:ray.x)*k*.56f,dy=-ray.y*k*.72f;
+ float u=(x-border)/(1-2*border),v=(y-.105f)/.797f;
+ int key=(int(p.x*(side?.1f:0)+p.z*(side?0:.1f))*33+ix*13+iy*7+id*17)&255;
+ float t=lo(1,lo(((dx>0?1:0)-u)/(dx+1.e-7f),((dy>0?1:0)-v)/(dy+1.e-7f)));
+ float a=sat(u+t*dx),b=sat(v+t*dy);
+ V interior;
+ int variant=(key^(key>>3))&3;
+ if(t>.999f)interior=un(fetch(roomFirst+variant,int(lo(9,lod+2)),a*.998f,b*.998f));
+ else if(b<.001f){
+  interior=V{208,176,143}*(.65f+.35f*t);
+  float bulb=sq((a-.53f)*1.42f)+sq(t-.53f);
+  interior=interior+V{217,192,158}*(.004f/(bulb+.002f));
+ }else if(b>.999f)interior=V{87,63,51}*(.8f+.2f*t);
+ else interior=(a<.4f?V{126,101,83}:V{182,147,121})*(.61f+.32f*t+.1f*b);
+ float h=hi(.15f,absf(side?ray.unit().x:ray.unit().z));
+ float warm=(key*71%29)<10?1.15f:.44f;
+ if(key%5==0&&v<.24f+.085f*(key%7)){
+  float slat=v*24.f;slat-=__builtin_floorf(slat);
+  if(slat>.13f)interior=mix(interior,V{161,147,129}*(.54f+.58f*slat),.91f);
+ }
+ if(key%7==2&&absf(.5f-u)>.337f){float fold=u*36;fold-=__builtin_floorf(fold);interior=V{172,135,105}*(.58f+.73f*absf(fold-.5f));}
+ if(climate>=5)warm=(key%3)?1.39f:.29f;
+ if(absf(u-.5f)<.009f||absf(v-.218f)<.009f)interior={19,24,31};
+ float reflection=.19f+.42f*sq(1-h)+.18f*sat(depth*.006f);
+ return mix(interior*warm,c,reflection);
+}
+// Local light texture shared by both renderers. One texel per 33 cm.
+constexpr int LS=384;
+static U mobile[LS*LS];static float originX,originZ;
+extern "C" U *beams(){return mobile;}
+extern "C" void clearBeams(float x,float z){
+ originX=x;originZ=z;
+ __builtin_memset(mobile,0,sizeof(mobile));
+}
+// type 0 is parked, 1 is traffic, 2 is player.
+extern "C" void beam(float x,float z,float a,float b,int type,int stopping,int dark,float len){
+ float u=x-originX,v=z-originZ;
+ float radius=dark&&type==1?25:8;
+ if(absf(u)>radius+64||absf(v)>radius+64)return;
+ int x0=hi(0,192+3*(u-radius)),x1=lo(384,193+3*(u+radius));
+ int z0=hi(0,192+3*(v-radius)),z1=lo(384,193+3*(v+radius));
+ float fade=sat((68-hi(absf(u),absf(v)))*.086f);
+ if(fade<=0)return;
+ for(int j=z0;j<z1;j++)for(int i=x0;i<x1;i++){
+  float dx=(i-191.5f)/3-u,dz=(j-191.5f)/3-v;
+  float side=absf(dx*b-dz*a),fwd=dx*a+dz*b;
+  if(side>5.9f||fwd< -9)continue;
+  float occ=type==2?0:sat(1.1f-2.5f*(sq(hi(0,absf(fwd)-1.81f))+sq(hi(0,side-.6f))))*.71f;
+  float rear=0,head=0;
+  if(type&&fwd< -len+.3f){
+   float d=hi(.0f,-len-fwd),s=(side-.69f)/(.776f+.14f*d);
+   float intensity=dark?(stopping?140:52):stopping?48:7;
+   rear=intensity*sat((-fwd-len+.3f)*2.3f)*sat(1-d*.158f)*sat(1-s*s)/(1+d*d*.47f);
+  }
+  if(dark&&type==1&&fwd>1.94f&&fwd<24){
+   float l=fwd-1.94f;
+   head=115*sat(l*.37f)*sq(sat(1-sq((side-.73f)/(1.06f+.205f*l))))*sq(sat(1-l*.046f));
+  }
+  if(!(occ+rear+head))continue;
+  U& val=mobile[j*384+i];V col=un(val)+(V{1,.10f,.046f}*rear+V{.93f,.978f,1}*head)*fade;
+  val=(rgb(col)&0xffffff)|(U(hi(val>>24,occ*255*fade))<<24);
+ }
+}
+inline V lightRoad(V c,V p){
+ float x=191.5f+3*(p.x-originX),z=191.5f+3*(p.z-originZ);
+ if(x<0||z<0||x>=383||z>=383)return c;
+ auto row=mobile+(int)z*384+(int)x;
+ if(!(row[0]|row[1]|row[384]|row[385]))return c;
+ float a=x-(int)x,b=z-(int)z;
+ auto apply=[&](U val){return c*(1-(val>>24)*.00392157f)+un(val);};
+ return mix(mix(apply(row[0]),apply(row[1]),a),mix(apply(row[384]),apply(row[385]),a),b);
+}
+static float lightCar;
+static int brake,lampsOn;extern "C" void lamps(int enabled){lampsOn=enabled;}
+inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
+ int id=mat&255;
+ if(mat==(65536|524288)){
+  float lateral=(t.x-.5f)*1.58f;
+  return reflectCity(p,V{ca*lateral-sa,(.5f-t.y)*.421f-.072f,-sa*lateral-ca})*V{.82f,.92f,.99f}+V{4,6,9};
+ }
+ if(mat&262144)return signalState[(mat>>21)&1]==((mat>>19)&3)?tint:V{36,33,33};
+ if(cabin&&(mat&4096)&&(mat&1048576))return V{26,28,36};
+ if(mat&4096){
+  V n=(mat&512)?t:V{ca*t.x+sa*t.z,t.y,ca*t.z-sa*t.x}; n=n.unit();
+  V d=ray.unit();float nd=absf(n.dot(d)); V r=d-n*(2*d.dot(n));
+  V refl=reflectCity(p,r);float fr=sq(1-nd);
+  if(mat&8192)return V{4,10,15}+refl*((mat&512)?.7f:glazing==2?.44f:.73f);
+  float lit=hi(n.dot(sun),0);
+  V base=(mat&16384)?V{16,18,22}:(mat&512)?tint:paint;
+  float strength=(climate>=6?.07f:climate==5?.135f:.275f)+.37f*n.y+.37f*lit*lightCar+.146f*lightCar;
+  V spec=V{255,199,140}*((climate>=2?.000027f:.00145f)/hi(.00024f,1-r.dot(sun)));
+  if(mat&131072)return refl*.93f+V{24,24,28}+spec;
+  V coat=V{.17f,.18f,.21f}+base*.00175f;
+  float glint=sat((refl.x+refl.y+refl.z-309.f)*.002f);
+  return base*hi(.11f,strength)+refl*coat*(.77f+fr)+refl*(.24f*glint+.27f*fr)+spec;
+ }
+ if(mat&32768)return brake?V{255,119,75}:tint;
+ V c=tint;
+ if(id){
+  if(mat&2097152)lod=0;
+  U s=fetch(id,lod,t.x,t.y);
+  
+  c=(maxed&&z<74&&!(mat&1024)?filtered(id,lod,t.x,t.y):un(s))*tint*(1/255.f);if(mat&1024)c=c*(.76f+float(s>>24)*.0015f);
+ }
+ if(mat&65536)return c;
+ if(mat&2048){
+  V d=ray.unit();float a=clockTime*.027f;
+  float wave=(un(fetch(1,1,p.x*.012f+a,p.z*.099f)).x-116)*.0011f;
+  float wave2=(un(fetch(1,1,p.z*.018f-a,p.x*.113f+a)).x-116)*.0008f;
+  V n=V{wave,1,wave2}.unit(),r=d-n*(2*n.dot(d));r.y=absf(r.y);
+  V col=trace(p,r);
+  if(seaW>0&&face<0){
+   V v=camera(p);
+   float u=(.5f+F*v.x/(W*v.z)+wave*.026f)*seaW;
+   float q=(.5f+F*v.y/(H*v.z)+wave2*.076f)*seaH;
+   int i=lo(seaW-1,hi(0,u)),j=lo(seaH-1,hi(0,q));
+   col=un(mirrorSea[j*seaW+i]);
+  }
+  float contrast=sat(1-absf(z)*.0021f);col=mix(sky(V{d.x,.015f,d.z}.unit(),false)*.66f,col,contrast);
+  float sunSpot=1/(.001f+sq(r.x-sun.x)+sq(r.y-sun.y)+sq(r.z-sun.z));
+  if(climate>=6)return mix({6,15,31},col,.47f);
+  return mix({13,68,91},col,.29f+.38f*sq(1-absf(d.y)))+V{1,.7f,.31f}*(rain?0:sunSpot*.21f);
+ }
+ float sunlit=1;
+ if(!(mat&512)){
+  sunlit=shadow(p);
+  if(climate==2)sunlit=.39f+.08f*sunlit;
+  if(rain)sunlit=.22f+sunlit*.17f;
+  if(climate==1)c=c*V{1,1.066f,1.17f};
+  if(climate==5){sunlit=.06f;c=c*V{.57f,.61f,.77f};}
+  if(climate==4)c=c*V{.69f,.78f,.83f};
+  c=c*mix({.56f,.63f,.82f},{1.14f,1.015f,.89f},sunlit);
+ }
+ if(id>=5&&id<=13){
+  float v=sat((p.y-7)*.028f)*sat((c.z-43)*.014f);
+  V r=ray.unit();
+  c=mix(c,rain?V{143,167,193}:V{254,175,116},v*.28f*sat(1.25f-r.y));
+ }
+ if(climate>=6&&!(mat&512))c=atNight(c,p);
+ if((mat&524288)&&z<(maxed?490:326)){V interior=room(p,t,ray,c,id,lod,z,mat);c=mix(interior,c,sat(maxed?(z-350)/140:(z-196)/130));}
+ bool north=absf(p.x)<11.2f&&(p.z>1420&&p.z<1804||p.z>3684&&p.z<4004),west=absf(p.z-2140)<8.5f&&p.x> -1050&&p.x< -710;
+ bool tunnel=(north||west)&&p.y<(p.z>3600?54:north?23:19);
+ if(tunnel&&!(mat&512)){
+  if(climate>=6)c=c*1.95f;
+  float t=(north?p.z-1420:p.x+1050)*.125f-.38f;
+  float v=absf(t-__builtin_floorf(t)-.5f);
+  c=c*V{1.35f,1.02f,.68f}*(.55f+.32f*v*v*4)+V{14,10,7}*(v*v*3);
+ }
+ if(mat&256){
+  float dx=p.x-car.x,dz=p.z-car.z;
+  float v=hi(absf(dx*ca-dz*sa)-.72f,0),w=hi(absf(dx*sa+dz*ca)-1.68f,0);
+  float occ=1-sat(1.16f-(v*v+w*w)*1.14f)*.82f;
+  float along=dx*sa+dz*ca,side=absf(dx*ca-dz*sa);
+  float tire=sq(side-.909f)+sq(absf(along)-wheelBase*.5f);
+  occ*=1-.7f*sat(1-tire*6);
+  if(climate<2&&absf(dz)<6&&absf(dx)<4){
+   float u=hi(absf((dx-.44f)*ca-(dz+1.31f)*sa)-.72f,0),l=hi(absf((dx-.44f)*sa+(dz+1.31f)*ca)-1.61f,0);
+   occ*=1-.48f*sunlit*sat(1.2f-4*(u*u+l*l));
+  }
+  if(lampsOn&&along>2&&along<56){
+   float cone=sat(1-sq((side-.79f)/(1+along*.264f)))*sat((along-2)*.3f)*sat((56-along)*.027f);
+   c=c+V{138,138,126}*(cone*(climate>=4||tunnel?.84f:.43f));
+  }
+  if(mat&131072){
+   float m=(c.x-68)*.032f;V d=ray.unit();
+   float spec=.0028f/(sq(d.x-sun.x+m*.035f)+sq(d.y+sun.y)*.65f+sq(d.z-sun.z)+.0035f);
+   if((rain||climate==8)&&!tunnel){
+    V up=V{d.x,-d.y+.018f*m,d.z}.unit();float blend=sat((z-14)/54);
+    V reflected=z<14?reflectCity(p,up):z>68?trace(p,up):mix(reflectCity(p,up),trace(p,up),blend*blend*(3-2*blend));
+    c=mix(c*.51f,reflected,.06f+.45f*sq(sat(1+d.y)));
+   }else if(climate<2&&!tunnel)c=c+V{189,106,45}*(spec*sunlit*hi(0,1+m*.86f))+V{55,43,47}*(sat(1+d.y*3)*.65f);
+  }
+  c=lightRoad(c,p)*occ;
+ }
+ float fog=sat((z-18)*(lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f));fog=fog*(1.49f-.49f*fog);
+ if(climate==8)return mix(c,{74,29,92},sat(fog*1.29f));
+ if(climate>=6)return mix(c,{43,53,89},sat(fog*1.5f));
+ if(climate==2)return mix(c,{205,211,214},sat(z/(z+93)*1.33f));
+ if(climate==4)return mix(c,{133,150,167},sat(fog*1.65f));
+ if(climate==5)return mix(c,{143,113,153},sat(fog*1.42f));
+ if(climate==1)return mix(c,{203,234,247},fog);
+ if(rain)return mix(c,{158,181,198},fog);
+ return mix(c,{255,186,144},fog);
+}
+static bool glassPass=false;
+static void raster(Screen a,Screen b,Screen c,int index,int mat){
+ if(a.y>b.y){Screen t=a;a=b;b=t;}if(a.y>c.y){Screen t=a;a=c;c=t;}if(b.y>c.y){Screen t=b;b=c;c=t;}
+ float area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ if(absf(area)<.025f||c.y<0||a.y>=H||__builtin_ceilf(a.y)==__builtin_ceilf(c.y)||hi(a.x,hi(b.x,c.x))<0||lo(a.x,lo(b.x,c.x))>=W)return;
+ float u=(c.y-a.y)/area,v=(a.y-b.y)/area;
+ V tx=(b.t-a.t)*u+(c.t-a.t)*v;
+ float dx=(b.d-a.d)*u+(c.d-a.d)*v;
+ int y0=hi(0,__builtin_ceilf(a.y)),y1=lo(H,__builtin_ceilf(c.y));
+ float longStep=(c.x-a.x)/(c.y-a.y),invY=1/(c.y-a.y);
+ int id=mat&255;
+ for(int y=y0;y<y1;y++){
+  float l=a.x+longStep*(y-a.y),r=y<b.y?a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y):b.x+(c.x-b.x)*(y-b.y)/(c.y-b.y);
+  int x0=hi(0,__builtin_ceilf(lo(l,r))),x1=lo(W,__builtin_ceilf(hi(l,r)));
+  if(x0>=x1)continue;
+  float k=(y-a.y)*invY,dd=a.d+(c.d-a.d)*k+dx*(x0-l);
+  V tt=mix(a.t,c.t,k)+tx*(x0-l);
+  int lod=0;
+  if(id){
+   float rate=hi(absf(tx.x*dd-tt.x*dx),absf(tx.y*dd-tt.y*dx))/(dd*dd);
+   if(mat&1024){float v=absf((c.t.y-a.t.y)*dd-tt.y*(c.d-a.d))*invY/(dd*dd);rate=hi(rate*.8f,v*.78f);}
+   if(mat&256)rate*=hi(1, .31f*F/(absf(y-L+F*sp/cp)+1));
+   union {float f;int i;}bits={rate};lod=lo(tex[id].size,hi(0,tex[id].size+(bits.i>>23)-127));
+  }
+  
+  for(int x=x0;x<x1;x++,dd+=dx,tt=tt+tx){
+   int i=y*W+x;if(dd<=dep[i])continue;
+   if(oceanPass&&(eye.y+6.f)*dd+((L-y)/F)*cp-sp<.001f)continue;
+   if((mat&1024)&&fetch(id,lod,tt.x/dd,tt.y/dd)<0x43000000u)continue;
+   if(glassPass){
+    float z=1/dd;V ray=dir((x-K)/F,(L-y)/F),n=(tt*z).unit();
+    if(!(mat&512))n={ca*n.x+sa*n.z,n.y,ca*n.z-sa*n.x};
+    float fr=1-absf(n.dot(ray.unit()));
+    V coat=shade(eye+ray*z,tt*z,tris[index].tint,mat,z,ray,lod);
+    float smoky=(mat&512)?1.f:cabin?.33f:float(glazing);
+    V transmit=mix({.984f,.993f,1},{.74f,.835f,.93f},smoky);
+    if(smoky>1.5f)transmit=transmit*.38f;
+    pix[i]=rgb(mix(un(glassData[i])*transmit,coat,(mat&512?.22f:.116f+smoky*.124f)+.483f*fr*fr));
+    dep[i]=dd;continue;
+   }
+   dep[i]=dd;owner[i]=index;params[i]=tt;mipLevel[i]=lod;
+  }
+ }
+}
+struct Prop{int first,last;float x,z,s,c,h,r,range,elev;};
+static Prop props[65000];static int numProps=0;
+extern "C" int propCount(){return numProps;}
+extern "C" void trimProps(int n){numProps=n;}
+extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float r,float range){
+ if(numProps>=65000)__builtin_trap();
+ props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z)};
+}
+static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr){
+ float scale=prop?__builtin_sqrtf(prop->s*prop->s+prop->c*prop->c):1;
+
+ for(int i=start;i<end;i++){
+  auto &t=tris[i];if(bool(t.mat&8192)!=glassPass||oceanPass&&(t.mat&2048))continue; Vertex a=t.a,b=t.b,c=t.c;
+  if(hood&&which!=1&&(a.p.z<.61f||b.p.z<.61f||c.p.z<.61f||a.p.y>.91f||b.p.y>.91f||c.p.y>.91f))continue;
+  if(hood&&which==1&&(a.p.z<1||b.p.z<1||c.p.z<1))continue;
+  if(vehicle){a=deform(a,t.mat);b=deform(b,t.mat);c=deform(c,t.mat);a.p=world(chassis(a.p,t.mat));b.p=world(chassis(b.p,t.mat));c.p=world(chassis(c.p,t.mat));}
+  if(prop){
+   auto placeVertex=[&](V v)->V{return {prop->x+v.x*prop->c+v.z*prop->s,v.y*scale+prop->elev,prop->z+v.z*prop->c-v.x*prop->s};};
+   a.p=placeVertex(a.p);b.p=placeVertex(b.p);c.p=placeVertex(c.p);
+  }
+  a.p=camera(a.p);b.p=camera(b.p);c.p=camera(c.p);
+  if(hi(a.p.z,hi(b.p.z,c.p.z))<.09f)continue;
+  if(a.p.x*F < -K*a.p.z && b.p.x*F < -K*b.p.z && c.p.x*F < -K*c.p.z)continue;
+  if(a.p.x*F > K*a.p.z && b.p.x*F > K*b.p.z && c.p.x*F > K*c.p.z)continue;
+  constexpr float near=.09f;
+  if(lo(a.p.z,lo(b.p.z,c.p.z))>=near){raster(project(a),project(b),project(c),i,t.mat);continue;}
+
+  Vertex list[]={a,b,c,a},out[5];int n=0;
+  for(int j=0;j<3;j++){
+   Vertex q=list[j],s=list[j+1];
+   if(q.p.z>=near)out[n++]=q;
+   if((q.p.z>=near)!=(s.p.z>=near)){
+    float w=(near-q.p.z)/(s.p.z-q.p.z);out[n++]={mix(q.p,s.p,w),mix(q.t,s.t,w)};
+   }
+  }
+  for(int j=2;j<n;j++)raster(project(out[0]),project(out[j-1]),project(out[j]),i,t.mat);
+ }
+}
+// Reject a whole mesh only if every pixel of its projected bounds is nearer.
+static bool occluded(V d,float r){
+ if(d.z<=2*r)return false;
+ float fx=K+F*d.x/d.z,fy=L-F*d.y/d.z;
+ float u=r*(F+absf(fx-K))/(d.z-r),v=r*(F+absf(fy-L))/(d.z-r);
+ int b=hi(0,fx-u-1),e=lo(W,fx+u+2),t=hi(0,fy-v-1),l=lo(H,fy+v+2);
+ float near=1/(d.z-r);
+ for(int y=t;y<l;y++)for(int x=b;x<e;x++)if(dep[y*W+x]<near)return false;
+ return true;
+}
+static int nextDraw[74000];
+static void scenery(bool probeView){
+ for(int i=0;i<numProps;i++){
+  auto &o=props[i];V d=camera({o.x,o.h+o.elev,o.z});float r=o.r;
+  if(d.z< -r||d.z>(probeView?(maxed?206:ultra?152.f:lean?72.f:108.f):o.range<0?-o.range*(lean?.52f:maxed?1.52f:1):lean?lo(355,o.range):ultra?hi(o.range,maxed?2850:2100):o.range)+r||absf(d.x)>K/F*hi(0,d.z)+r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+r*(1+L/F))continue;
+  if(occluded(d,r))continue;
+  draw(o.first,o.last,false,false,&o);
+ }
+}
+// Index nearby city geometry once per cell. The GPU renders the four horizontal
+// environment faces into an atlas without crossing back into CPU memory.
+// The main GPU pass keeps the original geometry at every range. Reject
+// blocks outside a padded field of view, with room for camera movement.
+extern "C" int visibleCity(float x,float z,float a,float b,float halfWidth,float tilt){
+ int n=0;
+ for(int j=0;j<nGroup;j++){
+  const auto &g=groups[j];
+  float u=g.p.x-x,v=g.p.z-z,r=g.r+16,depth=u*a+v*b;
+  float radius=r+(absf(g.p.y)+r+9)*absf(tilt);
+  if(depth < -radius || depth > (lean?570:maxed?4400:ultra?3420:2360)+radius)continue;
+  if(depth>radius+lo(g.lim,1150)&&g.lim<550&&!ultra)continue;
+  if(absf(u*b-v*a)>hi(0,depth)*halfWidth+radius*(1+halfWidth))continue;
+  for(int k=g.i*3;k<g.end*3 && n<cap;k++)pix[n++]=k;
+ }
+ return n;
+}
+extern "C" int collect(float x,float z){
+ int n=0;
+ for(int j=0;j<nGroup;j++){
+  auto &b=groups[j];
+  if(sq(b.p.x-x)+sq(b.p.z-z)>sq((maxed?225:ultra?176.f:lean?88.f:136.f)+b.r))continue;
+  for(int k=b.i*3;k<b.end*3 && n<cap;k++)pix[n++]=k;
+ }
+ return n;
+}
+extern "C" U* elements(){return pix;}
+extern "C" void capture(int f,float x,float z,int begin,int end,int wet){
+ W=H=PS;K=L=F=PS/2;eye={x,1.17f+ground(z),z};car=eye;face=f;rain=wet;
+ sy=f==1?1:f==3?-1:0;cy=f==0?1:f==2?-1:0;sp=0;cp=1;
+ memset(dep,0,W*H*4);
+ for(int i=0;i<nGroup;i++){
+  auto &g=groups[i];V d=camera(g.p);
+  if(d.z< -g.r||d.z>(maxed?206:ultra?152:lean?71:96)+g.r||absf(d.x)>d.z+1.42f*g.r||absf(d.y)>d.z+1.42f*g.r)continue;
+  draw(g.i,g.end,false);
+ }
+ if(end>begin)draw(begin,end,false);
+ scenery(true);
+ for(int y=0;y<PS;y++)for(int x=0;x<PS;x++){
+  int i=y*PS+x;V r=dir((x-K)/F,(L-y)/F);V v;
+  if(!dep[i])v=sky(r.unit(),true);
+  else{
+   auto &t=tris[owner[i]];float z=1/dep[i];int m=t.mat;
+   if(m&4096)v=t.tint*.72f;
+   else if(m&2048)v={59,97,107};
+   else v=shade(eye+r*z,params[i]*z,t.tint,m&(~131072),z,r,mipLevel[i]);
+  }
+  probe[f*PS*PS+i]=rgb(v);
+ }
+ face=-1;
+}
+extern "C" void planar(int w,int h,float f,float x,float y,float z,float a,float b,float ps,float pc,int begin,int end){
+ seaW=w;seaH=h;
+ if(!w||!h||w>1024||h>768){seaW=0;return;}
+ oceanPass=true;W=w;H=h;K=.5f*w;L=.5f*h;F=f;eye={x,-12-y,z};sy=a;cy=b;sp=-ps;cp=pc;
+ memset(dep,0,w*h*4);
+ for(int i=0;i<nGroup;i++){
+  auto &g=groups[i];V d=camera(g.p);
+  if(d.z<-g.r||d.z>905+g.r||absf(d.x)>K/F*hi(0,d.z)+g.r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+g.r*(1+L/F))continue;
+  draw(g.i,g.end,false);
+ }
+ draw(begin,end,false);scenery(true);
+ for(int j=0;j<h;j++)for(int k=0;k<w;k++){
+  int i=j*w+k;V r=dir((k-K)/F,(L-j)/F);
+  if(!dep[i])mirrorSea[i]=rgb(sky(r.unit(),true));else{
+   auto&t=tris[owner[i]];float z=1/dep[i];
+   mirrorSea[i]=rgb((t.mat&4096)?t.tint*.61f:shade(eye+r*z,params[i]*z,t.tint,t.mat&~131072,z,r,mipLevel[i]));
+  }
+ }
+ oceanPass=false;
+}
+extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float cc,float ps,float pc,float cx,float cz,float sinA,float cosA,int col,int carStart,int carEnd,int dynStart,int mode,int stop,int glassEnd){
+ W=w;H=h;K=w*.5f;L=h*.5f;F=f;eye={x,y,z};car={cx,0,cz};sy=ss;cy=cc;sp=ps;cp=pc;sa=sinA;ca=cosA;paint=color(col);brake=stop;
+ memset(dep,0,w*h*4);
+ for(int j=0;j<4;j++){
+  nl[j]=0; float distances[10];
+  float ax=(j&1)?1:-1,az=(j&2)?1:-1;
+  for(int i=0;i<nb;i++){
+   Box b=buildings[i];V q=(b.a+b.b)*.5f-car;
+   if(q.x*ax<-(b.b.x-b.a.x)*.5f-3||q.z*az<-(b.b.z-b.a.z)*.5f-3)continue;
+   float d=q.x*q.x+q.z*q.z;if(d>220000)continue;
+   int k=nl[j];if(k==10 && d>=distances[9])continue;
+   if(k==10)k=9;else nl[j]++;
+   while(k>0&&distances[k-1]>d){local[j][k]=local[j][k-1];distances[k]=distances[k-1];k--;}
+   distances[k]=d;local[j][k]=b;
+  }
+ }
+
+ lightCar=climate>=5?.105f:climate>=2?.33f:shadow(car+V{0,1+ground(cz),0});if(mode!=1)draw(carStart,carEnd,true,mode==2);
+ draw(dynStart,count,false);
+ // Coarse front-to-back order builds a depth buffer early in dense streets.
+ int heads[192]={};
+ for(int i=nGroup-1;i>=0;i--){
+  auto &g=groups[i];V d=camera(g.p);
+  if(d.z<-g.r||d.z>(lean?565:maxed?4300:ultra?3300:2050)+g.r||absf(d.x)>K/F*hi(0,d.z)+g.r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+g.r*(1+L/F))continue;
+  int k=lo(191,hi(0,(d.z-g.r)*.09f));
+  nextDraw[i]=heads[k];heads[k]=i+1;
+ }
+ for(int h:heads)for(int i=h-1;i>=0;i=nextDraw[i]-1){
+  auto &g=groups[i];
+  if(g.end-g.i>18&&occluded(camera(g.p),g.r))continue;
+  draw(g.i,g.end,false);
+ }
+ scenery(false);
+ V sd=camera(eye+sun);int sx=K+F*sd.x/sd.z,sz=L-F*sd.y/sd.z;
+ sunVis=sd.z>0&&U(sx)<U(W)&&U(sz)<U(H)&&!dep[sz*W+sx];
+ // Keep coverage and geometry at full resolution. On the light preset,
+ // shade alternate samples only on continuous spans of a single triangle.
+ auto sample=[](int i,V r){
+  if(!dep[i])return rgb(sky(r.unit(),true));
+  auto&t=tris[owner[i]];float z=1/dep[i];
+  return rgb(shade(eye+r*z,params[i]*z,t.tint,t.mat,z,r,mipLevel[i]));
+ };
+ for(int j=0;j<H;j++){
+  V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
+  int i=j*W,last=i+W;
+  if(lean&&W>4){
+   pix[i]=sample(i,r);i++;r=r+step;
+   for(;i+1<last;i+=2,r=r+step+step){
+    U x=pix[i-1],y=sample(i+1,r+step);
+    pix[i+1]=y;
+    bool smooth=!dep[i]?(!dep[i-1]&&!dep[i+1]):
+     (dep[i-1]&&dep[i+1]&&owner[i-1]==owner[i]&&owner[i+1]==owner[i]);
+    pix[i]=smooth?(x&y)+(((x^y)&0xfefefefeu)>>1):sample(i,r);
+   }
+  }
+  for(;i<last;i++,r=r+step)pix[i]=sample(i,r);
+ }
+ __builtin_memcpy(glassData,pix,w*h*4);glassPass=true;
+ if(mode!=1)draw(carStart,carEnd,true,mode==2);
+ draw(dynStart,glassEnd>dynStart?glassEnd:count,false);
+ glassPass=false;
+ if(!lean){
+  // Smooth high-contrast triangle boundaries without blurring the whole frame.
+  for(int i=W+1;i<w*h-W-1;i++){
+   U a=pix[i],b=pix[i+1],c=pix[i+W];int l=(a>>8)&255;
+   if(absf(l-int((b>>8)&255))>46||absf(l-int((c>>8)&255))>46)
+    pix[i]=rgb(un(a)*.62f+(un(b)+un(c)+un(pix[i-1])+un(pix[i-W]))*.095f);
+  }
+ }
+ return pix;
+}
+extern "C" int materialAt(int x,int y){int p=y*W+x;return dep[p]?tris[owner[p]].mat:-1;}
+extern "C" float visibleSun(){return sunVis;}
