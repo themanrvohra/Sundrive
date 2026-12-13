@@ -387,6 +387,9 @@ body.analog #stick~button{display:none}
 <button id="find" class="big">Open GPS map</button>
 <h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
 <p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
+<h2>Windshield wipers</h2><div class="row wide" id="wipers"><button>Auto</button><button>Slow</button><button>Fast</button><button>Off</button></div>
+<label class="setting">Visible rain <output id="dropsPct"></output></label><input aria-label="Visible rain" id="dropsAmt" type="range" min="0" max="150" step="5" value="100">
+<p>Controls streaks and windshield drops. Wet roads and tire grip still follow the weather.</p>
 <h2>World</h2><div class="row wide" id="toggles"><button aria-pressed="true" id="traffic">Traffic</button><button aria-pressed="true" id="people">Walkers</button></div><p id="raceTraffic" hidden>Roads closed for racing. Leave the race to restore traffic.</p>
 
 <h2>Headlights</h2><div class="row wide" id="lamps"><button>Auto</button><button>On</button><button>Off</button></div>
@@ -407,7 +410,7 @@ body.analog #stick~button{display:none}
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Harbor.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Rain.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>

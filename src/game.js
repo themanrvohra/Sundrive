@@ -90,6 +90,8 @@ const selectAngle=choice('angles',0,i=>{
  garageAngle=[.52,1.55,2.62,0][i];garageCam=i===3?2:0;garageTilt=i===3?0:.054
 })
 const selectView=choice('cameras',0,i=>{cam=i;orbit=tilt=0})
+let wiperSetting=0,rainDetail=1,bladePhase=0
+choice('wipers',0,i=>{wiperSetting=i},true)
 const selectLamp=choice('lamps',0,i=>{lightMode=i},true)
 choice('measure',0,i=>{km=!!i;$('mph').textContent=km?'KM/H':'MPH'},true)
 choice('hold',0,i=>{
@@ -102,7 +104,7 @@ choice('shift',0,i=>{
  manual=!!i;selectedGear=gearFor(abs(speed))
  $('shiftNote').textContent=i?'Shift up with X and down with Z. Electric cars use one speed.':'Gears change with speed. Use S or ↓ to brake and reverse.'
 },true)
-for(let [name,set] of [['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
+for(let [name,set] of [['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
  let input=$(name+'Amt')
  try{input.value=localStorage.getItem('sundrive.'+name)??input.value}catch{}
  input.oninput=()=>{set(input.value/100);$(name+'Pct').textContent=input.value+'%';dirty=true
@@ -359,7 +361,7 @@ function audio(){
    source.buffer=noise;source.loop=true;color.type=type;color.frequency.value=freq;g.gain.value=0
    source.connect(color);color.connect(g);g.connect(bus);source.start();return g
   }
-  rainGain=ambient(2700,'lowpass');roadGain=ambient(760,'bandpass')
+  rainGain=ambient(3450,'lowpass');roadGain=ambient(760,'bandpass')
   airGain=ambient(5300,'bandpass');windGain=ambient(190,'lowpass')
   rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(bus)
   rubberTone=soundPair(980,rubberGain,'triangle')
@@ -389,10 +391,10 @@ function audio(){
 function sound(){
  if(!ac)return
  let t=ac.currentTime,a=abs(speed),throttle=keys.w?1:pad.acc,inside=interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
- rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:climate===4?.155:.085,t,.125)
+ rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:(climate===4?.126:.061)*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
  echoGain.gain.setTargetAtTime(inside&&!mute&&!paused?.83:0,t,.15)
  airGain.gain.setTargetAtTime(mute||paused?0:gasBrake*.23+(launch?.14:0),t,.023)
- roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
+ roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,(rain&&!inside?.065*min(1,a/26):0)+a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
  master.gain.setTargetAtTime(mute||paused?0:models[vehicle].ev?.034+.092*throttle:.122+.216*throttle,t,.06)
  let ev=models[vehicle].ev,muscle=vehicle===4||vehicle===6||vehicle===9
  bus.gain.setTargetAtTime(mute||paused?0:volume,t,.023)
@@ -676,6 +678,7 @@ function paintScene(){
  E.planar(round(w*sea),round(h*sea),f*sea,X,up,Z,A,B,C,D,dynamicStart,glassEnd)
  let p=E.render(w,h,f,X,up,Z,A,B,C,D,x,z,sin(yaw),cos(yaw),paint,...carRanges[vehicle],dynamicStart,mode,isBraking,glassEnd)
  if(!frame)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,p,w*h*4),w,h)
+ if(rain)dampPixels(frame.data,X,up,Z,A,B,C,D)
  ctx.putImageData(frame,0,0)
  }
  function glow(u,v,r,color){
@@ -705,7 +708,7 @@ function paintScene(){
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=climate===5?.127:.26-.036*cityExposure()
   ctx.filter='blur('+max(4,f*.009)+'px)';ctx.drawImage(bloom,0,0,w,h);ctx.restore()
  }
- tireMist();if(rain)showRain()
+ tireMist(X,up,Z,A,B,C,D);if(rain&&rainDetail)showRain(X,up,Z,A,B,C,D)
  instruments();sound()
 }
 const bloom=document.createElement('canvas');bloom.width=324;bloom.height=190
@@ -715,109 +718,232 @@ function sprite(size,draw){
  draw(c.getContext('2d'),size)
  return c
 }
-const lensDrops=Array.from({length:7},(_,i)=>sprite(64,b=>{
- b.translate(32,32);b.rotate((i-3)*.109)
- b.beginPath();b.moveTo(0,-30)
- b.bezierCurveTo(18,-29,27,-14,26,3)
- b.bezierCurveTo(25,23,10,27,1,28)
- b.bezierCurveTo(-17,29,-27,20,-26,0)
- b.bezierCurveTo(-25,-13,-20,-27,0,-30)
- b.closePath()
- let g=b.createLinearGradient(-8,-28,6,28)
- for(let [q,c] of [[0,'#f8ffffb1'],[.12,'#0a1328a0'],[.41,'#16274070'],[.63,'#8492a548'],[.82,'#c9eeff9c'],[1,'#242731ae']])g.addColorStop(q,c)
- b.fillStyle=g;b.fill();b.lineWidth=1.8;b.strokeStyle='#16222d70';b.stroke();b.clip()
- b.strokeStyle='#ffffffd2';b.lineWidth=4.5;b.beginPath();b.arc(-3,-3,19,3.5,4.29);b.stroke()
- b.fillStyle='#f7faff';b.beginPath();b.arc(11,12,4,0,tau);b.fill()
-}))
 const mistPuff=sprite(96,b=>{
  let g=b.createRadialGradient(48,48,1,48,48,47)
  g.addColorStop(0,'#e0e6ec70');g.addColorStop(.5,'#e6ecf835');g.addColorStop(1,'#f5faff00')
  b.fillStyle=g;b.fillRect(0,0,96,96)
 })
-let windTravel=0,travelYaw=0,prevDropTime=0
-function tireMist(){
- if(cam>=2||abs(orbit)>.7||abs(speed)<4)return
- let strength=clamp((rain&&!interiorZone(x,z)?.53:0)+drift*.67+(launch?.95:0),0,1)*min(1,abs(speed)/21)
- if(!strength)return
+
+// The fallback already traces wet-road reflections. Limit a second material
+// pass to visible asphalt and concrete, working in short scanline segments.
+function dampPixels(data,X,Y,Z,A,B,C,D){
+ if(interiorZone(X,Z)||low)return
+ buildWake()
+ let height=Y-E.ground(Z)
+ const at=E.materialAt
+ const concrete=paving|256
+ const start=max(0,floor(h*.5-f*C/max(.01,D)+height*f/66))
+ for(let j=start;j<h-3;j++){
+  let v=(h*.5-j)/f,t=height/(C-v*D)
+  if(t<.15||t>69)continue
+  let q=t*(D+v*C),stepX=B*t/f,stepZ=-A*t/f
+  let px=X+A*q-stepX*w*.5,pz=Z+B*q-stepZ*w*.5
+  let range=clamp((66-t)*.032,0,1)
+  let smudge=w*4*(t<12?3:1)
+  for(let i=0;i<w;i+=8){
+   let end=min(i+8,w),m=at(i,j)
+   if(m!==concrete&&(m<0||(m&road)!==road))continue
+   if(at(end-1,j)!==m||at((i+end)>>1,j)!==m)continue
+   let water=filmAt(px+stepX*i,pz+stepZ*i)
+   let slope=(filmAt(px+stepX*end,pz+stepZ*end)-water)/(end-i)
+   let concreteSlab=m===concrete
+   let blend=!concreteSlab&&at(i,j+smudge/(4*w))===m?range*.29:0
+   for(let a=i;a<end;a++,water+=slope){
+    let depth=clamp((water-.32)*2.02+(climate===4?.16:0),0,1)
+    let gain=1+range*(concreteSlab?-.12-depth*.27:-.24+.26*depth)
+    if(!concreteSlab&&t<26&&wakeSamples.length>1){
+     let k=floor(192+(px+stepX*a-x)*12),l=floor(192+(pz+stepZ*a-z)*12)
+     if(k>=0&&l>=0&&k<384&&l<384){
+      let wake=wakePixels[l*384+k]/255*clamp((192-max(abs(k-192),abs(l-192)))/48,0,1)
+      gain*=1-.18*wake
+     }
+    }
+    let sheen=blend*(1-depth)
+    let n=4*(j*w+a)
+    for(let c=n;c<n+3;c++){
+     let original=data[c]
+     data[c]=gain*(original+sheen*(data[c+smudge]-original))
+    }
+   }
+  }
+ }
+}
+// Wheel spray follows each wheel's contact patch, even when the camera
+// orbits the car. The droplets trail along the velocity before dispersing.
+function tireMist(X,Y,Z,A,B,C,D){
+ let wet=rain&&!interiorZone(x,z)
+ if(!wet&&drift<.05&&!launch)return
  ctx.save()
- for(let i=0;i<74;i++){
-  let [a,b,c,d]=droplets[i],side=i%2?1:-1,age=(c+clock*(.7+d*.6))%1
-  let q=f*(cam===1?.175:.233),size=q*(.36+age*(1.62+b))
-  let u=w*.5+q*(side*(.87+age*(1.35*a+.65))-lat*.083*age-2.8*sin(angle+orbit-yaw))
-  let v=h*(cam===1?.779:.814)+q*age*(d-.49)
-  ctx.globalAlpha=.234*(1-age)*strength;ctx.drawImage(mistPuff,u-size*.5,v-size*.5,size,size)
+ function emit(cx,cz,heading,velocity,slipSpeed,axle,halfWidth,player){
+  let a=abs(velocity)
+  if(a<4)return
+  let h0=E.ground(cz),dir=velocity<0?-1:1,U=sin(heading),V=cos(heading)
+  let film=wet?filmAt(cx,cz):0
+  let strength=clamp((wet?(climate===4?.55:.31)+film*.39:0)+(player?drift*.64+(launch?.9:0):0),0,1)*min(1,(a-4)/19)
+  if(!strength)return
+  let count=player?(low?24:56):low?6:14
+  for(let i=0;i<count;i++){
+   let [ra,rb,rc,rd]=droplets[i+82],s=i%2?1:-1,t=(clock*(1.62+ra*.89)+rc)%1
+   let linger=t*.46,trail=min(13,a*.22)*t*(.35+.64*rb)
+   let side=s*(halfWidth+t*(.48+.94*ra))-slipSpeed*linger*.52
+   let back=dir*(axle+trail)
+   let dx=cx-X+side*V-back*U,dz=cz-Z-side*U-back*V
+   let dy=h0-Y+.083+t*(wet?.17+.64*rd:.75+rd)
+   let d=A*dx+B*dz,q=D*d-C*dy
+   if(q<.85||q>46)continue
+   let k=f/q,u=w*.5+k*(dx*B-dz*A),v=h*.5-k*(D*dy+C*d)
+   if(u<0||u>w||v<0||v>h)continue
+   let r=min(f*.16,k*(.076+(.6+rb*.52)*t))
+   ctx.globalAlpha=strength*(player?.29:.49)*(1-t)**1.6*min(1,(q-.85)/1.55)
+   ctx.drawImage(mistPuff,u-r,v-r*.63,r*2,r*1.26)
+  }
+ }
+ if(cam<2)emit(x,z,yaw,speed,lat,models[vehicle].wb*.5,models[vehicle].width*.86||.86,true)
+ if(wet&&traffic){
+  for(let b of localTraffic){
+   let s=(b.x-X)*A+(b.z-Z)*B
+   if(s<5||s>31||abs((b.x-X)*B-(b.z-Z)*A)>s*.55*w/f)continue
+   if(abs((b.x-x)*B-(b.z-z)*A)<1.5&&cam<2&&s<11)continue
+   emit(b.x+b.ox,b.z+b.oz,b.a+b.oa,b.v,0,1.44,.86,false)
+  }
  }
  ctx.restore()
 }
-function showRain(){
- if(interiorZone(x,z))return
- ctx.save()
- const u=t=>w*.5+f*t,v=t=>h*.5+f*t
- let top=vehicle===2?-.425:vehicle===1?-.438:-.439,base=vehicle===1?.178:.115
- if(cam===2){
+// Precipitation lives in a repeating volume in metres, independent of frame
+// rate. Project both endpoints with the camera, including lateral velocity.
+function drawShower(X,Y,Z,A,B,C,D){
+ const storm=climate===4,night=climate===7,roadY=E.ground(Z)
+ const near=cam===2?1.24:cam===3?1.86:1.75
+ const ux=sin(yaw)*speed+cos(yaw)*lat,uz=cos(yaw)*speed-sin(yaw)*lat
+ const windX=(storm?3.7:1.05)*clock+.62*sin(clock*.81),windZ=.52*clock+.37*sin(clock*.47)
+ const vx=(storm?3.7:1.05)+.502*cos(clock*.81)-ux,vz=.52+.174*cos(clock*.47)-uz
+ const across=vx*B-vz*A,forward=vx*A+vz*B
+ const area=clamp(w*h/1200000,.66,1.44)
+ const amount=min(droplets.length,floor((low?1140:storm?2480:2020)*area*rainDetail))
+ const cameraHeight=Y-roadY
+ const carDepth=(x-X)*A+(z-Z)*B,carRight=(x-X)*B-(z-Z)*A
+ const rel=cos(yaw)*B+sin(yaw)*A,turn=sin(yaw)*B-cos(yaw)*A
+ const len=models[vehicle].len||2.32,width=models[vehicle].width||1.03
+ let roof=vehicle===1||models[vehicle].cab===1?1.96:1.39
+ let wrap=(u,n)=>u-n*floor(u/n)
+ ctx.lineCap='round'
+ for(let k=0;k<5;k++){
   ctx.beginPath()
-  ctx.moveTo(u(-.612),v(top+.105));ctx.quadraticCurveTo(u(.05),v(top-.015),u(1.3),v(top+.029))
-  ctx.lineTo(u(1.29),v(base));ctx.lineTo(u(-.222),v(base));ctx.closePath();ctx.clip()
- }
- // Small distant streaks and faster, defocused foreground rain.
- const elapsed=clamp(clock-prevDropTime,0,.18);prevDropTime=clock
- windTravel+=elapsed*speed;travelYaw+=elapsed*omega
- for(let k=0;k<4;k++){
-  ctx.beginPath()
-  ctx.strokeStyle=['#e6f2ff27','#ebf3ff3a','#e0f3ff45','#d2e3ff28'][k]
-  ctx.lineWidth=max(.42,(.36+.182*k)*w/1420)
-  for(let i=k;i<((low?510:superUltra?1660:ultra?1460:1020)*(climate===4?1.52:1));i+=4){
-   let [a,b,c,d,e]=droplets[i],depth=.14+.24*k+.16*c
-   let t=clock*(.74+.51*depth+.31*d)+b,l=t%1
-   let ux=a*1.57+floor(t)*.768+e*.37+windTravel*.00029-depth*.092*travelYaw
-   let px=(ux-floor(ux))*1.27-.143+l*(.05+.044*d+.04*sin(clock*.65))
-   let py=l*1.213-.129
-   let dx=(px-.5)*speed*.045-omega*1.2+(climate===4?.59:.11),dy=1+(py-.5)*speed*.035
-   let len=h*(.003+.011*depth)*(.6+e)
-   let X=px*w,Y=py*h
-   if(cam!==2&&py>.64&&abs(px-.5)<f/w*.235&&e>.27)continue
-   ctx.moveTo(X,Y);ctx.lineTo(X+len*dx,Y+len*dy)
+  ctx.strokeStyle=night?'#c4daf3':'#e0edfa'
+  ctx.globalAlpha=(storm?1.23:1)*[.077,.102,.127,.158,.185][k]
+  ctx.lineWidth=clamp((.55+k*.112)*sqrt(h/900),.58,1.35)
+  for(let i=k;i<amount;i+=5){
+   let [a,b,c,e,j]=droplets[i]
+   let fall=5.3+2.6*e+k*.41
+   let dx=wrap(32*a+windX-X+16,32)-16,dz=wrap(32*b+windZ-Z+16,32)-16
+   let depth=dx*A+dz*B,side=dx*B-dz*A
+   if(depth<near||abs(side)>depth*w/f*.68)continue
+   let height=wrap(10*c-clock*fall,10)-cameraHeight
+   let q=depth*D-height*C
+   if(q<near)continue
+   let px=side*f/q,py=-(height*D+depth*C)*f/q
+   if(abs(px)>w*.5||abs(py)>h*.5)continue
+   // Respect the body silhouette in rear, overhead and orbit views.
+   if(cam<2&&carDepth>2.3){
+    let t=clamp(carDepth/depth,0,1),u=side*t-carRight,v=depth*t-carDepth
+    let lateral=abs(u*rel-v*turn),along=abs(u*turn+v*rel)
+    if(lateral<width*1.12&&along<len&&cameraHeight+height*t<roof-.45*(along/len)**2)continue
+   }
+   let sx=px+w*.5,sy=py+h*.5
+   if(!hardware){
+    let m=E.materialAt(floor(sx),floor(sy))
+    if(m>=0&&(m&4096||m&8192||m&65536))continue
+   }
+   let expo=(.005+.004*j)/(1+.014*abs(speed))
+   let dq=forward*D+fall*C
+   let rx=(across*f-px*dq)*expo/q,ry=((fall*D-forward*C)*f-py*dq)*expo/q
+   let l=rx*rx+ry*ry
+   if(l<.54)continue
+   let cap=(storm?.013:.009)*h
+   if(l>cap*cap){let scale=cap/sqrt(l);rx*=scale;ry*=scale}
+   ctx.moveTo(sx,sy);ctx.lineTo(sx+rx,sy+ry)
   }
   ctx.stroke()
  }
- if(cam===2){
-  const cadence=climate===4?7.3:4.96,phi=clock*cadence,blade=.025+.963*(1-cos(phi))
-  function wipe(dx){
-   ctx.save();ctx.translate(u(dx),v(base+.069));ctx.rotate(-blade)
-   ctx.lineCap='round'
-   ctx.strokeStyle='#0b1018';ctx.lineWidth=.009*f;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(f*.271,-.027*f);ctx.lineTo(.353*f,-.019*f);ctx.stroke()
-   ctx.lineWidth=.014*f;ctx.strokeStyle='#070912';ctx.beginPath();ctx.moveTo(f*.104,-.023*f);ctx.lineTo(f*.59,-.019*f);ctx.stroke()
-   ctx.lineWidth=.002*f;ctx.strokeStyle='#626469';ctx.stroke()
-   ctx.strokeStyle='#d5ebff19';ctx.lineWidth=.001*f
-   for(let j=0;j<9;j++){ctx.beginPath();ctx.arc(0,0,f*(.143+.052*j),-.13,.13);ctx.stroke()}
+}
+// Project windscreen coordinates from the same pivots for water and rubber.
+const beads=Array.from({length:8},(_,j)=>sprite(48,b=>{
+ b.translate(24,24);b.rotate(.19*(j-3))
+ b.scale(.81+j*.018,1)
+ let g=b.createRadialGradient(1,3,2,0,0,22)
+ g.addColorStop(0,'rgba(165,190,205,.04)');g.addColorStop(.72,'rgba(65,87,99,.13)')
+ g.addColorStop(.92,'rgba(15,28,34,.44)');g.addColorStop(1,'rgba(88,133,158,0)')
+ b.fillStyle=g;b.beginPath();b.arc(0,0,22,0,tau);b.fill()
+ for(let [r,a,e,w,c] of [[16,.88,2.11,3,'#ddf1ff75'],[17,3.71,4.85,2,'#ffffffcd'],[12,3.93,4.29,3,'#fbffffce']]){
+  b.strokeStyle=c;b.lineWidth=w;b.lineCap='round';b.beginPath();b.arc(0,0,r,a,e);b.stroke()
+ }
+}))
+const paneSample=document.createElement('canvas')
+paneSample.width=448;paneSample.height=256
+const paneCtx=paneSample.getContext('2d')
+function glassRain(base,top,storm){
+ let cadence=wiperRate(),cycle=bladePhase
+ let phase=cycle%tau,sweep=1.84,park=.048
+ let blade=park+sweep*(1-cos(phase))*.5,hinge=base+.018
+ let pivot=[-.255,.318]
+ const u=t=>w*.5+f*t,v=t=>h*.5+f*t
+ paneCtx.drawImage(hardware?$('gpu'):canvas,0,0,448,256)
+ for(let i=0,count=min(2550,(low?700:storm?1690:1270)*rainDetail);i<count;i++){
+  let [a,b,c,d,e]=droplets[i],life=.88+2.22*e,t=clock/life+d,age=t%1
+  let px=(a+floor(t)*.618)%1*1.94-.68,py=top+((b+.457*floor(t))%1)*(base-top)
+  let mass=c**4,travel=mass*max(0,age-.29)**2
+  py+=travel*(.54-.021*abs(speed));px+=travel*(.027*sin(64*py+e*21)-omega*.036)
+  if(py>=base||py<=top)continue
+  let dry=Infinity
+  for(let p of pivot){
+   let x=px-p,y=hinge-py,r=x*x+y*y
+   if(r<.0064||r>.3721)continue
+   let a=Math.atan2(y,x)-park
+   if(a<0||a>sweep)continue
+   let cross=Math.acos(1-2*a/sweep)
+   dry=min(dry,(phase+tau-cross)%tau,(phase+cross)%tau)
+  }
+  if(age*life*cadence>dry)continue
+  let r=clamp(f*(.00165+.0044*mass)*(.81+age*.44),.84,4.4),X=u(px),Y=v(py)
+  ctx.globalAlpha=.82*min(1,age*21,(1-age)*12)
+  if(r>1.3&&!low){
+   // Each large bead samples a small displaced patch of the actual street.
+   ctx.save();ctx.beginPath();ctx.ellipse(X,Y,.83*r,r,0,0,tau);ctx.clip()
+   ctx.translate(X,Y);ctx.scale(-1,-1)
+   ctx.drawImage(paneSample,448*X/w-3,256*Y/h-3,6,6,-r,-r,2*r,2*r)
    ctx.restore()
   }
-  for(let i=0;i<(low?500:1520);i++){
-   let [a,b,c,d,e]=droplets[i]
-   let cycle=2+d*3,T=clock/cycle+b,age=T%1
-   let jitter=(a+floor(T)*.735)%1,X=jitter*1.99-.695
-   let onset=max(0,age-.42),move=onset*onset*c*c*c
-   let Y=top+((e+.08*floor(T))%1)*.641+move*(.68-.026*abs(speed))
-   X+=move*(.051*sin(43*Y+10*d)+.04-.061*omega)
-   if(Y>base||Y<top||X<-.67||X>1.23)continue
-   let last=100
-   for(let dx of [-.219,.312]){
-    let dy=base+.069-Y,t=Math.atan2(dy,X-dx),r=hypot(X-dx,dy)
-    if(t>1.966||r>.59||r<.10)continue
-    let q=Math.acos(clamp(1-(t-.025)/.963,-1,1))
-    last=min(last,(phi+tau-q)%tau,(phi+q)%tau)
-   }
-   if(age*cycle>last/cadence)continue
-   let r=max(.92,f*(.0013+.0047*c*c*c)*(.63+age))
-   ctx.globalAlpha=.82*min(1,age*49,(1-age)*20)
-   if(move>.013){
-    ctx.strokeStyle='#b9dcf340';ctx.lineWidth=r*.54;ctx.beginPath();ctx.moveTo(u(X),v(Y))
-    ctx.quadraticCurveTo(u(X)+r*.79,v(Y)-r*3,u(X)-r*.23,v(Y)-r*8);ctx.stroke()
-   }
-   ctx.drawImage(lensDrops[i%7],u(X)-r,v(Y)-r,2*r,2*r*(1+.18*e+move))
-  }
-  ctx.globalAlpha=1;wipe(-.219);wipe(.312)
+  ctx.drawImage(beads[i%8],X-r,Y-r,2*r,2*r*(1+.18*travel))
  }
+ ctx.globalAlpha=1
+ if(!cadence)return
+ for(let p of pivot){
+  ctx.save();ctx.translate(u(p),v(hinge));ctx.rotate(-blade)
+  ctx.strokeStyle='#0c1014';ctx.lineWidth=.013*f;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.22*f,.011*f);ctx.lineTo(.35*f,0);ctx.stroke()
+  ctx.lineWidth=.003*f;ctx.strokeStyle='#555c62';ctx.stroke()
+  ctx.fillStyle='#171a1d';ctx.fillRect(.306*f,-.011*f,.067*f,.024*f)
+  ctx.lineWidth=.012*f;ctx.strokeStyle='#0c1117';ctx.beginPath();ctx.moveTo(.08*f,0);ctx.lineTo(.61*f,0);ctx.stroke()
+  ctx.lineWidth=.0018*f;ctx.strokeStyle='#68747b';ctx.stroke()
+  ctx.restore()
+ }
+}
+function wiperRate(){
+ return wiperSetting===3?0:wiperSetting===2?7.26:wiperSetting===1?3.53:climate===4?6.56:4.48
+}
+function showRain(X,Y,Z,A,B,C,D){
+ if(interiorZone(x,z))return
+ ctx.save()
+ let u=t=>w*.5+f*t,v=t=>h*.5+f*t
+ let top=-.434,base=(vehicle===1||models[vehicle].cab===1)?.161:.139
+ if(cam===2){
+  ctx.beginPath();ctx.moveTo(u(-.63),v(top+.112))
+  ctx.quadraticCurveTo(u(.05),v(top-.014),u(1.31),v(top+.038))
+  ctx.lineTo(u(1.26),v(base-.04));ctx.quadraticCurveTo(u(.49),v(base+.046),u(-.296),v(base-.024));ctx.closePath()
+  // Leave the rear-view mirror clear.
+  ctx.clip();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(u(.297),v(-.508),.715*f,.207*f);ctx.clip('evenodd')
+ }
+ drawShower(X,Y,Z,A,B,C,D)
+ if(cam===2)glassRain(base,top,climate===4)
  ctx.restore()
 }
 let lastPaint=0,rateTime=0,rateFrames=0
@@ -838,6 +964,8 @@ function tick(t){
  if(!paused){
   if(!lastPaint)dt=0
   clock+=dt
+  if(rain&&rainDetail&&!interiorZone(x,z))bladePhase=(bladePhase+dt*wiperRate())%tau
+  else bladePhase=0
   let n=ceil(dt*120)
   if(n)presses.clear()
   for(let i=0;i<n;i++){

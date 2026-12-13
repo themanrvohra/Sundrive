@@ -199,11 +199,11 @@ function buildDistricts(){
   rect(0,0,20,20,.079,W,road|asphalt,2.2,2.2)
   for(let s of [-1,1]){
    for(let a=-6;a<=6;a++){
-    rect(a*1.27,s*11.8,.64,2.47,.085,0xfff5e3,256)
-    rect(s*11.8,a*1.27,2.47,.64,.085,0xfff5e3,256)
+    rect(a*1.27,s*11.8,.64,2.47,.085,0xfff5e3,striping|256)
+    rect(s*11.8,a*1.27,2.47,.64,.085,0xfff5e3,striping|256)
    }
-   rect(-4*s,14*s,7.86,.31,.087,W,256)
-   rect(14*s,4*s,.31,7.86,.087,W,256)
+   rect(-4*s,14*s,7.86,.31,.087,W,striping|256)
+   rect(14*s,4*s,.31,7.86,.087,W,striping|256)
   }
   for(let axis=0;axis<2;axis++)for(let dir of [-1,1])orient(0,0,axis*PI/2+(dir<0?PI:0),()=>{
    line([11,0,11],[11,6.81,11],.127,metal)
@@ -241,6 +241,8 @@ function buildDistricts(){
   for(let s of [-1,1])box(s*9,.05,0,1.4,.95,24,W,hedging,6)
  },1,24,610)
  for(let n=0;n<3;n++){let first=E.size();displayFurniture(n);outlets.push([first,E.size()])}
+ const curbs=curbKit()
+ for(let i=-6;i<6;i++)for(let j=-7;j<2;j++)fitCurbs(curbs,i*84+42,j*84+42,true)
  const kit=suburbKit()
  const base=E.size(),R=randomStream(928)
  for(let i=-7;i<8;i++)for(let j=-12;j<=3;j++){
@@ -269,7 +271,7 @@ function buildDistricts(){
   let x=ix*168+84,z=-504+iz*168
   if(abs(x)<504&&iz>=0)continue
   let green=R()<.085||ix===3&&iz===-13
-  if(ix!==3||iz!==-13)install(green?parkPath:cityPaving,x,z,0)
+  if(ix!==3||iz!==-13){install(green?parkPath:cityPaving,x,z,0);fitCurbs(curbs,x,z,false)}
   for(let s of [-1,1]){
    let east=x+84*s,north=z+84*s
    if(abs(east)>504||z< -588)walkStrip(east,z,false,20)
@@ -347,9 +349,9 @@ function trailSection(k,slot){
   strip(-10.7,10.7,-.056,0xc3b9a6,paving|256,6,2)
   strip(-9.7,9.7,.014,W,road|asphalt,2.35,1)
   for(let s of [-1,1]){
-   strip(.097*s,.241*s,.041,0xffb83b)
-   strip(8.72*s,8.9*s,.046,0xf7ecd7)
-   strip(4.26*s,4.42*s,.048,W,256,1,1,0,3.67)
+   strip(.097*s,.241*s,.041,0xffb83b,striping|256)
+   strip(8.72*s,8.9*s,.046,0xf7ecd7,striping|256)
+   strip(4.26*s,4.42*s,.048,W,striping|256,1,1,0,3.67)
    if(urban){
     strip(9.72*s,89*s,.02,0xc3bbb2,paving|256,21,2)
     if(i%144<18){
@@ -469,7 +471,8 @@ function startTrail(mode,offset=0){
 function trailCar(b,dt=0){
  if(b.stun>0)return
  let gap=(z-b.p)*b.dir,inLane=abs(x-b.x)<2.23&&gap>0&&gap<48
- let target=inLane?min(b.limit,sqrt(max(0,gap-6)*9)):b.limit
+ let limit=b.limit*(rain?climate===4?.78:.9:1)
+ let target=inLane?min(limit,sqrt(max(0,gap-(rain?9:6))*(rain?7:9))):limit
  b.braking=b.v>target+.8;b.v+=clamp(target-b.v,-7*dt,3*dt)
  b.p+=dt*b.dir*b.v
  if(abs(b.p-z)>1200)b.p+=b.p>z?-2400:2400

@@ -102,7 +102,7 @@ function layAsphalt(){
   for(let e of path.pieces){
    let {x,z,X,Z,len,A,B}=e,mx=(x+X)*.5,mz=(z+Z)*.5
    group(mx,0,mz,len/2+17,1800,()=>{
-    function paintLine(l,r,d1,d2,y,c,mat=256,u=1,v=1){
+    function paintLine(l,r,d1,d2,y,c,mat=striping|256,u=1,v=max(1,(d2-d1)/4)){
      let p=(t,a)=>[x+A*t+B*a,y,z+B*t-A*a]
      quad(p(d2,l),p(d2,r),p(d1,r),p(d1,l),c,mat,u,v)
     }

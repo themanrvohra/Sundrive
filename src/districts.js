@@ -468,3 +468,77 @@ function residences(install,kit,walk){
   for(let j=0;j<3;j++)tree(x+R()*24-12,z+R()*22-11,7+R()*17,k)
  }
 }
+
+// Worn aggregate shows through thermoplastic paint. A separate random stream
+// keeps building placement, traffic and saved positions deterministic.
+const striping=texture(8,(b,n)=>{
+ const R=randomStream(9512),[wear,chips]=grainFields(n,848,[6,41])
+ noise(b,n,(x,y)=>{
+  let d=wear(x,y)*.42+chips(x,y)*.26+R()*.32
+  let v=d<.29?65+R()*74:182+75*min(1,d*1.54)
+  if(min(x,y,n-1-x,n-1-y)<R()*4)v*=.56
+  return [v,v,v*.985]
+ })
+})
+const drainageGrid=texture(7,(b,n)=>{
+ const R=randomStream(2115)
+ noise(b,n,(x,y)=>{
+  let edge=min(x,y,n-1-x,n-1-y),v=55+R()*29
+  if(edge<3)v=22
+  else if(edge<5)v=109
+  else if(edge>10&&y%39>2&&x%10>3)v=x%10===4?114:20
+  return [v+5,v+2,v]
+ })
+ for(let x of [7,121])for(let y of [8,65,120]){
+  b.fillStyle='#292624';b.beginPath();b.arc(x,y,2.6,0,tau);b.fill()
+ }
+})
+const ironCover=texture(8,(b,n)=>{
+ const R=randomStream(812)
+ noise(b,n,(x,y)=>{
+  let d=hypot(x-128,y-128),v=62+R()*17
+  if(d<124)v=d>119||d>106&&d<111?23:d>98?91+R()*21:(x+y)%14<3||(x-y+280)%14<3?95:41
+  return [v+4,v+1,v+1]
+ })
+ b.fillStyle='#544e48';b.fillRect(41,107,174,42)
+ b.font='bold 26px Arial';b.textAlign='center';b.fillStyle='#211e1a';b.fillText('PACIFICA',128,139)
+ b.fillStyle='#a39a8a';b.fillText('PACIFICA',128,137)
+})
+function cover(X,Z,y){
+ let p=a=>[X+.43*cos(a),y,Z+.43*sin(a)]
+ for(let j=0;j<24;j++){
+  let a=j*tau/24,b=(j+1)*tau/24
+  tri([X,y,Z],p(a),p(b),W,ironCover|256,.5,.5,.5+.5*cos(a),.5+.5*sin(a),.5+.5*cos(b),.5+.5*sin(b))
+ }
+}
+function curbDetail(short,narrow){
+ // +Z faces the carriageway. Leave both cross streets clear for cars.
+ let edge=short?32:narrow?76.76:74.61,h=short?.17:.074
+ let sections=short?[[0,63.8]]:[[-50.18,48.1],[0,37.78],[50.18,48.1]]
+ for(let [u,length] of sections){
+  if(narrow)rect(u,75.52,length,2.48,h-.006,0xb1aca4,paving|256,length/3.4,.73)
+  rect(u,edge-.13,length,.31,h+.004,0xdbd5c9,paving|256,length/4.5,.25)
+  front(u,-.09,edge+.028,length,h+.09,0xafa8a1,paving,length/4.5,.27)
+  rect(u,edge+.19,length,.37,short?.008:.034,0xaba39a,asphalt|road,length/5,.086)
+  for(let s of [-1,1]){
+   let x=u+s*(length*.5-4.8)
+   rect(x,edge+.22,1.02,.406,short?.014:.046,W,drainageGrid|256)
+   rect(x,edge-.105,1.18,.24,h+.011,0x806f5c,paving|256,1,.25)
+  }
+ }
+ let offset=short?15:39
+ cover(offset,edge+3.86,short?.012:.044)
+ for(let x of [-offset,offset]){
+  rect(x,edge-.21,2.8,.24,h+.016,0xbf6553,striping|256,2,1)
+ }
+}
+function curbKit(){
+ return [prototypeMesh(()=>curbDetail(true,false),0,50,255),prototypeMesh(()=>curbDetail(false,false),0,116,710),prototypeMesh(()=>curbDetail(false,true),0,116,710)]
+}
+function fitCurbs(kit,x,z,short){
+ for(let i=0;i<4;i++){
+  let a=i*PI/2
+  let width=short?10:closestRoad(x+84*sin(a),z+84*cos(a)).s?.half
+  place(kit[short?0:width<8?2:1],x,z,a)
+ }
+}

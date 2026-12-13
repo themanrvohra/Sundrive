@@ -15,6 +15,14 @@ For the installable edition, serve all files in dist together from HTTPS or loca
 
 Explore lists three endless drives separately from the fixed island. Choosing a Pacifica Island location takes you back. Neon · City lights adds warm storefronts downtown and local lighting in urban areas. It becomes regular night on the bridge, in the suburbs and on country roads. For a long drive, start at Boardwalk and route to Cape Aurora in GPS. Save here stores one bookmark locally in the current browser, including the selected mode and weather.
 
+## Rain and handling
+
+V toggles rain. Use J to select Rain, Storm or Night rain. In the driver’s seat, choose Auto, Slow, Fast or Off for the wipers. Set Visible rain to zero to keep wet handling without streaks or windshield beads. Tire spray is a separate effect.
+
+Each axle samples water on both sides of the car. Braking distance and cornering grip depend on water, speed and tire choice. The road dries inside tunnels. Damped pitch and roll follow acceleration, steering and vehicle height. The weather model uses a repeating drainage pattern and temporary wheel tracks. It does not simulate fluid flow.
+
+Balanced and higher WebGL settings use a second camera for wet reflections on flatter island roads. Hills, endless drives and Performance use environment reflections. The software renderer has simpler water and paint. For lower frame rates, try Balanced with the FPS meter on, then Performance if needed.
+
 ## Harbor update
 
 Press J to open Explore. Crown Estates starts on Ocean View between the larger homes. Use the driveway entrances to see the patios and pools from behind the houses. Golf Club has two landscaped blocks west of the bridge. Ferry Pier faces the eastern deck. The six piers end at a safety rail. The short lanes through downtown blocks are drivable shortcuts outside GPS routing.
@@ -31,7 +39,10 @@ Use Bash, Python 3, Node.js, Clang 19 with the wasm32 target and LLD 19. The pre
 
     bash build.sh
     node tests/handling.js
+    node tests/weather.js
     node tests/drive.js
+
+On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
 
 Build before running the engine tests. They use /tmp/sun.wasm. The game’s graphics and driving dynamics are approximations. The compressed-gas launch and brake assist are fictional. Font license files are in src.
 

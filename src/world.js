@@ -61,6 +61,12 @@ function streetFinish(b,n){
   for(let f of forks)crack(...f)
  }
  crack(92,112,1.03,42,1);crack(385,425,-1.84,24,1)
+ // Small pits and exposed grains with a dark edge and a sun-facing bevel.
+ for(let i=0;i<2350;i++){
+  let x=R()*n,y=R()*n,r=R()*1.36+.21
+  b.fillStyle='#12141a6a';b.fillRect(x,y,1.13*r,r)
+  b.fillStyle=R()<.55?'#e0dac833':'#99a6b742';b.fillRect(x+.21,y+.62*r,r,.39*r)
+ }
 }
 function stoneWalk(b,n){
  const R=randomStream(775),[wash,cloud,fine]=grainFields(n,892,[5,18,81])
@@ -143,6 +149,10 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
   b.fillStyle='#15172c77';b.fillRect(o+d,p+j,w-d*2,5+rnd()*8)
   if(rnd()<.42){b.fillStyle='#d1b59d42';b.fillRect(o+d,p+j,w-2*d,rnd()*37)}
   b.fillStyle='#12182777';b.fillRect(o,p+h-3,w,3);b.fillRect(o+d,p+j,2,h-j*1.6)
+  // Recessed window jambs, drainage streaks and specular sill edges.
+  b.fillStyle='#1319256b';b.fillRect(o+d,p+j,w-2*d,1.8)
+  b.fillStyle='#ebedef61';b.fillRect(o+d,p+h-1.24,w-2*d,1.16)
+  b.fillStyle='#151b2430';b.fillRect(o+d,p+h-4,1.2,4);b.fillRect(o+w-d-1,p+h-6,.9,6)
   if(i%3==1){b.fillStyle='#fbcbac55';b.fillRect(o,p,w,3);b.fillRect(o,p,2,h)}
  }
 }))
@@ -236,7 +246,7 @@ function avenue(x,z,horiz,sub){
  let w=sub?13:20,r=w/2
  streets.push([x,z,horiz,w])
  group(x,0,z,48,320,()=>{
-  function marking(a,b,d,h,c,y=.023){rect(x+(horiz?b:a),z+(horiz?a:b),horiz?h:d,horiz?d:h,y,c,256)}
+  function marking(a,b,d,h,c,y=.023){rect(x+(horiz?b:a),z+(horiz?a:b),horiz?h:d,horiz?d:h,y,c,striping|256,max(1,(horiz?h:d)/4),max(1,(horiz?d:h)/4))}
   for(let s of [-1,1]){
    marking(.145*s,0,.113,span-w-6,0xffbd46)
    marking((r-.72)*s,0,.13,span-w-2,0xe0d9c9)

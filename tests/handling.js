@@ -3,19 +3,35 @@ const code=fs.readFileSync('src/physics.js','utf8')
 new Function('assert',`
 const {min,max,abs,sin,cos,sqrt}=Math,clamp=(x,l,h)=>min(h,max(l,x))
 let z=242,x=0,yaw=0,angle=0,steer=0,speed=0,rain=false,keys={},drag=null,slide=0,orbit=0,tilt=0,bump=0
+const interiorZone=(x,z)=>Math.abs(x)<10&&z>1420&&z<1804
 function onHighway(){return false}function contacts(){}function repair(){}function rubber(){}
 `+code+`
 function start(mph){clearDynamics();x=yaw=angle=0;z=242;speed=mph/2.237}
 function run(t,buttons){keys=buttons;for(let i=0;i<Math.round(t*120);i++)step(1/120)}
+for(let j=-55;j<60;j++){
+ let u=j*.137,v=-j*.27,w=filmAt(u,v)
+ assert(w>=0&&w<=1&&abs(w-filmAt(u+64,v-64))<1e-10)
+ assert(wetTraction(w,45,false,0)<wetTraction(w,5,false,0))
+}
+for(vehicle=0;vehicle<models.length;vehicle++){
+ start(65);run(.45,{s:true,d:true})
+ assert(dive<0&&roll>0&&abs(roll)<.11)
+ run(1.6,{})
+ assert(abs(roll)<.001&&abs(dive)<.006)
+ clearDynamics();assert(rollRate===0&&pitchRate===0)
+}
+vehicle=0
 start(65);run(6,{s:true});assert(speed===0&&stopTrace.done)
 run(.12,{});run(.4,{s:true});assert(speed<0)
 brakeHold=false
 for(boostMode of [0,1])for(vehicle=0;vehicle<models.length;vehicle++){
+ let previous=0
  for(climate of [0,3,4]){
  rain=climate>=3
  start(60);let duration=0
  while(speed>0&&duration<8){run(1/120,{s:true});duration+=1/120}
  let distance=z-242
+ assert(distance>previous);previous=distance
  assert(stopTrace.done&&abs(stopTrace.dist-distance)<.001&&stopTrace.jet===!!boostMode&&stopTrace.peak>0)
  assert(distance>(boostMode?12:20)&&distance<(rain?62:42)&&speed===0)
  run(.26,{s:true});assert(speed===0);run(.38,{s:true});assert(speed<0)

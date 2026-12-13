@@ -26,17 +26,49 @@ let brakeHold=true
 let boostMode=1,pressure=1,gasBrake=0,boostLock=false,boostDelay=0
 let handling=1,brakePressure=0,shiftHold=0,climate=0,glassShade=1,superUltra=false,driftSide=0
 let launch=0,armed=true,powerSlide=0
+let rollRate=0,pitchRate=0
 let impactGlide=0,drift=0,vehicle=0,lat=0,omega=0,longAcc=0,roll=0,dive=0,spin=0,steering=0,slip=0,hitTimer=0
 let stopTrace=null
-function clearDynamics(){repair();impactGlide=0;stopTrace=null;selectedGear=1;pressure=1;gasBrake=boostDelay=0;boostLock=false;brakePressure=shiftHold=driftSide=launch=powerSlide=0;armed=true;steer=drift=lat=omega=longAcc=roll=dive=steering=spin=slip=0}
+function clearDynamics(){repair();rollRate=pitchRate=impactGlide=0;stopTrace=null;selectedGear=1;pressure=1;gasBrake=boostDelay=0;boostLock=false;brakePressure=shiftHold=driftSide=launch=powerSlide=0;armed=true;steer=drift=lat=omega=longAcc=roll=dive=steering=spin=slip=0}
 const smooth=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
+// A periodic drainage map, shared with both renderers. Values describe relative
+// water accumulation, not a measured depth. Each texel spans 25 cm.
+const filmTile=new Uint8Array(256*256)
+for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+ let u=i*Math.PI/128,v=j*Math.PI/128
+ let p=u+.037*sin(v*5+u)+.011*sin(19*v-u),q=v+.053*sin(u*4-v)+.016*sin(17*u+v)
+ let depth=.45+.171*sin(3*p+4*q)+.166*cos(p*9-q*2)+.136*sin(3*p-12*q)+.097*sin(13*q+19*p)+.054*cos(31*p-28*q)+.034*sin(47*q+39*p)
+ filmTile[j*256+i]=Math.round(255*clamp(depth,0,1))
+}
+function filmAt(X,Z){
+ let u=X*4,v=Z*4,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
+ let a=(j&255)<<8,b=((j+1)&255)<<8,l=i&255,r=(i+1)&255
+ return ((1-t)*((1-s)*filmTile[a+l]+s*filmTile[a+r])+t*((1-s)*filmTile[b+l]+s*filmTile[b+r]))/255
+}
+function wetTraction(depth,velocity,storm,tire){
+ let t=clamp((velocity-9)/36,0,1)
+ let lift=t*t*(3-2*t)*(tire===1?1.22:tire===2?.83:1)
+ return clamp((storm?.788:.885)-depth*(storm?.078:.067)-lift*(.051+depth*.063),.685,.9)
+}
 function step(dt){
  const v=models[vehicle],m=v.mass,L=v.wb,lf=L*(1-v.front),lr=L-lf,a=abs(speed)
  const gas=keys.w?1:pad.acc,pedal=keys.s?1:pad.dec
  const fwd=gas>.04,back=pedal>.04,hand=!!keys[' ']||pad.hand,input=keys.a||keys.d?(keys.d?1:0)-(keys.a?1:0):pad.axis
  const off=onHighway(x,z)?!paved(x,z):(z<=178||z>=509)&&min(abs(x-84*round(x/84)),abs((z>=509?z-516:z)-84*round((z>=509?z-516:z)/84)))>(z>=509?6.6:10)
- const compound=tread===1?(off?.73:rain?.87:1.118):tread===2?(off?1.33:.957):1
- const grip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)*(rain?(climate===4?.69:.79):1)
+ const wet=rain&&!interiorZone(x,z),storm=climate===4
+ const compound=tread===1?(off?.73:wet?.87:1.118):tread===2?(off?1.33:.957):1
+ const surfaceGrip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)
+ // Each axle sees the same puddle at a different time. Sample both tire
+ // tracks to avoid instantaneous changes when a single wheel crosses a seam.
+ let frontWater=0,rearWater=0
+ if(wet){
+  let A=sin(yaw),B=cos(yaw),track=(v.width||1.01)*.8
+  let sample=d=>(filmAt(x+A*d+B*track,z+B*d-A*track)+filmAt(x+A*d-B*track,z+B*d+A*track))*.5
+  frontWater=sample(lf);rearWater=sample(-lr)
+ }
+ let muF=surfaceGrip*(wet?wetTraction(frontWater,a,storm,tread):1)
+ let muR=surfaceGrip*(wet?wetTraction(rearWater,a,storm,tread):1)
+ const grip=v.front*muF+(1-v.front)*muR
  // Neutral dwell prevents overshooting a stop into reverse.
  if(back&&speed>.15)shiftHold=.47
  else shiftHold=back?(brakeHold?shiftHold:max(0,shiftHold-dt)):0
@@ -51,7 +83,7 @@ function step(dt){
  const force=throttle*transmission*min(v.drive,v.power/max(a,1))*(throttle<0?.56:1)
  brakePressure=smooth(brakePressure,brake?(back?pedal:gas):0,brake?34:44,dt)
  let loadF=clamp(v.front-longAcc*v.height/(9.81*L),.25,.8)
- let capF=grip*m*9.81*loadF,capR=grip*m*9.81*(1-loadF)
+ let capF=muF*m*9.81*loadF,capR=muR*m*9.81*(1-loadF)
  let driveF=v.awd??(vehicle===3?loadF:vehicle===1?.48:.12)
  let F=clamp(force*driveF,-capF,capF),R=clamp(force*(1-driveF),-capR,capR)
  let assist=clamp((a-6)/22,0,1),quick=handling!==0
@@ -63,7 +95,7 @@ function step(dt){
   let braking=-sgn*min(v.style==="hyper"?1:Infinity,brakePressure*pedalFactor*(1.17+.17*assist))*(1-.144*effort*effort)
   F=capF*braking;R=capR*braking*(1-.082*drift)
  }else if(hand){R=-sgn*capR*.95;F=throttle>0&&effort>.1?F*.36:-sgn*capF*.36}
- const loss=(off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
+ const loss=(wet?min(.26,(storm?.000113:.000069)*a*a*(frontWater+rearWater)):0)+(off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
  let scrub=effort**3*assist*(min(8.1,max(0,a-21)*.214)+drift*1.5)
  // Independent fictional braking thrusters. A finite tank permits about
  // two hard 60 mph stops. Jets cut before reverse and while off asphalt.
@@ -94,7 +126,7 @@ function step(dt){
  let used=clamp(abs((F+R)/(grip*m*9.81)),0,1)
  let reserve=sqrt(1-(brake?.47:hand?.22:.33)*used*used)
  let boost=quick?1.22+assist*1.42+clamp((a-35)*.019,0,.8):1.09+assist*.59
- let usable=grip*9.81*reserve*boost*steerFactor
+ let usable=(.7*muF+.3*muR)*9.81*reserve*boost*steerFactor
  let lock=v.lock??[.676,.616,.713,.683][vehicle]
  let curve=steer/Math.hypot(L/Math.tan(lock),a*a/usable)
  let desired=clamp(curve*speed,-1.59,1.59)
@@ -106,7 +138,7 @@ function step(dt){
  else if(!catching&&drift>.56&&fwd&&effort>.35&&handling!==0)powerSlide=.22
  else powerSlide=max(0,powerSlide-dt)
  let sliding=(hand||fwd)&&powerSlide>0&&!catching&&!brake
- drift=clamp(drift+dt*(sliding?4.9:catching?-6.6:brake?-6:rain?-2.92:-3.55),0,1)
+ drift=clamp(drift+dt*(sliding?4.9:catching?-6.6:brake?-6:wet?-2.92:-3.55),0,1)
  if(speed<4.7)drift=powerSlide=0
  if(!drift)driftSide=0
  // After a collision the tires have to regain traction. Rotate the
@@ -141,8 +173,15 @@ function step(dt){
  if(a<.05&&bump<.03&&!loose){lat=omega=0}
  let sideAccel=clamp(omega*speed,-usable,usable)
  slide=Math.atan2(lat,max(3,a));slip=abs(slide)+drift*abs(steer)*.5
- roll=smooth(roll,clamp(sideAccel*v.height*.008,-.092,.092),8,dt)
- dive=smooth(dive,(launch?.044:longAcc*v.height*.005),11,dt)
+ // Independent sprung-body response. Tall vehicles take longer to settle.
+ const softness=clamp((v.height-.38)/.4,0,1)
+ const wr=15-6*softness,wp=wr+2
+ const bank=clamp(sideAccel*v.height*.008,-.09,.09)
+ const pitch=clamp(launch?.044:longAcc*v.height*.005,-.064,.054)
+ rollRate+=((bank-roll)*wr-1.36*rollRate)*wr*dt
+ pitchRate+=((pitch-dive)*wp-1.29*pitchRate)*wp*dt
+ roll+=rollRate*dt
+ dive+=pitchRate*dt
  spin+=speed*dt/(vehicle===1||v.cab===1?.415:.363)
  yaw+=omega*dt
  x+=(sin(yaw)*speed+cos(yaw)*lat)*dt

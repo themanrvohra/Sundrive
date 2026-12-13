@@ -43,6 +43,7 @@ function crashSound(force){
  g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.36)
 }
 function repair(){
+ wakeSamples.length=0
  impactGlide=0;
  rubberAnchor=null
  dents.length=0;damage=hitTimer=0;E.clearDamage();shock=shockV=punch=punchV=hop=hopV=bump=0
@@ -134,10 +135,51 @@ function contacts(dt){
  punchV+=(-punch*141-punchV*12)*dt;punch+=punchV*dt
  hopV-=9.81*dt;hop+=hopV*dt;if(hop<0){hop=0;hopV=-hopV*.19}
 }
+// Track the rear axle in world space, retaining only the last few seconds.
+// The local 32 m mask follows the camera car. Each texel is 8.3 cm.
+const wakeSamples=[],wakePixels=new Uint8Array(384*384)
+function displaceWater(off){
+ if(!rain){wakeSamples.length=0;return}
+ let last=wakeSamples[wakeSamples.length-1]
+ if(off||hop>.07||interiorZone(x,z)||abs(speed)<1.3){
+  if(last&&last.valid)wakeSamples.push({valid:false,time:clock})
+  return
+ }
+ let v=models[vehicle],s=sin(yaw),c=cos(yaw),width=(v.width||1)-.16
+ let u=x-s*v.wb*.5,r=z-c*v.wb*.5
+ let gap=last&&last.valid?hypot(last.u-u,last.r-r):Infinity
+ if(gap<.19&&clock-last.time<.16)return
+ wakeSamples.push({u,r,a:width*c,b:-width*s,time:clock,valid:true,join:gap<3,force:clamp(abs(speed)*.076,.25,1)})
+ if(wakeSamples.length>480)wakeSamples.shift()
+}
+function buildWake(){
+ wakePixels.fill(0)
+ let life=climate===4?1.48:3.25
+ while(wakeSamples.length&&clock-wakeSamples[0].time>life)wakeSamples.shift()
+ for(let i=1;i<wakeSamples.length;i++){
+  let a=wakeSamples[i-1],b=wakeSamples[i]
+  if(!b.join||!a.valid||abs(x-b.u)>19||abs(z-b.r)>19)continue
+  let strength=255*b.force*(1-(clock-b.time)/life)**2
+  for(let side=-1;side<=1;side+=2){
+   let X=(a.u-x+a.a*side)*12+191.5,Z=(a.r-z+a.b*side)*12+191.5
+   let dx=(b.u-a.u+(b.a-a.a)*side)*12,dz=(b.r-a.r+(b.b-a.b)*side)*12
+   let steps=max(1,ceil(hypot(dx,dz)))
+   for(let n=0;n<=steps;n++){
+    let u=X+dx*n/steps,v=Z+dz*n/steps
+    if(u<2||v<2||u>=382||v>=382)continue
+    for(let j=ceil(v-2);j<=v+2;j++)for(let k=ceil(u-2);k<=u+2;k++){
+     let q=(u-k)**2+(v-j)**2,p=j*384+k
+     if(q<4)wakePixels[p]=max(wakePixels[p],strength*min(1,(4-q)*.36))
+    }
+   }
+  }
+ }
+}
 let rubberAnchor=null
 // Sample both rear contact patches at physics frequency. At low frame rates
 // a handbrake turn still leaves continuous, curved tracks on the pavement.
 function rubber(dt,off){
+ displaceWater(off)
  let strength=clamp(max(slip*1.9,hitTimer*5,(keys[' ']||pad.hand)?.94:0,(brakePressure-.77)*1.85),0,1)
  if(off||strength<.143||abs(speed)<3||hop>.074){rubberAnchor=null;return}
  markTimer-=dt

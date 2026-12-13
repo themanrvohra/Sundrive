@@ -387,6 +387,9 @@ body.analog #stick~button{display:none}
 <button id="find" class="big">Open GPS map</button>
 <h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
 <p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
+<h2>Windshield wipers</h2><div class="row wide" id="wipers"><button>Auto</button><button>Slow</button><button>Fast</button><button>Off</button></div>
+<label class="setting">Visible rain <output id="dropsPct"></output></label><input aria-label="Visible rain" id="dropsAmt" type="range" min="0" max="150" step="5" value="100">
+<p>Controls streaks and windshield drops. Wet roads and tire grip still follow the weather.</p>
 <h2>World</h2><div class="row wide" id="toggles"><button aria-pressed="true" id="traffic">Traffic</button><button aria-pressed="true" id="people">Walkers</button></div><p id="raceTraffic" hidden>Roads closed for racing. Leave the race to restore traffic.</p>
 
 <h2>Headlights</h2><div class="row wide" id="lamps"><button>Auto</button><button>On</button><button>Off</button></div>
@@ -407,7 +410,7 @@ body.analog #stick~button{display:none}
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Harbor.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Rain.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
@@ -485,6 +488,12 @@ function streetFinish(b,n){
   for(let f of forks)crack(...f)
  }
  crack(92,112,1.03,42,1);crack(385,425,-1.84,24,1)
+ // Small pits and exposed grains with a dark edge and a sun-facing bevel.
+ for(let i=0;i<2350;i++){
+  let x=R()*n,y=R()*n,r=R()*1.36+.21
+  b.fillStyle='#12141a6a';b.fillRect(x,y,1.13*r,r)
+  b.fillStyle=R()<.55?'#e0dac833':'#99a6b742';b.fillRect(x+.21,y+.62*r,r,.39*r)
+ }
 }
 function stoneWalk(b,n){
  const R=randomStream(775),[wash,cloud,fine]=grainFields(n,892,[5,18,81])
@@ -567,6 +576,10 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
   b.fillStyle='#15172c77';b.fillRect(o+d,p+j,w-d*2,5+rnd()*8)
   if(rnd()<.42){b.fillStyle='#d1b59d42';b.fillRect(o+d,p+j,w-2*d,rnd()*37)}
   b.fillStyle='#12182777';b.fillRect(o,p+h-3,w,3);b.fillRect(o+d,p+j,2,h-j*1.6)
+  // Recessed window jambs, drainage streaks and specular sill edges.
+  b.fillStyle='#1319256b';b.fillRect(o+d,p+j,w-2*d,1.8)
+  b.fillStyle='#ebedef61';b.fillRect(o+d,p+h-1.24,w-2*d,1.16)
+  b.fillStyle='#151b2430';b.fillRect(o+d,p+h-4,1.2,4);b.fillRect(o+w-d-1,p+h-6,.9,6)
   if(i%3==1){b.fillStyle='#fbcbac55';b.fillRect(o,p,w,3);b.fillRect(o,p,2,h)}
  }
 }))
@@ -660,7 +673,7 @@ function avenue(x,z,horiz,sub){
  let w=sub?13:20,r=w/2
  streets.push([x,z,horiz,w])
  group(x,0,z,48,320,()=>{
-  function marking(a,b,d,h,c,y=.023){rect(x+(horiz?b:a),z+(horiz?a:b),horiz?h:d,horiz?d:h,y,c,256)}
+  function marking(a,b,d,h,c,y=.023){rect(x+(horiz?b:a),z+(horiz?a:b),horiz?h:d,horiz?d:h,y,c,striping|256,max(1,(horiz?h:d)/4),max(1,(horiz?d:h)/4))}
   for(let s of [-1,1]){
    marking(.145*s,0,.113,span-w-6,0xffbd46)
    marking((r-.72)*s,0,.13,span-w-2,0xe0d9c9)
@@ -2616,17 +2629,49 @@ let brakeHold=true
 let boostMode=1,pressure=1,gasBrake=0,boostLock=false,boostDelay=0
 let handling=1,brakePressure=0,shiftHold=0,climate=0,glassShade=1,superUltra=false,driftSide=0
 let launch=0,armed=true,powerSlide=0
+let rollRate=0,pitchRate=0
 let impactGlide=0,drift=0,vehicle=0,lat=0,omega=0,longAcc=0,roll=0,dive=0,spin=0,steering=0,slip=0,hitTimer=0
 let stopTrace=null
-function clearDynamics(){repair();impactGlide=0;stopTrace=null;selectedGear=1;pressure=1;gasBrake=boostDelay=0;boostLock=false;brakePressure=shiftHold=driftSide=launch=powerSlide=0;armed=true;steer=drift=lat=omega=longAcc=roll=dive=steering=spin=slip=0}
+function clearDynamics(){repair();rollRate=pitchRate=impactGlide=0;stopTrace=null;selectedGear=1;pressure=1;gasBrake=boostDelay=0;boostLock=false;brakePressure=shiftHold=driftSide=launch=powerSlide=0;armed=true;steer=drift=lat=omega=longAcc=roll=dive=steering=spin=slip=0}
 const smooth=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
+// A periodic drainage map, shared with both renderers. Values describe relative
+// water accumulation, not a measured depth. Each texel spans 25 cm.
+const filmTile=new Uint8Array(256*256)
+for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+ let u=i*Math.PI/128,v=j*Math.PI/128
+ let p=u+.037*sin(v*5+u)+.011*sin(19*v-u),q=v+.053*sin(u*4-v)+.016*sin(17*u+v)
+ let depth=.45+.171*sin(3*p+4*q)+.166*cos(p*9-q*2)+.136*sin(3*p-12*q)+.097*sin(13*q+19*p)+.054*cos(31*p-28*q)+.034*sin(47*q+39*p)
+ filmTile[j*256+i]=Math.round(255*clamp(depth,0,1))
+}
+function filmAt(X,Z){
+ let u=X*4,v=Z*4,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
+ let a=(j&255)<<8,b=((j+1)&255)<<8,l=i&255,r=(i+1)&255
+ return ((1-t)*((1-s)*filmTile[a+l]+s*filmTile[a+r])+t*((1-s)*filmTile[b+l]+s*filmTile[b+r]))/255
+}
+function wetTraction(depth,velocity,storm,tire){
+ let t=clamp((velocity-9)/36,0,1)
+ let lift=t*t*(3-2*t)*(tire===1?1.22:tire===2?.83:1)
+ return clamp((storm?.788:.885)-depth*(storm?.078:.067)-lift*(.051+depth*.063),.685,.9)
+}
 function step(dt){
  const v=models[vehicle],m=v.mass,L=v.wb,lf=L*(1-v.front),lr=L-lf,a=abs(speed)
  const gas=keys.w?1:pad.acc,pedal=keys.s?1:pad.dec
  const fwd=gas>.04,back=pedal>.04,hand=!!keys[' ']||pad.hand,input=keys.a||keys.d?(keys.d?1:0)-(keys.a?1:0):pad.axis
  const off=onHighway(x,z)?!paved(x,z):(z<=178||z>=509)&&min(abs(x-84*round(x/84)),abs((z>=509?z-516:z)-84*round((z>=509?z-516:z)/84)))>(z>=509?6.6:10)
- const compound=tread===1?(off?.73:rain?.87:1.118):tread===2?(off?1.33:.957):1
- const grip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)*(rain?(climate===4?.69:.79):1)
+ const wet=rain&&!interiorZone(x,z),storm=climate===4
+ const compound=tread===1?(off?.73:wet?.87:1.118):tread===2?(off?1.33:.957):1
+ const surfaceGrip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)
+ // Each axle sees the same puddle at a different time. Sample both tire
+ // tracks to avoid instantaneous changes when a single wheel crosses a seam.
+ let frontWater=0,rearWater=0
+ if(wet){
+  let A=sin(yaw),B=cos(yaw),track=(v.width||1.01)*.8
+  let sample=d=>(filmAt(x+A*d+B*track,z+B*d-A*track)+filmAt(x+A*d-B*track,z+B*d+A*track))*.5
+  frontWater=sample(lf);rearWater=sample(-lr)
+ }
+ let muF=surfaceGrip*(wet?wetTraction(frontWater,a,storm,tread):1)
+ let muR=surfaceGrip*(wet?wetTraction(rearWater,a,storm,tread):1)
+ const grip=v.front*muF+(1-v.front)*muR
  // Neutral dwell prevents overshooting a stop into reverse.
  if(back&&speed>.15)shiftHold=.47
  else shiftHold=back?(brakeHold?shiftHold:max(0,shiftHold-dt)):0
@@ -2641,7 +2686,7 @@ function step(dt){
  const force=throttle*transmission*min(v.drive,v.power/max(a,1))*(throttle<0?.56:1)
  brakePressure=smooth(brakePressure,brake?(back?pedal:gas):0,brake?34:44,dt)
  let loadF=clamp(v.front-longAcc*v.height/(9.81*L),.25,.8)
- let capF=grip*m*9.81*loadF,capR=grip*m*9.81*(1-loadF)
+ let capF=muF*m*9.81*loadF,capR=muR*m*9.81*(1-loadF)
  let driveF=v.awd??(vehicle===3?loadF:vehicle===1?.48:.12)
  let F=clamp(force*driveF,-capF,capF),R=clamp(force*(1-driveF),-capR,capR)
  let assist=clamp((a-6)/22,0,1),quick=handling!==0
@@ -2653,7 +2698,7 @@ function step(dt){
   let braking=-sgn*min(v.style==="hyper"?1:Infinity,brakePressure*pedalFactor*(1.17+.17*assist))*(1-.144*effort*effort)
   F=capF*braking;R=capR*braking*(1-.082*drift)
  }else if(hand){R=-sgn*capR*.95;F=throttle>0&&effort>.1?F*.36:-sgn*capF*.36}
- const loss=(off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
+ const loss=(wet?min(.26,(storm?.000113:.000069)*a*a*(frontWater+rearWater)):0)+(off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
  let scrub=effort**3*assist*(min(8.1,max(0,a-21)*.214)+drift*1.5)
  // Independent fictional braking thrusters. A finite tank permits about
  // two hard 60 mph stops. Jets cut before reverse and while off asphalt.
@@ -2684,7 +2729,7 @@ function step(dt){
  let used=clamp(abs((F+R)/(grip*m*9.81)),0,1)
  let reserve=sqrt(1-(brake?.47:hand?.22:.33)*used*used)
  let boost=quick?1.22+assist*1.42+clamp((a-35)*.019,0,.8):1.09+assist*.59
- let usable=grip*9.81*reserve*boost*steerFactor
+ let usable=(.7*muF+.3*muR)*9.81*reserve*boost*steerFactor
  let lock=v.lock??[.676,.616,.713,.683][vehicle]
  let curve=steer/Math.hypot(L/Math.tan(lock),a*a/usable)
  let desired=clamp(curve*speed,-1.59,1.59)
@@ -2696,7 +2741,7 @@ function step(dt){
  else if(!catching&&drift>.56&&fwd&&effort>.35&&handling!==0)powerSlide=.22
  else powerSlide=max(0,powerSlide-dt)
  let sliding=(hand||fwd)&&powerSlide>0&&!catching&&!brake
- drift=clamp(drift+dt*(sliding?4.9:catching?-6.6:brake?-6:rain?-2.92:-3.55),0,1)
+ drift=clamp(drift+dt*(sliding?4.9:catching?-6.6:brake?-6:wet?-2.92:-3.55),0,1)
  if(speed<4.7)drift=powerSlide=0
  if(!drift)driftSide=0
  // After a collision the tires have to regain traction. Rotate the
@@ -2731,8 +2776,15 @@ function step(dt){
  if(a<.05&&bump<.03&&!loose){lat=omega=0}
  let sideAccel=clamp(omega*speed,-usable,usable)
  slide=Math.atan2(lat,max(3,a));slip=abs(slide)+drift*abs(steer)*.5
- roll=smooth(roll,clamp(sideAccel*v.height*.008,-.092,.092),8,dt)
- dive=smooth(dive,(launch?.044:longAcc*v.height*.005),11,dt)
+ // Independent sprung-body response. Tall vehicles take longer to settle.
+ const softness=clamp((v.height-.38)/.4,0,1)
+ const wr=15-6*softness,wp=wr+2
+ const bank=clamp(sideAccel*v.height*.008,-.09,.09)
+ const pitch=clamp(launch?.044:longAcc*v.height*.005,-.064,.054)
+ rollRate+=((bank-roll)*wr-1.36*rollRate)*wr*dt
+ pitchRate+=((pitch-dive)*wp-1.29*pitchRate)*wp*dt
+ roll+=rollRate*dt
+ dive+=pitchRate*dt
  spin+=speed*dt/(vehicle===1||v.cab===1?.415:.363)
  yaw+=omega*dt
  x+=(sin(yaw)*speed+cos(yaw)*lat)*dt
@@ -2800,6 +2852,7 @@ function crashSound(force){
  g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.36)
 }
 function repair(){
+ wakeSamples.length=0
  impactGlide=0;
  rubberAnchor=null
  dents.length=0;damage=hitTimer=0;E.clearDamage();shock=shockV=punch=punchV=hop=hopV=bump=0
@@ -2891,10 +2944,51 @@ function contacts(dt){
  punchV+=(-punch*141-punchV*12)*dt;punch+=punchV*dt
  hopV-=9.81*dt;hop+=hopV*dt;if(hop<0){hop=0;hopV=-hopV*.19}
 }
+// Track the rear axle in world space, retaining only the last few seconds.
+// The local 32 m mask follows the camera car. Each texel is 8.3 cm.
+const wakeSamples=[],wakePixels=new Uint8Array(384*384)
+function displaceWater(off){
+ if(!rain){wakeSamples.length=0;return}
+ let last=wakeSamples[wakeSamples.length-1]
+ if(off||hop>.07||interiorZone(x,z)||abs(speed)<1.3){
+  if(last&&last.valid)wakeSamples.push({valid:false,time:clock})
+  return
+ }
+ let v=models[vehicle],s=sin(yaw),c=cos(yaw),width=(v.width||1)-.16
+ let u=x-s*v.wb*.5,r=z-c*v.wb*.5
+ let gap=last&&last.valid?hypot(last.u-u,last.r-r):Infinity
+ if(gap<.19&&clock-last.time<.16)return
+ wakeSamples.push({u,r,a:width*c,b:-width*s,time:clock,valid:true,join:gap<3,force:clamp(abs(speed)*.076,.25,1)})
+ if(wakeSamples.length>480)wakeSamples.shift()
+}
+function buildWake(){
+ wakePixels.fill(0)
+ let life=climate===4?1.48:3.25
+ while(wakeSamples.length&&clock-wakeSamples[0].time>life)wakeSamples.shift()
+ for(let i=1;i<wakeSamples.length;i++){
+  let a=wakeSamples[i-1],b=wakeSamples[i]
+  if(!b.join||!a.valid||abs(x-b.u)>19||abs(z-b.r)>19)continue
+  let strength=255*b.force*(1-(clock-b.time)/life)**2
+  for(let side=-1;side<=1;side+=2){
+   let X=(a.u-x+a.a*side)*12+191.5,Z=(a.r-z+a.b*side)*12+191.5
+   let dx=(b.u-a.u+(b.a-a.a)*side)*12,dz=(b.r-a.r+(b.b-a.b)*side)*12
+   let steps=max(1,ceil(hypot(dx,dz)))
+   for(let n=0;n<=steps;n++){
+    let u=X+dx*n/steps,v=Z+dz*n/steps
+    if(u<2||v<2||u>=382||v>=382)continue
+    for(let j=ceil(v-2);j<=v+2;j++)for(let k=ceil(u-2);k<=u+2;k++){
+     let q=(u-k)**2+(v-j)**2,p=j*384+k
+     if(q<4)wakePixels[p]=max(wakePixels[p],strength*min(1,(4-q)*.36))
+    }
+   }
+  }
+ }
+}
 let rubberAnchor=null
 // Sample both rear contact patches at physics frequency. At low frame rates
 // a handbrake turn still leaves continuous, curved tracks on the pavement.
 function rubber(dt,off){
+ displaceWater(off)
  let strength=clamp(max(slip*1.9,hitTimer*5,(keys[' ']||pad.hand)?.94:0,(brakePressure-.77)*1.85),0,1)
  if(off||strength<.143||abs(speed)<3||hop>.074){rubberAnchor=null;return}
  markTimer-=dt
@@ -2997,6 +3091,8 @@ function animateTraffic(dt){
   if(b.trail){trailCar(b,dt);rollTraffic(b,prevX,prevZ,prevA,dt);continue}
   let p=b.axis?b.x:b.z,s=b.dir,sub=b.z>=509,shift=b.axis?0:(sub?516:0)
   let target=b.straight?(b.path?b.limit:sub?8.2:b.limit):4
+  const slick=rain&&!interiorZone(b.x,b.z)
+  if(slick)target*=climate===4?.78:.9
   if(b.straight){
    // Leave enough room to slow for the end of a boulevard, even at 60 mph.
    let remaining=b.length-b.p%(b.total*.5)
@@ -3021,7 +3117,7 @@ function animateTraffic(dt){
   let A=sin(b.a),B=cos(b.a)
   function yieldTo(xx,zz,dist){
    let dx=xx-b.x,dz=zz-b.z,q=dx*A+dz*B
-   if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist)*9))
+   if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist-(slick?b.v*.32:0))*(slick?7.4:9)))
   }
   yieldTo(x,z,6)
   let base=128*floor(b.x/98)+floor(b.z/98)
@@ -3029,7 +3125,7 @@ function animateTraffic(dt){
    if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,5.7)
   }
   b.braking=target+1<b.v||b.v<.4
-  b.v+=clamp(target-b.v,-6*dt,2.7*dt)
+  b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
   b.p=(b.p+dt*b.v)%b.total;locate(b);rollTraffic(b,prevX,prevZ,prevA,dt)
  }
  localTraffic=movers.filter(b=>abs(b.x-x)<28&&abs(b.z-z)<28)
@@ -3847,7 +3943,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
-uniform vec3 eye,car,paint,lens;
+uniform vec3 eye,car,paint,lens,bodyFrame;
 uniform vec4 view;
 uniform vec2 heading;
 uniform float time;
@@ -3859,7 +3955,9 @@ uniform usampler2D shadows,coast;
 uniform highp usampler2DArray alpine;
 uniform sampler2D boxes,env;
 uniform highp sampler2D street,ocean,beams;
-uniform int seaPhase;
+uniform int seaPhase,mirrorOn,pavingID;
+uniform float surfaceY;
+uniform highp sampler2D drainage,asphaltMirror,wakeMap;
 uniform int lampsOn,glassPass,capturing,climate,glassShade,cabin;
 in vec3 P,T,C;
 flat in int mat;
@@ -4048,6 +4146,87 @@ vec3 cityLight(vec3 c){
  s*=mix(vec3(1.),vec3(1.,1.075,1.17),district);
  return c*vec3(.2,.253,.412)+s*(c+.28)*sat(1.27-alt*.086);
 }
+// A decaying wave from an impact in each randomly offset cell. Derivatives of
+// the radial wave perturb the normal, so rings catch the local reflected scene.
+vec2 rainRing(vec2 p){
+ vec2 cell=floor(p),uv=fract(p)-.5;
+ vec3 seed=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+ seed+=dot(seed,seed.yzx+33.33);
+ vec3 hash=fract((seed.xxy+seed.yzz)*seed.zyx);
+ vec2 delta=uv-(hash.xy-.5)*.48;
+ float age=fract(time*(1.31+.72*hash.x)+hash.z);
+ float radius=length(delta);
+ float wave=radius-age*.245;
+ float mask=(1.-smoothstep(.13,.26,radius))*(1.-age)*(1.-smoothstep(.01,.047,abs(wave)));
+ return delta/max(radius,.006)*sin(157.*wave)*mask;
+}
+vec3 soaked(vec3 base,vec3 d,float meters,bool pavement){
+ vec2 at=P.xz;
+ float water=textureLod(drainage,at/64.+vec2(.5/256.),0.).r;
+ float near=1.-smoothstep(12.,49.,meters);
+ float grit=texture(maps,vec3(at*.334,2.)).g-.267;
+ float broad=texture(maps,vec3(at*.042,1.)).r-.45;
+ float depth=smoothstep(.37,.806,water+.19*broad+.48*grit+(climate==4?.105:0.));
+ vec2 rel=P.xz-car.xz;
+ float wake=0.;
+ if(!pavement&&low!=1&&max(abs(rel.x),abs(rel.y))<16.){
+  wake=textureLod(wakeMap,.5+rel/32.,0.).r*(1.-smoothstep(12.,16.,max(abs(rel.x),abs(rel.y))));
+  depth*=1.-.91*wake;
+ }
+ float puddle=depth*(pavement?.31:1.);
+ float damp=climate==4?.81:.66;
+ vec2 bump=vec2(grit,broad)*(.057-.047*puddle);
+ if(near>.0&&low!=1){
+  vec2 ring=rainRing(at*2.08);
+  if(low>=2||climate==4)ring+=.62*rainRing(at.yx*2.61+3.7).yx;
+  bump+=ring*(.012+.028*puddle)*near;
+ }
+ vec3 n=normalize(vec3(bump.x,1.,bump.y)),r=reflect(d,n);
+ r.y=max(.007,r.y);
+ float fr=pow(1.-sat(-dot(d,n)),3.);
+ float strength=mix(.038,.175,puddle)+fr*mix(.17,.506,puddle);
+ strength*=1.-.57*wake;
+ if(pavement)strength*=.37;
+ vec3 ref;
+ if(mirrorOn==1){
+  vec2 screen=gl_FragCoord.xy/lens.xy;
+  vec2 st=vec2(screen.x,1.-screen.y)+bump*vec2(.22,.64)*(.42+.58*near);
+  float blur=(1.-puddle)*.009+.0013;
+  vec2 spread=vec2(.165,1.)*blur;
+  ref=texture(asphaltMirror,st).rgb*.44+
+      (texture(asphaltMirror,st+spread).rgb+texture(asphaltMirror,st-spread).rgb)*.28;
+  if(low>=2)ref=mix(ref,(texture(asphaltMirror,st+2.23*spread).rgb+texture(asphaltMirror,st-2.23*spread).rgb)*.5,.24);
+  // Blend to the surrounding environment outside the mirror frustum
+  // and where a road changes grade in the distance.
+  vec2 border=min(st,1.-st);
+  float conf=smoothstep(0.,.039,min(border.x,border.y))*(1.-smoothstep(39.,92.,meters))*(1.-smoothstep(.14,.69,abs(P.y-surfaceY)));
+  if(conf<1.)ref=mix(sceneReflection(P,r),ref,conf);
+ }else{
+  ref=sceneReflection(P,r);
+  if(low!=1)ref=.55*ref+.225*(sceneReflection(P,normalize(r+vec3(.003,.017,0.)))+sceneReflection(P,normalize(r+vec3(-.003,-.017,0.))));
+ }
+ vec3 substrate=base*mix(1.-.35*damp,.53,puddle)*vec3(.94,.992,1.042);
+ ref=mix(ref,sky(r),.23*smoothstep(30.,134.,meters));
+ return mix(substrate,ref,strength*(1.-.32*smoothstep(45.,165.,meters)));
+}
+// Small drops sit in vehicle coordinates. Fade before individual highlights
+// become subpixel so the finish does not glitter as the camera moves.
+vec3 coatNormal(vec3 n,vec3 local,vec3 axis,float dist){
+ vec3 a=abs(axis);
+ vec2 uv=a.y>max(a.x,a.z)?local.xz:a.x>a.z?local.zy:local.xy;
+ uv*=68.;
+ vec2 cell=floor(uv);
+ vec3 h=fract(cell.xyx*vec3(.1031,.103,.0973));
+ h+=dot(h,h.yzx+33.33);
+ h=fract((h.xxy+h.yzz)*h.zyx);
+ vec2 q=fract(uv)-.5+(h.xy-.5)*.49;
+ float radius=.065+.178*h.z*h.z;
+ float edge=1.-smoothstep(.37*radius,radius,length(q));
+ float coverage=(1.-smoothstep(.062,.48,dist/lens.z*68.))*(1.-smoothstep(6.,12.,dist));
+ vec3 tangent=a.y>max(a.x,a.z)?vec3(q.x,0.,q.y):a.x>a.z?vec3(0.,q.y,q.x):vec3(q,0.);
+ vec3 offset=vec3(dot(heading.yx,tangent.xz),tangent.y,heading.y*tangent.z-heading.x*tangent.x);
+ return normalize(n+offset*(.39*edge*coverage/radius));
+}
 vec3 renderSurface(){
  if(mode==2){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
@@ -4063,7 +4242,16 @@ vec3 renderSurface(){
  if((mat&262144)!=0)return signals[(mat>>21)&1]==((mat>>19)&3)?C*1.2:vec3(.12,.1,.11);
  if(cabin==1&&(mat&4096)!=0&&(mat&1048576)!=0)return vec3(.102,.11,.141);
  if((mat&4096)!=0){
-  vec3 n=normalize(T);vec3 r=reflect(d,n);
+  vec3 n=normalize(T);
+  if(mode==1&&(mat&4194304)==0){
+   vec2 right=vec2(heading.y,-heading.x);
+   vec3 local=vec3(dot(P.xz-car.xz,right),P.y-bodyFrame.y,dot(P.xz-car.xz,heading));
+   local.y-=dot(local.xz,bodyFrame.xz);
+   vec3 axis=vec3(dot(n.xz,right),n.y,dot(n.xz,heading));
+   n=normalize(n-vec3(bodyFrame.x*right.x+bodyFrame.z*heading.x,0.,bodyFrame.x*right.y+bodyFrame.z*heading.y)*n.y);
+   if(wet==1&&low!=1&&n.y>-.15&&distance(P,eye)<12.)n=coatNormal(n,local,axis,distance(P,eye));
+  }
+  vec3 r=reflect(d,n);
   float fr=pow(max(0.,1.-abs(dot(d,n))),2.6);
   vec3 refl=sceneReflection(P,r);
   if((mat&8192)!=0)return vec3(.017,.037,.064)+refl*(glassShade==2&&mode==1?.44:.7);
@@ -4073,9 +4261,13 @@ vec3 renderSurface(){
   vec3 spec=vec3(1.,.79,.49)*(1.5*pow(h,760.)+.29*pow(h,71.))*lit;
   if((mat&131072)!=0)return .09+.94*refl+spec;
   float highlight=smoothstep(.32,.88,dot(refl,vec3(.28,.59,.13)));
-  float flake=fract(sin(dot(P,vec3(171.2,380.,451.28)))*43758.54);
+  vec2 bodyUV=vec2(dot(P.xz-car.xz,heading.yx*vec2(1.,-1.)),dot(P.xz-car.xz,heading));
+  float flake=textureLod(maps,vec3(bodyUV*.49,2.),1.).g-.27;
+  float film=wet==1&&mode==1?smoothstep(-.12,.58,n.y):0.;
   vec3 base=col*max(.115,(climate>=6?.088:.268)+.361*n.y+.373*lit*max(dot(n,sun),0.)+.151*lit);
-  return base+refl*(vec3(.17,.18,.21)+col*.446)*(.77+fr)+refl*(.24*highlight+.3*fr)+spec+.019*flake;
+  vec3 finish=base*(1.-.09*film)+refl*(vec3(.17,.18,.21)+col*.446)*(.77+fr)+refl*(.24*highlight+.30*fr+.112*film)+spec+.037*flake;
+  vec3 peak=max(finish-.81,vec3(0.));
+  return min(finish,vec3(.81))+peak/(1.+4.8*peak);
  }
  if((mat&32768)!=0)return brake==1?vec3(1.,.41,.28):C;
  vec3 c=C;int id=mat&255;
@@ -4115,18 +4307,15 @@ vec3 renderSurface(){
  }
  if((mat&256)!=0){
   vec2 off=P.xz-car.xz;
-  if((mat&131072)!=0){
-   if((wet==1||cityGlow>0.&&P.z<178.)&&!tunnel){
+  if(wet==1&&!tunnel&&((mat&131072)!=0||id==pavingID)){
+   c=soaked(c,d,distance(P,eye),id==pavingID);
+  }else if((mat&131072)!=0){
+   if(cityGlow>0.&&P.z<178.&&!tunnel){
     float rip=texture(maps,vec3(P.xz*.126,1)).r-.46;
     vec3 r=reflect(d,normalize(vec3((c.r-.28)*.092,1.,rip*.072)));
-    float blend=smoothstep(14.,68.,distance(P,eye));
-    vec3 ref=blend>=1.?bounce(P,r):blend<=0.?sceneReflection(P,r):mix(sceneReflection(P,r),bounce(P,r),blend);
-    if(wet==1)c=mix(c*.57,ref,clamp(.08+.5*pow(1.+d.y,2.)+rip*.18,0.,.7));
-    else {
-     float shine=cityGlow*(1.-smoothstep(113.,178.,P.z))*(1.-blend);
-     float glint=.042+.18*pow(sat(1.+d.y),4.);
-     c+=max(vec3(0.),ref-.10)*glint*shine*(.72+sat(3.*rip));
-    }
+    float shine=cityGlow*(1.-smoothstep(113.,178.,P.z))*(1.-smoothstep(14.,68.,distance(P,eye)));
+    float glint=.042+.18*pow(sat(1.+d.y),4.);
+    c+=max(vec3(0.),sceneReflection(P,r)-.10)*glint*shine*(.72+sat(3.*rip));
    }else if(climate<2&&!tunnel){
     float spec=max(0.,dot(reflect(d,vec3(0,1,0)),sun));
     c+=vec3(.629,.351,.145)*pow(spec,181.)*lit*clamp((c.r-.1)*6.,0.,2.)+vec3(.095,.077,.086)*sat(1.+d.y*3.);
@@ -4161,8 +4350,12 @@ vec3 renderSurface(){
 void main(){
  bool glass=(mat&8192)!=0;
  if(glass!=(glassPass==1))discard;
+ if(mirrorOn<0&&mode!=2&&(P.y<surfaceY+.09||(mat&256)!=0))discard;
  if(seaPhase<0&&mode!=2&&((mat&2048)!=0||P.y< -5.99))discard;
  if(capturing!=0&&mode!=2){
+  if((mat&262144)!=0){
+   frag=vec4(signals[(mat>>21)&1]==((mat>>19)&3)?C*1.2:vec3(.08),1.);return;
+  }
   if((mat&2048)!=0){frag=vec4(.17,.33,.44,1.);return;}
   if((mat&4096)!=0){frag=vec4(C*.78,1.);return;}
   int id=mat&255;
@@ -4202,7 +4395,7 @@ function graphics(){
  }
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
  gl.useProgram(prog)
- let u={};for(let key of 'eye car view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase'.split(' '))u[key]=gl.getUniformLocation(prog,key)
+ let u={};for(let key of 'eye car bodyFrame view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID drainage asphaltMirror wakeMap'.split(' '))u[key]=gl.getUniformLocation(prog,key)
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);gl.uniform1i(loc,index)
   for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,flt,gl.NEAREST)
@@ -4253,6 +4446,19 @@ function graphics(){
  const seaTex=textureUnit(5,gl.TEXTURE_2D,u.ocean)
  for(let v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ textureUnit(11,gl.TEXTURE_2D,u.wakeMap)
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,384,384)
+ for(let v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.LINEAR)
+ textureUnit(9,gl.TEXTURE_2D,u.drainage)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,filmTile)
+ for(let v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.LINEAR)
+ const roadMirror=textureUnit(10,gl.TEXTURE_2D,u.asphaltMirror)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ for(let v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.LINEAR)
+ for(let v of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,v,gl.CLAMP_TO_EDGE)
+ const roadTarget=gl.createFramebuffer(),roadDepth=gl.createRenderbuffer()
+ let mirrorW=0,mirrorH=0
+ gl.uniform1i(u.pavingID,paving)
  const seaTarget=gl.createFramebuffer(),seaDepth=gl.createRenderbuffer()
  let seaW=0,seaH=0
  const mainIndices=gl.createBuffer()
@@ -4300,7 +4506,8 @@ function graphics(){
  function gatherReflections(X,Z){
   for(let item of catalog){
    let list=item.reflections,m=item.margin,reach=(superUltra?206:ultra?154:86)+m
-   let d=ceil(hypot(reach,reach+m*(1+w/f)+16))
+   // The planar pass can reuse the probe list from a chase camera.
+   let d=24+ceil(hypot(reach,reach+m*(1+w/f)+16))
    list.length=0
    if(!endless)for(let i=floor((X-d)/128);i<=floor((X+d)/128);i++)for(let j=floor((Z-d)/128);j<=floor((Z+d)/128);j++){
     let cell=item.cells.get(i+256*j)
@@ -4315,7 +4522,7 @@ function graphics(){
   for(let item of catalog){
    let n=0,t=item.transforms
    if(item.scratch.length<t.length*1.25)item.scratch=new Float32Array(5*(t.length/4+512))
-   let buf=item.scratch,selected=probe&&X===x&&Z===z?item.reflections:null
+   let buf=item.scratch,selected=probe&&(X-x)**2+(Z-z)**2<400?item.reflections:null
    let count=selected?selected.length:t.length/4
    for(let j=selected||!endless?0:item.islandCount/4;j<count;j++){
     let i=selected?selected[j]:4*j
@@ -4350,11 +4557,18 @@ function graphics(){
    changedPatches.clear();clipped=null;lastX=1e6
   }
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  if(rain&&!low){
+   buildWake()
+   gl.activeTexture(gl.TEXTURE11)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,384,gl.RED,gl.UNSIGNED_BYTE,wakePixels)
+  }
   gl.activeTexture(gl.TEXTURE6)
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,384,gl.RGBA,gl.UNSIGNED_BYTE,liveLights)
   gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+rain);gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade)
   gl.uniform3f(u.car,x,0,z)
+  let slope=.5*(E.ground(z+1)-E.ground(z-1))
+  gl.uniform3f(u.bodyFrame,roll+shock-slope*sin(yaw),hop+curb+E.ground(z),dive+punch+slope*cos(yaw))
   if(cam===2&&panelSerial!==lastPanel){
    gl.activeTexture(gl.TEXTURE0)
    gl.texSubImage3D(tex,0,0,0,panelTex,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,images[panelTex])
@@ -4368,7 +4582,9 @@ function graphics(){
    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,size,4*size);prevProbe=-1
   }
   gl.uniform1i(u.seaPhase,0)
-  if(prevProbe!==probeSerial){
+  gl.uniform1i(u.mirrorOn,0);gl.uniform2i(u.signals,lights(0),lights(1))
+  const probeUpdated=prevProbe!==probeSerial
+  if(probeUpdated){
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,placeholder)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target)
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
@@ -4414,6 +4630,40 @@ function graphics(){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,seaTex)
    gl.uniform1i(u.seaPhase,1);gl.uniform1i(u.capturing,0)
   }
+  // Reflect only the nearby world above the local road plane. The ocean has
+  // its own target and the sloped roads use the direction map instead.
+  let plane=E.ground(z)
+  let reflectRoad=rain&&!low&&!interiorZone(x,z)&&!endless&&z<3620&&abs(E.ground(z+25)-E.ground(z-25))<.06
+  if(reflectRoad){
+   let scale=min(1,(superUltra?1440:ultra?1088:balanced?544:768)/w,980/h)
+   let tw=max(1,round(w*scale)),th=max(1,round(h*scale))
+   gl.activeTexture(gl.TEXTURE10);gl.bindFramebuffer(gl.FRAMEBUFFER,roadTarget)
+   if(tw!==mirrorW||th!==mirrorH){
+    mirrorW=tw;mirrorH=th
+    gl.bindTexture(gl.TEXTURE_2D,roadMirror)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,roadMirror,0)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,roadDepth)
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,tw,th)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,roadDepth)
+   }
+   gl.bindTexture(gl.TEXTURE_2D,placeholder)
+   gl.viewport(0,0,tw,th);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.uniform1i(u.mirrorOn,-1);gl.uniform1f(u.surfaceY,plane)
+   gl.uniform1i(u.capturing,1)
+   gl.uniform3f(u.eye,X,2*plane-Y,Z);gl.uniform4f(u.view,A,B,-C,D);gl.uniform3f(u.lens,tw,th,f*scale)
+   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
+   bind(fixed);gl.uniform1i(u.mode,0);gl.drawElements(gl.TRIANGLES,numIndices,gl.UNSIGNED_INT,0)
+   bind(dyn)
+   let end=min(glassEnd,dynamicStart+76000)
+   if(!probeUpdated)gl.bufferData(gl.ARRAY_BUFFER,pack(dynamicStart,end,0,0),gl.DYNAMIC_DRAW)
+   gl.drawArrays(gl.TRIANGLES,0,3*(end-dynamicStart))
+   scenery(X,Z,A,B,true)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,roadMirror)
+   gl.uniform1i(u.capturing,0)
+  }
+  gl.uniform1i(u.mirrorOn,+reflectRoad)
   gl.viewport(0,0,w,h)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.uniform3f(u.eye,X,Y,Z);gl.uniform3f(u.car,x,0,z);gl.uniform4f(u.view,A,B,C,D);gl.uniform3f(u.lens,w,h,f);gl.uniform2f(u.heading,sin(yaw),cos(yaw))
@@ -4539,7 +4789,7 @@ function layAsphalt(){
   for(let e of path.pieces){
    let {x,z,X,Z,len,A,B}=e,mx=(x+X)*.5,mz=(z+Z)*.5
    group(mx,0,mz,len/2+17,1800,()=>{
-    function paintLine(l,r,d1,d2,y,c,mat=256,u=1,v=1){
+    function paintLine(l,r,d1,d2,y,c,mat=striping|256,u=1,v=max(1,(d2-d1)/4)){
      let p=(t,a)=>[x+A*t+B*a,y,z+B*t-A*a]
      quad(p(d2,l),p(d2,r),p(d1,r),p(d1,l),c,mat,u,v)
     }
@@ -5769,6 +6019,80 @@ function residences(install,kit,walk){
  }
 }
 
+// Worn aggregate shows through thermoplastic paint. A separate random stream
+// keeps building placement, traffic and saved positions deterministic.
+const striping=texture(8,(b,n)=>{
+ const R=randomStream(9512),[wear,chips]=grainFields(n,848,[6,41])
+ noise(b,n,(x,y)=>{
+  let d=wear(x,y)*.42+chips(x,y)*.26+R()*.32
+  let v=d<.29?65+R()*74:182+75*min(1,d*1.54)
+  if(min(x,y,n-1-x,n-1-y)<R()*4)v*=.56
+  return [v,v,v*.985]
+ })
+})
+const drainageGrid=texture(7,(b,n)=>{
+ const R=randomStream(2115)
+ noise(b,n,(x,y)=>{
+  let edge=min(x,y,n-1-x,n-1-y),v=55+R()*29
+  if(edge<3)v=22
+  else if(edge<5)v=109
+  else if(edge>10&&y%39>2&&x%10>3)v=x%10===4?114:20
+  return [v+5,v+2,v]
+ })
+ for(let x of [7,121])for(let y of [8,65,120]){
+  b.fillStyle='#292624';b.beginPath();b.arc(x,y,2.6,0,tau);b.fill()
+ }
+})
+const ironCover=texture(8,(b,n)=>{
+ const R=randomStream(812)
+ noise(b,n,(x,y)=>{
+  let d=hypot(x-128,y-128),v=62+R()*17
+  if(d<124)v=d>119||d>106&&d<111?23:d>98?91+R()*21:(x+y)%14<3||(x-y+280)%14<3?95:41
+  return [v+4,v+1,v+1]
+ })
+ b.fillStyle='#544e48';b.fillRect(41,107,174,42)
+ b.font='bold 26px Arial';b.textAlign='center';b.fillStyle='#211e1a';b.fillText('PACIFICA',128,139)
+ b.fillStyle='#a39a8a';b.fillText('PACIFICA',128,137)
+})
+function cover(X,Z,y){
+ let p=a=>[X+.43*cos(a),y,Z+.43*sin(a)]
+ for(let j=0;j<24;j++){
+  let a=j*tau/24,b=(j+1)*tau/24
+  tri([X,y,Z],p(a),p(b),W,ironCover|256,.5,.5,.5+.5*cos(a),.5+.5*sin(a),.5+.5*cos(b),.5+.5*sin(b))
+ }
+}
+function curbDetail(short,narrow){
+ // +Z faces the carriageway. Leave both cross streets clear for cars.
+ let edge=short?32:narrow?76.76:74.61,h=short?.17:.074
+ let sections=short?[[0,63.8]]:[[-50.18,48.1],[0,37.78],[50.18,48.1]]
+ for(let [u,length] of sections){
+  if(narrow)rect(u,75.52,length,2.48,h-.006,0xb1aca4,paving|256,length/3.4,.73)
+  rect(u,edge-.13,length,.31,h+.004,0xdbd5c9,paving|256,length/4.5,.25)
+  front(u,-.09,edge+.028,length,h+.09,0xafa8a1,paving,length/4.5,.27)
+  rect(u,edge+.19,length,.37,short?.008:.034,0xaba39a,asphalt|road,length/5,.086)
+  for(let s of [-1,1]){
+   let x=u+s*(length*.5-4.8)
+   rect(x,edge+.22,1.02,.406,short?.014:.046,W,drainageGrid|256)
+   rect(x,edge-.105,1.18,.24,h+.011,0x806f5c,paving|256,1,.25)
+  }
+ }
+ let offset=short?15:39
+ cover(offset,edge+3.86,short?.012:.044)
+ for(let x of [-offset,offset]){
+  rect(x,edge-.21,2.8,.24,h+.016,0xbf6553,striping|256,2,1)
+ }
+}
+function curbKit(){
+ return [prototypeMesh(()=>curbDetail(true,false),0,50,255),prototypeMesh(()=>curbDetail(false,false),0,116,710),prototypeMesh(()=>curbDetail(false,true),0,116,710)]
+}
+function fitCurbs(kit,x,z,short){
+ for(let i=0;i<4;i++){
+  let a=i*PI/2
+  let width=short?10:closestRoad(x+84*sin(a),z+84*cos(a)).s?.half
+  place(kit[short?0:width<8?2:1],x,z,a)
+ }
+}
+
 // Pacifica Island. Each district spans 3 km square, split by the bay.
 const SLOTS=20,STRIDE=6600,horizon=Array(SLOTS).fill(null),changedPatches=new Set(),avenues=[],districtRoads=[]
 let endless=0
@@ -5970,11 +6294,11 @@ function buildDistricts(){
   rect(0,0,20,20,.079,W,road|asphalt,2.2,2.2)
   for(let s of [-1,1]){
    for(let a=-6;a<=6;a++){
-    rect(a*1.27,s*11.8,.64,2.47,.085,0xfff5e3,256)
-    rect(s*11.8,a*1.27,2.47,.64,.085,0xfff5e3,256)
+    rect(a*1.27,s*11.8,.64,2.47,.085,0xfff5e3,striping|256)
+    rect(s*11.8,a*1.27,2.47,.64,.085,0xfff5e3,striping|256)
    }
-   rect(-4*s,14*s,7.86,.31,.087,W,256)
-   rect(14*s,4*s,.31,7.86,.087,W,256)
+   rect(-4*s,14*s,7.86,.31,.087,W,striping|256)
+   rect(14*s,4*s,.31,7.86,.087,W,striping|256)
   }
   for(let axis=0;axis<2;axis++)for(let dir of [-1,1])orient(0,0,axis*PI/2+(dir<0?PI:0),()=>{
    line([11,0,11],[11,6.81,11],.127,metal)
@@ -6012,6 +6336,8 @@ function buildDistricts(){
   for(let s of [-1,1])box(s*9,.05,0,1.4,.95,24,W,hedging,6)
  },1,24,610)
  for(let n=0;n<3;n++){let first=E.size();displayFurniture(n);outlets.push([first,E.size()])}
+ const curbs=curbKit()
+ for(let i=-6;i<6;i++)for(let j=-7;j<2;j++)fitCurbs(curbs,i*84+42,j*84+42,true)
  const kit=suburbKit()
  const base=E.size(),R=randomStream(928)
  for(let i=-7;i<8;i++)for(let j=-12;j<=3;j++){
@@ -6040,7 +6366,7 @@ function buildDistricts(){
   let x=ix*168+84,z=-504+iz*168
   if(abs(x)<504&&iz>=0)continue
   let green=R()<.085||ix===3&&iz===-13
-  if(ix!==3||iz!==-13)install(green?parkPath:cityPaving,x,z,0)
+  if(ix!==3||iz!==-13){install(green?parkPath:cityPaving,x,z,0);fitCurbs(curbs,x,z,false)}
   for(let s of [-1,1]){
    let east=x+84*s,north=z+84*s
    if(abs(east)>504||z< -588)walkStrip(east,z,false,20)
@@ -6118,9 +6444,9 @@ function trailSection(k,slot){
   strip(-10.7,10.7,-.056,0xc3b9a6,paving|256,6,2)
   strip(-9.7,9.7,.014,W,road|asphalt,2.35,1)
   for(let s of [-1,1]){
-   strip(.097*s,.241*s,.041,0xffb83b)
-   strip(8.72*s,8.9*s,.046,0xf7ecd7)
-   strip(4.26*s,4.42*s,.048,W,256,1,1,0,3.67)
+   strip(.097*s,.241*s,.041,0xffb83b,striping|256)
+   strip(8.72*s,8.9*s,.046,0xf7ecd7,striping|256)
+   strip(4.26*s,4.42*s,.048,W,striping|256,1,1,0,3.67)
    if(urban){
     strip(9.72*s,89*s,.02,0xc3bbb2,paving|256,21,2)
     if(i%144<18){
@@ -6240,7 +6566,8 @@ function startTrail(mode,offset=0){
 function trailCar(b,dt=0){
  if(b.stun>0)return
  let gap=(z-b.p)*b.dir,inLane=abs(x-b.x)<2.23&&gap>0&&gap<48
- let target=inLane?min(b.limit,sqrt(max(0,gap-6)*9)):b.limit
+ let limit=b.limit*(rain?climate===4?.78:.9:1)
+ let target=inLane?min(limit,sqrt(max(0,gap-(rain?9:6))*(rain?7:9))):limit
  b.braking=b.v>target+.8;b.v+=clamp(target-b.v,-7*dt,3*dt)
  b.p+=dt*b.dir*b.v
  if(abs(b.p-z)>1200)b.p+=b.p>z?-2400:2400
@@ -6431,6 +6758,8 @@ const selectAngle=choice('angles',0,i=>{
  garageAngle=[.52,1.55,2.62,0][i];garageCam=i===3?2:0;garageTilt=i===3?0:.054
 })
 const selectView=choice('cameras',0,i=>{cam=i;orbit=tilt=0})
+let wiperSetting=0,rainDetail=1,bladePhase=0
+choice('wipers',0,i=>{wiperSetting=i},true)
 const selectLamp=choice('lamps',0,i=>{lightMode=i},true)
 choice('measure',0,i=>{km=!!i;$('mph').textContent=km?'KM/H':'MPH'},true)
 choice('hold',0,i=>{
@@ -6443,7 +6772,7 @@ choice('shift',0,i=>{
  manual=!!i;selectedGear=gearFor(abs(speed))
  $('shiftNote').textContent=i?'Shift up with X and down with Z. Electric cars use one speed.':'Gears change with speed. Use S or ↓ to brake and reverse.'
 },true)
-for(let [name,set] of [['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
+for(let [name,set] of [['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
  let input=$(name+'Amt')
  try{input.value=localStorage.getItem('sundrive.'+name)??input.value}catch{}
  input.oninput=()=>{set(input.value/100);$(name+'Pct').textContent=input.value+'%';dirty=true
@@ -6700,7 +7029,7 @@ function audio(){
    source.buffer=noise;source.loop=true;color.type=type;color.frequency.value=freq;g.gain.value=0
    source.connect(color);color.connect(g);g.connect(bus);source.start();return g
   }
-  rainGain=ambient(2700,'lowpass');roadGain=ambient(760,'bandpass')
+  rainGain=ambient(3450,'lowpass');roadGain=ambient(760,'bandpass')
   airGain=ambient(5300,'bandpass');windGain=ambient(190,'lowpass')
   rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(bus)
   rubberTone=soundPair(980,rubberGain,'triangle')
@@ -6730,10 +7059,10 @@ function audio(){
 function sound(){
  if(!ac)return
  let t=ac.currentTime,a=abs(speed),throttle=keys.w?1:pad.acc,inside=interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
- rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:climate===4?.155:.085,t,.125)
+ rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:(climate===4?.126:.061)*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
  echoGain.gain.setTargetAtTime(inside&&!mute&&!paused?.83:0,t,.15)
  airGain.gain.setTargetAtTime(mute||paused?0:gasBrake*.23+(launch?.14:0),t,.023)
- roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
+ roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,(rain&&!inside?.065*min(1,a/26):0)+a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
  master.gain.setTargetAtTime(mute||paused?0:models[vehicle].ev?.034+.092*throttle:.122+.216*throttle,t,.06)
  let ev=models[vehicle].ev,muscle=vehicle===4||vehicle===6||vehicle===9
  bus.gain.setTargetAtTime(mute||paused?0:volume,t,.023)
@@ -7017,6 +7346,7 @@ function paintScene(){
  E.planar(round(w*sea),round(h*sea),f*sea,X,up,Z,A,B,C,D,dynamicStart,glassEnd)
  let p=E.render(w,h,f,X,up,Z,A,B,C,D,x,z,sin(yaw),cos(yaw),paint,...carRanges[vehicle],dynamicStart,mode,isBraking,glassEnd)
  if(!frame)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,p,w*h*4),w,h)
+ if(rain)dampPixels(frame.data,X,up,Z,A,B,C,D)
  ctx.putImageData(frame,0,0)
  }
  function glow(u,v,r,color){
@@ -7046,7 +7376,7 @@ function paintScene(){
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=climate===5?.127:.26-.036*cityExposure()
   ctx.filter='blur('+max(4,f*.009)+'px)';ctx.drawImage(bloom,0,0,w,h);ctx.restore()
  }
- tireMist();if(rain)showRain()
+ tireMist(X,up,Z,A,B,C,D);if(rain&&rainDetail)showRain(X,up,Z,A,B,C,D)
  instruments();sound()
 }
 const bloom=document.createElement('canvas');bloom.width=324;bloom.height=190
@@ -7056,109 +7386,232 @@ function sprite(size,draw){
  draw(c.getContext('2d'),size)
  return c
 }
-const lensDrops=Array.from({length:7},(_,i)=>sprite(64,b=>{
- b.translate(32,32);b.rotate((i-3)*.109)
- b.beginPath();b.moveTo(0,-30)
- b.bezierCurveTo(18,-29,27,-14,26,3)
- b.bezierCurveTo(25,23,10,27,1,28)
- b.bezierCurveTo(-17,29,-27,20,-26,0)
- b.bezierCurveTo(-25,-13,-20,-27,0,-30)
- b.closePath()
- let g=b.createLinearGradient(-8,-28,6,28)
- for(let [q,c] of [[0,'#f8ffffb1'],[.12,'#0a1328a0'],[.41,'#16274070'],[.63,'#8492a548'],[.82,'#c9eeff9c'],[1,'#242731ae']])g.addColorStop(q,c)
- b.fillStyle=g;b.fill();b.lineWidth=1.8;b.strokeStyle='#16222d70';b.stroke();b.clip()
- b.strokeStyle='#ffffffd2';b.lineWidth=4.5;b.beginPath();b.arc(-3,-3,19,3.5,4.29);b.stroke()
- b.fillStyle='#f7faff';b.beginPath();b.arc(11,12,4,0,tau);b.fill()
-}))
 const mistPuff=sprite(96,b=>{
  let g=b.createRadialGradient(48,48,1,48,48,47)
  g.addColorStop(0,'#e0e6ec70');g.addColorStop(.5,'#e6ecf835');g.addColorStop(1,'#f5faff00')
  b.fillStyle=g;b.fillRect(0,0,96,96)
 })
-let windTravel=0,travelYaw=0,prevDropTime=0
-function tireMist(){
- if(cam>=2||abs(orbit)>.7||abs(speed)<4)return
- let strength=clamp((rain&&!interiorZone(x,z)?.53:0)+drift*.67+(launch?.95:0),0,1)*min(1,abs(speed)/21)
- if(!strength)return
+
+// The fallback already traces wet-road reflections. Limit a second material
+// pass to visible asphalt and concrete, working in short scanline segments.
+function dampPixels(data,X,Y,Z,A,B,C,D){
+ if(interiorZone(X,Z)||low)return
+ buildWake()
+ let height=Y-E.ground(Z)
+ const at=E.materialAt
+ const concrete=paving|256
+ const start=max(0,floor(h*.5-f*C/max(.01,D)+height*f/66))
+ for(let j=start;j<h-3;j++){
+  let v=(h*.5-j)/f,t=height/(C-v*D)
+  if(t<.15||t>69)continue
+  let q=t*(D+v*C),stepX=B*t/f,stepZ=-A*t/f
+  let px=X+A*q-stepX*w*.5,pz=Z+B*q-stepZ*w*.5
+  let range=clamp((66-t)*.032,0,1)
+  let smudge=w*4*(t<12?3:1)
+  for(let i=0;i<w;i+=8){
+   let end=min(i+8,w),m=at(i,j)
+   if(m!==concrete&&(m<0||(m&road)!==road))continue
+   if(at(end-1,j)!==m||at((i+end)>>1,j)!==m)continue
+   let water=filmAt(px+stepX*i,pz+stepZ*i)
+   let slope=(filmAt(px+stepX*end,pz+stepZ*end)-water)/(end-i)
+   let concreteSlab=m===concrete
+   let blend=!concreteSlab&&at(i,j+smudge/(4*w))===m?range*.29:0
+   for(let a=i;a<end;a++,water+=slope){
+    let depth=clamp((water-.32)*2.02+(climate===4?.16:0),0,1)
+    let gain=1+range*(concreteSlab?-.12-depth*.27:-.24+.26*depth)
+    if(!concreteSlab&&t<26&&wakeSamples.length>1){
+     let k=floor(192+(px+stepX*a-x)*12),l=floor(192+(pz+stepZ*a-z)*12)
+     if(k>=0&&l>=0&&k<384&&l<384){
+      let wake=wakePixels[l*384+k]/255*clamp((192-max(abs(k-192),abs(l-192)))/48,0,1)
+      gain*=1-.18*wake
+     }
+    }
+    let sheen=blend*(1-depth)
+    let n=4*(j*w+a)
+    for(let c=n;c<n+3;c++){
+     let original=data[c]
+     data[c]=gain*(original+sheen*(data[c+smudge]-original))
+    }
+   }
+  }
+ }
+}
+// Wheel spray follows each wheel's contact patch, even when the camera
+// orbits the car. The droplets trail along the velocity before dispersing.
+function tireMist(X,Y,Z,A,B,C,D){
+ let wet=rain&&!interiorZone(x,z)
+ if(!wet&&drift<.05&&!launch)return
  ctx.save()
- for(let i=0;i<74;i++){
-  let [a,b,c,d]=droplets[i],side=i%2?1:-1,age=(c+clock*(.7+d*.6))%1
-  let q=f*(cam===1?.175:.233),size=q*(.36+age*(1.62+b))
-  let u=w*.5+q*(side*(.87+age*(1.35*a+.65))-lat*.083*age-2.8*sin(angle+orbit-yaw))
-  let v=h*(cam===1?.779:.814)+q*age*(d-.49)
-  ctx.globalAlpha=.234*(1-age)*strength;ctx.drawImage(mistPuff,u-size*.5,v-size*.5,size,size)
+ function emit(cx,cz,heading,velocity,slipSpeed,axle,halfWidth,player){
+  let a=abs(velocity)
+  if(a<4)return
+  let h0=E.ground(cz),dir=velocity<0?-1:1,U=sin(heading),V=cos(heading)
+  let film=wet?filmAt(cx,cz):0
+  let strength=clamp((wet?(climate===4?.55:.31)+film*.39:0)+(player?drift*.64+(launch?.9:0):0),0,1)*min(1,(a-4)/19)
+  if(!strength)return
+  let count=player?(low?24:56):low?6:14
+  for(let i=0;i<count;i++){
+   let [ra,rb,rc,rd]=droplets[i+82],s=i%2?1:-1,t=(clock*(1.62+ra*.89)+rc)%1
+   let linger=t*.46,trail=min(13,a*.22)*t*(.35+.64*rb)
+   let side=s*(halfWidth+t*(.48+.94*ra))-slipSpeed*linger*.52
+   let back=dir*(axle+trail)
+   let dx=cx-X+side*V-back*U,dz=cz-Z-side*U-back*V
+   let dy=h0-Y+.083+t*(wet?.17+.64*rd:.75+rd)
+   let d=A*dx+B*dz,q=D*d-C*dy
+   if(q<.85||q>46)continue
+   let k=f/q,u=w*.5+k*(dx*B-dz*A),v=h*.5-k*(D*dy+C*d)
+   if(u<0||u>w||v<0||v>h)continue
+   let r=min(f*.16,k*(.076+(.6+rb*.52)*t))
+   ctx.globalAlpha=strength*(player?.29:.49)*(1-t)**1.6*min(1,(q-.85)/1.55)
+   ctx.drawImage(mistPuff,u-r,v-r*.63,r*2,r*1.26)
+  }
+ }
+ if(cam<2)emit(x,z,yaw,speed,lat,models[vehicle].wb*.5,models[vehicle].width*.86||.86,true)
+ if(wet&&traffic){
+  for(let b of localTraffic){
+   let s=(b.x-X)*A+(b.z-Z)*B
+   if(s<5||s>31||abs((b.x-X)*B-(b.z-Z)*A)>s*.55*w/f)continue
+   if(abs((b.x-x)*B-(b.z-z)*A)<1.5&&cam<2&&s<11)continue
+   emit(b.x+b.ox,b.z+b.oz,b.a+b.oa,b.v,0,1.44,.86,false)
+  }
  }
  ctx.restore()
 }
-function showRain(){
- if(interiorZone(x,z))return
- ctx.save()
- const u=t=>w*.5+f*t,v=t=>h*.5+f*t
- let top=vehicle===2?-.425:vehicle===1?-.438:-.439,base=vehicle===1?.178:.115
- if(cam===2){
+// Precipitation lives in a repeating volume in metres, independent of frame
+// rate. Project both endpoints with the camera, including lateral velocity.
+function drawShower(X,Y,Z,A,B,C,D){
+ const storm=climate===4,night=climate===7,roadY=E.ground(Z)
+ const near=cam===2?1.24:cam===3?1.86:1.75
+ const ux=sin(yaw)*speed+cos(yaw)*lat,uz=cos(yaw)*speed-sin(yaw)*lat
+ const windX=(storm?3.7:1.05)*clock+.62*sin(clock*.81),windZ=.52*clock+.37*sin(clock*.47)
+ const vx=(storm?3.7:1.05)+.502*cos(clock*.81)-ux,vz=.52+.174*cos(clock*.47)-uz
+ const across=vx*B-vz*A,forward=vx*A+vz*B
+ const area=clamp(w*h/1200000,.66,1.44)
+ const amount=min(droplets.length,floor((low?1140:storm?2480:2020)*area*rainDetail))
+ const cameraHeight=Y-roadY
+ const carDepth=(x-X)*A+(z-Z)*B,carRight=(x-X)*B-(z-Z)*A
+ const rel=cos(yaw)*B+sin(yaw)*A,turn=sin(yaw)*B-cos(yaw)*A
+ const len=models[vehicle].len||2.32,width=models[vehicle].width||1.03
+ let roof=vehicle===1||models[vehicle].cab===1?1.96:1.39
+ let wrap=(u,n)=>u-n*floor(u/n)
+ ctx.lineCap='round'
+ for(let k=0;k<5;k++){
   ctx.beginPath()
-  ctx.moveTo(u(-.612),v(top+.105));ctx.quadraticCurveTo(u(.05),v(top-.015),u(1.3),v(top+.029))
-  ctx.lineTo(u(1.29),v(base));ctx.lineTo(u(-.222),v(base));ctx.closePath();ctx.clip()
- }
- // Small distant streaks and faster, defocused foreground rain.
- const elapsed=clamp(clock-prevDropTime,0,.18);prevDropTime=clock
- windTravel+=elapsed*speed;travelYaw+=elapsed*omega
- for(let k=0;k<4;k++){
-  ctx.beginPath()
-  ctx.strokeStyle=['#e6f2ff27','#ebf3ff3a','#e0f3ff45','#d2e3ff28'][k]
-  ctx.lineWidth=max(.42,(.36+.182*k)*w/1420)
-  for(let i=k;i<((low?510:superUltra?1660:ultra?1460:1020)*(climate===4?1.52:1));i+=4){
-   let [a,b,c,d,e]=droplets[i],depth=.14+.24*k+.16*c
-   let t=clock*(.74+.51*depth+.31*d)+b,l=t%1
-   let ux=a*1.57+floor(t)*.768+e*.37+windTravel*.00029-depth*.092*travelYaw
-   let px=(ux-floor(ux))*1.27-.143+l*(.05+.044*d+.04*sin(clock*.65))
-   let py=l*1.213-.129
-   let dx=(px-.5)*speed*.045-omega*1.2+(climate===4?.59:.11),dy=1+(py-.5)*speed*.035
-   let len=h*(.003+.011*depth)*(.6+e)
-   let X=px*w,Y=py*h
-   if(cam!==2&&py>.64&&abs(px-.5)<f/w*.235&&e>.27)continue
-   ctx.moveTo(X,Y);ctx.lineTo(X+len*dx,Y+len*dy)
+  ctx.strokeStyle=night?'#c4daf3':'#e0edfa'
+  ctx.globalAlpha=(storm?1.23:1)*[.077,.102,.127,.158,.185][k]
+  ctx.lineWidth=clamp((.55+k*.112)*sqrt(h/900),.58,1.35)
+  for(let i=k;i<amount;i+=5){
+   let [a,b,c,e,j]=droplets[i]
+   let fall=5.3+2.6*e+k*.41
+   let dx=wrap(32*a+windX-X+16,32)-16,dz=wrap(32*b+windZ-Z+16,32)-16
+   let depth=dx*A+dz*B,side=dx*B-dz*A
+   if(depth<near||abs(side)>depth*w/f*.68)continue
+   let height=wrap(10*c-clock*fall,10)-cameraHeight
+   let q=depth*D-height*C
+   if(q<near)continue
+   let px=side*f/q,py=-(height*D+depth*C)*f/q
+   if(abs(px)>w*.5||abs(py)>h*.5)continue
+   // Respect the body silhouette in rear, overhead and orbit views.
+   if(cam<2&&carDepth>2.3){
+    let t=clamp(carDepth/depth,0,1),u=side*t-carRight,v=depth*t-carDepth
+    let lateral=abs(u*rel-v*turn),along=abs(u*turn+v*rel)
+    if(lateral<width*1.12&&along<len&&cameraHeight+height*t<roof-.45*(along/len)**2)continue
+   }
+   let sx=px+w*.5,sy=py+h*.5
+   if(!hardware){
+    let m=E.materialAt(floor(sx),floor(sy))
+    if(m>=0&&(m&4096||m&8192||m&65536))continue
+   }
+   let expo=(.005+.004*j)/(1+.014*abs(speed))
+   let dq=forward*D+fall*C
+   let rx=(across*f-px*dq)*expo/q,ry=((fall*D-forward*C)*f-py*dq)*expo/q
+   let l=rx*rx+ry*ry
+   if(l<.54)continue
+   let cap=(storm?.013:.009)*h
+   if(l>cap*cap){let scale=cap/sqrt(l);rx*=scale;ry*=scale}
+   ctx.moveTo(sx,sy);ctx.lineTo(sx+rx,sy+ry)
   }
   ctx.stroke()
  }
- if(cam===2){
-  const cadence=climate===4?7.3:4.96,phi=clock*cadence,blade=.025+.963*(1-cos(phi))
-  function wipe(dx){
-   ctx.save();ctx.translate(u(dx),v(base+.069));ctx.rotate(-blade)
-   ctx.lineCap='round'
-   ctx.strokeStyle='#0b1018';ctx.lineWidth=.009*f;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(f*.271,-.027*f);ctx.lineTo(.353*f,-.019*f);ctx.stroke()
-   ctx.lineWidth=.014*f;ctx.strokeStyle='#070912';ctx.beginPath();ctx.moveTo(f*.104,-.023*f);ctx.lineTo(f*.59,-.019*f);ctx.stroke()
-   ctx.lineWidth=.002*f;ctx.strokeStyle='#626469';ctx.stroke()
-   ctx.strokeStyle='#d5ebff19';ctx.lineWidth=.001*f
-   for(let j=0;j<9;j++){ctx.beginPath();ctx.arc(0,0,f*(.143+.052*j),-.13,.13);ctx.stroke()}
+}
+// Project windscreen coordinates from the same pivots for water and rubber.
+const beads=Array.from({length:8},(_,j)=>sprite(48,b=>{
+ b.translate(24,24);b.rotate(.19*(j-3))
+ b.scale(.81+j*.018,1)
+ let g=b.createRadialGradient(1,3,2,0,0,22)
+ g.addColorStop(0,'rgba(165,190,205,.04)');g.addColorStop(.72,'rgba(65,87,99,.13)')
+ g.addColorStop(.92,'rgba(15,28,34,.44)');g.addColorStop(1,'rgba(88,133,158,0)')
+ b.fillStyle=g;b.beginPath();b.arc(0,0,22,0,tau);b.fill()
+ for(let [r,a,e,w,c] of [[16,.88,2.11,3,'#ddf1ff75'],[17,3.71,4.85,2,'#ffffffcd'],[12,3.93,4.29,3,'#fbffffce']]){
+  b.strokeStyle=c;b.lineWidth=w;b.lineCap='round';b.beginPath();b.arc(0,0,r,a,e);b.stroke()
+ }
+}))
+const paneSample=document.createElement('canvas')
+paneSample.width=448;paneSample.height=256
+const paneCtx=paneSample.getContext('2d')
+function glassRain(base,top,storm){
+ let cadence=wiperRate(),cycle=bladePhase
+ let phase=cycle%tau,sweep=1.84,park=.048
+ let blade=park+sweep*(1-cos(phase))*.5,hinge=base+.018
+ let pivot=[-.255,.318]
+ const u=t=>w*.5+f*t,v=t=>h*.5+f*t
+ paneCtx.drawImage(hardware?$('gpu'):canvas,0,0,448,256)
+ for(let i=0,count=min(2550,(low?700:storm?1690:1270)*rainDetail);i<count;i++){
+  let [a,b,c,d,e]=droplets[i],life=.88+2.22*e,t=clock/life+d,age=t%1
+  let px=(a+floor(t)*.618)%1*1.94-.68,py=top+((b+.457*floor(t))%1)*(base-top)
+  let mass=c**4,travel=mass*max(0,age-.29)**2
+  py+=travel*(.54-.021*abs(speed));px+=travel*(.027*sin(64*py+e*21)-omega*.036)
+  if(py>=base||py<=top)continue
+  let dry=Infinity
+  for(let p of pivot){
+   let x=px-p,y=hinge-py,r=x*x+y*y
+   if(r<.0064||r>.3721)continue
+   let a=Math.atan2(y,x)-park
+   if(a<0||a>sweep)continue
+   let cross=Math.acos(1-2*a/sweep)
+   dry=min(dry,(phase+tau-cross)%tau,(phase+cross)%tau)
+  }
+  if(age*life*cadence>dry)continue
+  let r=clamp(f*(.00165+.0044*mass)*(.81+age*.44),.84,4.4),X=u(px),Y=v(py)
+  ctx.globalAlpha=.82*min(1,age*21,(1-age)*12)
+  if(r>1.3&&!low){
+   // Each large bead samples a small displaced patch of the actual street.
+   ctx.save();ctx.beginPath();ctx.ellipse(X,Y,.83*r,r,0,0,tau);ctx.clip()
+   ctx.translate(X,Y);ctx.scale(-1,-1)
+   ctx.drawImage(paneSample,448*X/w-3,256*Y/h-3,6,6,-r,-r,2*r,2*r)
    ctx.restore()
   }
-  for(let i=0;i<(low?500:1520);i++){
-   let [a,b,c,d,e]=droplets[i]
-   let cycle=2+d*3,T=clock/cycle+b,age=T%1
-   let jitter=(a+floor(T)*.735)%1,X=jitter*1.99-.695
-   let onset=max(0,age-.42),move=onset*onset*c*c*c
-   let Y=top+((e+.08*floor(T))%1)*.641+move*(.68-.026*abs(speed))
-   X+=move*(.051*sin(43*Y+10*d)+.04-.061*omega)
-   if(Y>base||Y<top||X<-.67||X>1.23)continue
-   let last=100
-   for(let dx of [-.219,.312]){
-    let dy=base+.069-Y,t=Math.atan2(dy,X-dx),r=hypot(X-dx,dy)
-    if(t>1.966||r>.59||r<.10)continue
-    let q=Math.acos(clamp(1-(t-.025)/.963,-1,1))
-    last=min(last,(phi+tau-q)%tau,(phi+q)%tau)
-   }
-   if(age*cycle>last/cadence)continue
-   let r=max(.92,f*(.0013+.0047*c*c*c)*(.63+age))
-   ctx.globalAlpha=.82*min(1,age*49,(1-age)*20)
-   if(move>.013){
-    ctx.strokeStyle='#b9dcf340';ctx.lineWidth=r*.54;ctx.beginPath();ctx.moveTo(u(X),v(Y))
-    ctx.quadraticCurveTo(u(X)+r*.79,v(Y)-r*3,u(X)-r*.23,v(Y)-r*8);ctx.stroke()
-   }
-   ctx.drawImage(lensDrops[i%7],u(X)-r,v(Y)-r,2*r,2*r*(1+.18*e+move))
-  }
-  ctx.globalAlpha=1;wipe(-.219);wipe(.312)
+  ctx.drawImage(beads[i%8],X-r,Y-r,2*r,2*r*(1+.18*travel))
  }
+ ctx.globalAlpha=1
+ if(!cadence)return
+ for(let p of pivot){
+  ctx.save();ctx.translate(u(p),v(hinge));ctx.rotate(-blade)
+  ctx.strokeStyle='#0c1014';ctx.lineWidth=.013*f;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.22*f,.011*f);ctx.lineTo(.35*f,0);ctx.stroke()
+  ctx.lineWidth=.003*f;ctx.strokeStyle='#555c62';ctx.stroke()
+  ctx.fillStyle='#171a1d';ctx.fillRect(.306*f,-.011*f,.067*f,.024*f)
+  ctx.lineWidth=.012*f;ctx.strokeStyle='#0c1117';ctx.beginPath();ctx.moveTo(.08*f,0);ctx.lineTo(.61*f,0);ctx.stroke()
+  ctx.lineWidth=.0018*f;ctx.strokeStyle='#68747b';ctx.stroke()
+  ctx.restore()
+ }
+}
+function wiperRate(){
+ return wiperSetting===3?0:wiperSetting===2?7.26:wiperSetting===1?3.53:climate===4?6.56:4.48
+}
+function showRain(X,Y,Z,A,B,C,D){
+ if(interiorZone(x,z))return
+ ctx.save()
+ let u=t=>w*.5+f*t,v=t=>h*.5+f*t
+ let top=-.434,base=(vehicle===1||models[vehicle].cab===1)?.161:.139
+ if(cam===2){
+  ctx.beginPath();ctx.moveTo(u(-.63),v(top+.112))
+  ctx.quadraticCurveTo(u(.05),v(top-.014),u(1.31),v(top+.038))
+  ctx.lineTo(u(1.26),v(base-.04));ctx.quadraticCurveTo(u(.49),v(base+.046),u(-.296),v(base-.024));ctx.closePath()
+  // Leave the rear-view mirror clear.
+  ctx.clip();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(u(.297),v(-.508),.715*f,.207*f);ctx.clip('evenodd')
+ }
+ drawShower(X,Y,Z,A,B,C,D)
+ if(cam===2)glassRain(base,top,climate===4)
  ctx.restore()
 }
 let lastPaint=0,rateTime=0,rateFrames=0
@@ -7179,6 +7632,8 @@ function tick(t){
  if(!paused){
   if(!lastPaint)dt=0
   clock+=dt
+  if(rain&&rainDetail&&!interiorZone(x,z))bladePhase=(bladePhase+dt*wiperRate())%tau
+  else bladePhase=0
   let n=ceil(dt*120)
   if(n)presses.clear()
   for(let i=0;i<n;i++){

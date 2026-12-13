@@ -67,6 +67,8 @@ function animateTraffic(dt){
   if(b.trail){trailCar(b,dt);rollTraffic(b,prevX,prevZ,prevA,dt);continue}
   let p=b.axis?b.x:b.z,s=b.dir,sub=b.z>=509,shift=b.axis?0:(sub?516:0)
   let target=b.straight?(b.path?b.limit:sub?8.2:b.limit):4
+  const slick=rain&&!interiorZone(b.x,b.z)
+  if(slick)target*=climate===4?.78:.9
   if(b.straight){
    // Leave enough room to slow for the end of a boulevard, even at 60 mph.
    let remaining=b.length-b.p%(b.total*.5)
@@ -91,7 +93,7 @@ function animateTraffic(dt){
   let A=sin(b.a),B=cos(b.a)
   function yieldTo(xx,zz,dist){
    let dx=xx-b.x,dz=zz-b.z,q=dx*A+dz*B
-   if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist)*9))
+   if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist-(slick?b.v*.32:0))*(slick?7.4:9)))
   }
   yieldTo(x,z,6)
   let base=128*floor(b.x/98)+floor(b.z/98)
@@ -99,7 +101,7 @@ function animateTraffic(dt){
    if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,5.7)
   }
   b.braking=target+1<b.v||b.v<.4
-  b.v+=clamp(target-b.v,-6*dt,2.7*dt)
+  b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
   b.p=(b.p+dt*b.v)%b.total;locate(b);rollTraffic(b,prevX,prevZ,prevA,dt)
  }
  localTraffic=movers.filter(b=>abs(b.x-x)<28&&abs(b.z-z)<28)
