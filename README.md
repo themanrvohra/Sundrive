@@ -100,4 +100,4 @@ Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.p
 
 On desktop hardware supporting four samples, Auto tier 5 and manual Ultra or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
 
-Version 17 starts in Auto. If a manual preset slows down substantially, the game switches back to Auto. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.
+Version 18 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets can adjust their resolution by up to 10% under load. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.

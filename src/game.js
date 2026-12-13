@@ -1328,24 +1328,20 @@ function driveFrame(t){
  if(!paused&&dt>0&&!document.hidden&&lastPaint){
   if(hardware&&warmup>0)warmup--
   else {budgetFrames++;budgetTime+=dt}
-  // Rescue a sustained stall in five frames, even on a manual preset.
+  // Only Auto may change detail tiers. Never persist a frame-time decision.
   // Ignore single long frames caused by a tab switch or shader warm-up.
   const stalled=hardware&&budgetFrames>=5&&budgetTime>budgetFrames*.045
   if(stalled||budgetTime>.88&&budgetFrames>=5){
    let avg=budgetTime/budgetFrames,prev=autoRatio
-   if(hardware&&!automatic&&(stalled||avg>.026||gpuFrameMs>24)){
-    const next=low?0:stalled?1:2
-    quality(false,false,false,true)
-    tune.tier=next;applyTune()
-   }else if(automatic&&hardware){
+   if(automatic&&hardware){
     const before=tune.tier
     tuneWindow(tune,avg*1000,gpuFrameMs)
     if(before!==tune.tier||prev!==tune.scale){applyTune();warmup=2;gpuFrameMs=0}
    }else{
-   const floorRatio=hardware?(low?.85:balanced?.78:.73):(low?.84:.72)
-   if(avg>(hardware?.036:.069))autoRatio=max(floorRatio,autoRatio-(avg>.066?.14:.065))
-   else if(avg<(hardware?.022:.039))autoRatio=min(1,autoRatio+.04)
-   if(prev!==autoRatio)resize()
+    const floorRatio=hardware?.90:(low?.84:.72)
+    if(avg>(hardware?.036:.069))autoRatio=max(floorRatio,autoRatio-(avg>.066?.14:.065))
+    else if(avg<(hardware?.022:.039))autoRatio=min(1,autoRatio+.04)
+    if(prev!==autoRatio)resize()
    }
    budgetFrames=budgetTime=0
   }
@@ -1381,7 +1377,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):'Manual')+' · v17':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v18':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }
