@@ -11,7 +11,7 @@ uniform vec3 eye,car;
 uniform vec4 view;
 uniform vec3 lens;
 uniform vec2 heading;
-uniform int mode,low;
+uniform int mode,low,paintLine;
 uniform float time;
 uniform vec3 wind;
 uniform int lightPass;
@@ -43,6 +43,8 @@ void main(){
  vec3 q=vec3(view.y*p.x-view.x*p.z,view.w*p.y+view.z*z,view.w*z-view.z*p.y);
  
  gl_Position=vec4(q.xy*2.*lens.z/lens.xy,(low==1?1.00029:low==3?1.000037:low==2?1.000047:1.000078)*q.z-.16,q.z);
+ // Separate distant lane paint from the asphalt in the 24-bit depth buffer.
+ if(paintLine>0&&mat==(paintLine|256))gl_Position.z-=min(q.z,165.)*2.38e-7;
 }`
 const fragmentShader=`#version 300 es
 precision highp float;
@@ -679,6 +681,32 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const edge=link(edgeFragment,edgeVertex)
  const edgeTarget=gl.createFramebuffer(),pixels=gl.createTexture(),edgeDepth=gl.createRenderbuffer()
  let edgeW=0,edgeH=0,edgeOK=true,edgeLoc
+ // Resolve subpixel geometry before the contrast filter. Keep the other
+ // passes single-sampled and release the extra buffers on lower tiers.
+ let ms=null,msFailed=false
+ const msSupported=!compact&&gl.getParameter(gl.MAX_SAMPLES)>=4
+ function dropSamples(){
+  if(!ms)return
+  gl.deleteFramebuffer(ms.fb)
+  gl.deleteRenderbuffer(ms.rgb);gl.deleteRenderbuffer(ms.z)
+  ms=null
+ }
+ function beginSamples(){
+  const wants=msSupported&&!msFailed&&w*h<=3700000&&(profile()>=2||profile()<0&&!low&&!balanced)
+  if(!wants){dropSamples();return}
+  if(ms&&ms.w===w&&ms.h===h){gl.bindFramebuffer(gl.FRAMEBUFFER,ms.fb);return}
+  dropSamples()
+  ms={w,h,fb:gl.createFramebuffer(),rgb:gl.createRenderbuffer(),z:gl.createRenderbuffer()}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,ms.fb)
+  for(const [buf,fmt,point] of [[ms.rgb,gl.RGBA8,gl.COLOR_ATTACHMENT0],[ms.z,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+   gl.bindRenderbuffer(gl.RENDERBUFFER,buf)
+   gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,fmt,w,h)
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,buf)
+  }
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,edgeTarget);dropSamples();msFailed=true
+  }
+ }
  function startEdges(){
   if(!edgeOK)return false
   if(edgeLoc===undefined){
@@ -701,15 +729,20 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);edgeOK=false;return false
    }
   }
+  beginSamples()
   return true
  }
  function resolveEdges(){
+  if(ms){
+   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,edgeTarget)
+   gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST)
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   gl.disable(gl.DEPTH_TEST);gl.useProgram(edge)
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='eye car bodyFrame view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
+ const samplers=[],u={},names='eye car bodyFrame view lens heading mode paintLine wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -997,6 +1030,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  gl.useProgram(prog)
  for(const key of names)u[key]=gl.getUniformLocation(prog,key)
  for(const [key,index] of samplers)gl.uniform1i(u[key],index)
+ gl.uniform1i(u.paintLine,striping)
  gl.uniform1i(u.pavingID,paving)
  gl.uniform3i(u.roadMaps,asphalt,tarRelief,slabRelief)
  gl.uniform2i(u.waters,reedLake,fallingWater)

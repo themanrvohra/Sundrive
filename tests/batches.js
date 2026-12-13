@@ -17,9 +17,9 @@ function record(n,instances=1){
  stats[stage]=(stats[stage]||0)+n*instances/3
 }
 const slow=process.argv.includes('--slow-link')
-let programs=0
+let programs=0,resolves=0
 const gl=new Proxy({
- createProgram:()=>++programs,
+ createProgram:()=>++programs,blitFramebuffer:()=>resolves++,
  useProgram:p=>assert(p===1||p===programs),
  TEXTURE0:0,NO_ERROR:0,FRAMEBUFFER_COMPLETE:100,
  getParameter:()=>16384,getExtension:k=>slow&&k==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:91}:null,getError:()=>0,
@@ -55,7 +55,7 @@ surface.getContext=()=>gl
 const code=new Function('require','process',test+'\nreturn test')(require,{argv:['','','/tmp']})
 const run=code.slice(0,code.indexOf('let row=0')).replace('const $=id=>','const $=id=>id==="gpu"?gpu:')+`
 w=1360;h=780;f=h;clock=1;frameDt=.017;let steps=[]
-hardware=await graphics(async(label,n)=>steps.push(n),true)
+hardware=await graphics(async(label,n)=>steps.push(n),${slow})
 assert(steps.filter(n=>n===94).length>=8)
 assert(!steps.includes(88)&&steps.length<160)
 assert(steps[0]===87&&steps.at(-1)===97)
@@ -78,5 +78,6 @@ new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','in
  assert,createCanvas,ImageData,surface,()=>stats={},(s,lit)=>{
   assert(stats.view>1000&&stats.reflection>1000)
   assert.strictEqual(!!stats.shadow,lit)
+  if(s[0]===2&&!slow)assert(resolves>0)
   console.log('Two frames',s.join('/'),stats)
  })

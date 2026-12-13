@@ -64,3 +64,22 @@ G.glReadPixels(0,0,W,H,6408,5121,out);check()
 changes=[i//4 for i in range(0,len(raw),4) if raw[i]!=out[i]]
 print('filtered pixels',len(changes))
 assert len(changes)>100 and all(abs(i//W-(i%W)*.33-38)<4 for i in changes)
+# Draw a real triangle with four coverage samples per pixel, then resolve.
+ms=I();G.glGenFramebuffers(1,c.byref(ms));G.glBindFramebuffer(36160,ms)
+for fmt,attachment in [(32856,36064),(33190,36096)]:
+ rb=I();G.glGenRenderbuffers(1,c.byref(rb));G.glBindRenderbuffer(36161,rb)
+ G.glRenderbufferStorageMultisample(36161,4,fmt,W,H)
+ G.glFramebufferRenderbuffer(36160,attachment,36161,rb)
+check()
+assert G.glCheckFramebufferStatus(36160)==36053
+G.glClearColor(F(0),F(0),F(0),F(1));G.glClear(16384)
+G.glTexImage2D(3553,0,32856,1,1,0,6408,5121,c.c_char_p(bytes([255]*4)))
+verts[3]=1;verts[7]=1
+G.glDrawArrays(4,0,3)
+G.glBindFramebuffer(36009,fb)
+G.glBlitFramebuffer(0,0,W,H,0,0,W,H,16384,9728)
+G.glBindFramebuffer(36160,fb)
+G.glReadPixels(0,0,W,H,6408,5121,out);check()
+partial=sum(0<x<255 for x in out[::4])
+assert partial>100,partial
+print('multisampled boundary pixels',partial)
