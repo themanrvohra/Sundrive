@@ -147,6 +147,19 @@ canvas.addEventListener('pointerdown',e=>{
  lastTap=e.timeStamp
 })
 $('find').onclick=()=>gps(true)
+// The canvas and driving controls use Pointer Events. Suppress the browser's
+// parallel touch gestures only here so menus, GPS, sliders and links still work.
+function guardDrivingSurface(surface){
+ const cancel=e=>{if(e.cancelable)e.preventDefault()}
+ for(let type of ['selectstart','contextmenu','dragstart','touchstart']){
+  surface.addEventListener(type,cancel,{capture:true,passive:false})
+ }
+ surface.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse')cancel(e)
+ },true)
+}
+guardDrivingSurface(canvas)
+guardDrivingSurface($('touch'))
 const stick=$('stick'),thumb=stick.querySelector('i'),touchMedia=matchMedia('(pointer:coarse), (max-width:690px)')
 let pointerStick=null,stickAxis=0,padOption=0
 function centerStick(){
@@ -754,7 +767,7 @@ canvas.onpointermove=e=>{
  }else{orbit=a;tilt=b}
  dirty=true
 }
-canvas.onlostpointercapture=canvas.onpointerup=()=>{drag=null;dirty=true}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{drag=null;dirty=true}
 function collision(xx,zz,r,drive=false){
  if(traffic&&drive){
   for(let b of parkedCars)if(abs(xx-b.x)<r+.91&&abs(zz-b.z)<r+2.18)return true

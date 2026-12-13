@@ -110,7 +110,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @font-face{font-family:Sport;src:url(data:font/ttf;base64,@src/sport.ttf)}
 @font-face{font-family:Inter;src:url(data:font/ttf;base64,@src/inter.ttf)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none}
-body{margin:0;color:white;background:#16151c;overflow:hidden;user-select:none;font:14px Inter,Arial,sans-serif;--pad:clamp(20px,2.7vw,54px);--dial:clamp(160px,min(15vw,24vh),244px);--gold:#ffac37}
+/* A long press or a second thumb must stay in the game, including on iOS. */
+html,body,body *{-webkit-user-select:none;user-select:none}
+body>*:not(#gpsPane):not(#pausePane){-webkit-touch-callout:none}
+#screen,#touch,#touch *{-webkit-touch-callout:none;-webkit-user-drag:none}
+#stick>*,#touch button>*{pointer-events:none}
+body{margin:0;color:white;background:#16151c;overflow:hidden;font:14px Inter,Arial,sans-serif;--pad:clamp(20px,2.7vw,54px);--dial:clamp(160px,min(15vw,24vh),244px);--gold:#ffac37}
 #gpu,#screen,#shade,#pausePane,#load{position:fixed;inset:0;width:100%;height:100%}
 #screen{cursor:grab}#screen:active{cursor:grabbing}
 #shade{pointer-events:none;background:linear-gradient(#14132650,transparent 18%,transparent 68%,#07091773),radial-gradient(ellipse at center,transparent 48%,#160e2029 100%)}
