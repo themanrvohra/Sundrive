@@ -37,22 +37,22 @@ function tuneWindow(state,ms,gpu){
  state.good=headroom?state.good+1:0
  if(slow){
   if(state.tier>0)state.tier=Math.max(0,state.tier-(ms>36?2:1))
-  else state.scale=Math.max(.82,state.scale-.06)
+  else state.scale=Math.max(.90,state.scale-.05)
   state.cool=5
  }else if(state.cool>0)state.cool--
  else if(state.good>=4){
-  if(state.scale<1)state.scale=Math.min(1,state.scale+.06)
+  if(state.scale<1)state.scale=Math.min(1,state.scale+.05)
   else state.tier=Math.min(4,state.tier+1)
   state.good=0
  }
 }
-let automatic=false,tune={tier:2,scale:1,good:0,cool:0},warmup=8
+let automatic=false,tune={tier:2,scale:1,good:0,cool:0},warmup=3
 let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
 await loadStage('PREPARING DISPLAY',86)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 
 try{
- let v=localStorage.getItem('sundrive.graphics15')
+ let v=localStorage.getItem('sundrive.graphics17')
  low=v?v==='lo':matchMedia('(pointer:coarse)').matches||localStorage.getItem('sundrive.low')==='true'
  balanced=v?v==='balanced':true;superUltra=v==='super';ultra=v==='ultra'||superUltra
 }catch{}
@@ -105,11 +105,11 @@ function applyTune(){
 }
 function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true){
  automatic=!!hardware&&adaptive
- warmup=8;gpuFrameMs=0
+ warmup=3;gpuFrameMs=0
  balanced=adaptive;autoRatio=1;budgetFrames=budgetTime=0
  low=reduced;ultra=maxed;superUltra=supreme
  let level=balanced?'balanced':superUltra?'super':low?'lo':ultra?'ultra':'hi'
- try{if(save)localStorage.setItem('sundrive.graphics15',level)}catch{}
+ try{if(save)localStorage.setItem('sundrive.graphics17',level)}catch{}
  for(let id of ['balanced','lo','hi','ultra','super']){
   $(id).classList.toggle('active',id===level);$(id).setAttribute('aria-pressed',id===level)
  }
@@ -117,7 +117,7 @@ function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true){
   'Software rendering • Reduced detail and resolution to keep controls responsive.'
  $('retryGPU').hidden=!!hardware
  if(automatic){
-  tune={tier:matchMedia('(pointer:coarse)').matches?1:3,scale:1,good:0,cool:0}
+  tune={tier:matchMedia('(pointer:coarse)').matches?1:2,scale:1,good:0,cool:0}
   applyTune()
  }else resize()
 }
@@ -965,6 +965,7 @@ let probeSerial=0,glassEnd=0,probeX=0,probeZ=0,probeTime=0,probeFlags=-1,frameDt
 function updateProbe(){
  let flags=climate*1024+2*traffic+4*walkers+64*low+128*ultra+256*superUltra+(hardware?512:0),dist=hypot(probeX-x,probeZ-z)
  let all=dist>16||probeFlags!==flags
+ if(hardware&&typeof automatic!=="undefined"&&automatic&&tune.tier<=1&&!all&&dist<1.5&&clock-probeTime<.036)return
  if(!all&&dist<.12&&clock-probeTime<(hardware?.065:.18))return
  if(low&&!all&&dist<.48&&clock-probeTime<.065)return
  probeFlags=flags;probeX=x;probeZ=z;probeTime=clock
@@ -994,6 +995,10 @@ function nearSea(A,B){
  if(z<165)return B> -ahead
  if(z>523)return B<ahead
  return true
+}
+function lampScale(focal,forward,cosPitch,vertical,sinPitch){
+ const depth=forward*cosPitch+vertical*sinPitch
+ return depth>.125?focal/depth:0
 }
 function paintScene(){
  let a=cam>=2?yaw:angle+orbit,d=cam===0?6.18:cam===1?8.8:cam===2?.036:-.23,up=cam===0?1.93:cam===1?4.27:cam===2?1.19:1.18
@@ -1044,6 +1049,7 @@ function paintScene(){
  ctx.putImageData(frame,0,0)
  }
  function glow(u,v,r,color){
+  if(!(r>0)||!Number.isFinite(r+u+v)||u+r<0||v+r<0||u-r>w||v-r>h)return
   let gr=ctx.createRadialGradient(u,v,0,u,v,r);gr.addColorStop(0,color);gr.addColorStop(1,'rgba(255,100,30,0)');ctx.fillStyle=gr;ctx.fillRect(u-r,v-r,2*r,2*r)
  }
  ctx.globalCompositeOperation='screen'
@@ -1052,16 +1058,18 @@ function paintScene(){
   let off=dz*B+dx*A,depth=off*D-dy*C,sx=w/2+f*(dx*B-dz*A)/depth,sy=h/2-f*(dy*D+off*C)/depth
   glow(sx,sy,f*.39,'rgba(255,158,52,.63)');glow(sx,sy,f*.13,'rgba(255,193,108,.78)')
  }
+ // Both the tail lamps and camera must be in the same elevation frame.
+ const relativeHeight=up-(E.ground(z)+curb+hop)
  if(cam<2&&d>2.85&&cos(a-yaw)>.42)for(let s of [-1,1]){
-  let u=.74*s*cos(yaw-a)-2.39*sin(yaw-a),v=d-2.39*cos(yaw-a)-.74*s*sin(yaw-a),q=f/(v*D+(up-.76)*C)
-  glow(w/2+u*q,h/2-((.76-up)*D+v*C)*q,q*(isBraking?.56:.28),isBraking?'#ff180780':'#ff14063c')
+  let u=.74*s*cos(yaw-a)-2.39*sin(yaw-a),v=d-2.39*cos(yaw-a)-.74*s*sin(yaw-a),q=lampScale(f,v,D,relativeHeight-.76,C)
+  glow(w/2+u*q,h/2-((.76-relativeHeight)*D+v*C)*q,q*(isBraking?.56:.28),isBraking?'#ff180780':'#ff14063c')
  }
  ctx.globalCompositeOperation='source-over'
  if(launch>0&&cam<2&&cos(a-yaw)>.8){
   ctx.globalCompositeOperation='screen'
   for(let s of [-1,1]){
-   let u=.705*s*cos(yaw-a)-2.378*sin(yaw-a),v=d-2.378*cos(yaw-a)-.705*s*sin(yaw-a),q=f/(v*D+(up-.34)*C)
-   if(q>0)glow(w/2+u*q,h/2-((.34-up)*D+v*C)*q,q*.44,'#abdfff77')
+   let u=.705*s*cos(yaw-a)-2.378*sin(yaw-a),v=d-2.378*cos(yaw-a)-.705*s*sin(yaw-a),q=lampScale(f,v,D,relativeHeight-.34,C)
+   if(q>0)glow(w/2+u*q,h/2-((.34-relativeHeight)*D+v*C)*q,q*.44,'#abdfff77')
   }
   ctx.globalCompositeOperation='source-over'
  }
@@ -1318,14 +1326,21 @@ function driveFrame(t){
  if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
  if(!paused&&dt>0&&!document.hidden&&lastPaint){
-  if(automatic&&warmup>0)warmup--
+  if(hardware&&warmup>0)warmup--
   else {budgetFrames++;budgetTime+=dt}
-  if(budgetTime>.88&&budgetFrames>=5){
+  // Rescue a sustained stall in five frames, even on a manual preset.
+  // Ignore single long frames caused by a tab switch or shader warm-up.
+  const stalled=hardware&&budgetFrames>=5&&budgetTime>budgetFrames*.045
+  if(stalled||budgetTime>.88&&budgetFrames>=5){
    let avg=budgetTime/budgetFrames,prev=autoRatio
-   if(automatic&&hardware){
+   if(hardware&&!automatic&&(stalled||avg>.026||gpuFrameMs>24)){
+    const next=low?0:stalled?1:2
+    quality(false,false,false,true)
+    tune.tier=next;applyTune()
+   }else if(automatic&&hardware){
     const before=tune.tier
     tuneWindow(tune,avg*1000,gpuFrameMs)
-    if(before!==tune.tier||prev!==tune.scale){applyTune();warmup=5;gpuFrameMs=0}
+    if(before!==tune.tier||prev!==tune.scale){applyTune();warmup=2;gpuFrameMs=0}
    }else{
    const floorRatio=hardware?(low?.85:balanced?.78:.73):(low?.84:.72)
    if(avg>(hardware?.036:.069))autoRatio=max(floorRatio,autoRatio-(avg>.066?.14:.065))
@@ -1366,7 +1381,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(automatic&&hardware?' · Auto '+(tune.tier+1):'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):'Manual')+' · v17':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

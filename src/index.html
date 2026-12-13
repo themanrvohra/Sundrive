@@ -536,7 +536,7 @@ body.analog #stick~button{display:none}
 <p>Engine volume is saved separately for each car. Switch cars in Garage to adjust another one.</p>
 </details>
 <h2>Graphics</h2><div class="wide" id="modes"><button id="balanced" style="grid-column:1/-1">Auto · Target 60 FPS</button><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
-<p id="renderLabel"></p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
+<p id="renderLabel"></p><p>Slow presets switch to Auto to keep driving responsive.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
 <h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>

@@ -98,4 +98,6 @@ Auto is the new WebGL default. It aims for 60 FPS using observed frame intervals
 
 Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.py` on Linux with Mesa to verify the edge filter.
 
-On desktop hardware supporting four samples, Auto tiers 3–5 and manual High or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
+On desktop hardware supporting four samples, Auto tier 5 and manual Ultra or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
+
+Version 17 starts in Auto. If a manual preset slows down substantially, the game switches back to Auto. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.

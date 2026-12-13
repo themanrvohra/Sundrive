@@ -219,11 +219,17 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
  }
 }))
 const shop=texture(9,(b,n)=>{for(let i=0;i<72;i++)rnd();backbar(b,n)})
+function signTexture(paint){
+ const id=texture(8,paint)
+ // Redraw type at GPU atlas size instead of magnifying a 256px raster.
+ images[id].signArt=paint
+ return id
+}
 function label(str,bg,fg='white',font='bold',size=80){
- return texture(8,(b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.fillStyle=fg;b.textAlign='center';b.textBaseline='middle';b.font=font+' '+size+'px Arial,sans-serif';b.save();b.translate(128,132);b.scale(1,2.15);b.fillText(str,0,0,226);b.restore()})
+ return signTexture((b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.fillStyle=fg;b.textAlign='center';b.textBaseline='middle';b.font=font+' '+size+'px Arial,sans-serif';b.save();b.translate(128,132);b.scale(1,2.15);b.fillText(str,0,0,226);b.restore()})
 }
 const signs=[label('C O A S T','#172f38','#87ffeb'),label('S U N S E T','#b83f33','#fff5cf'),label('M A R K E T','#212130','#ffc878'),label('A U T O','#205167'),label('K A I','#281f31','#ff8982'),label('C A F É','#823c2c','#ffdaaa'),label('H A V E N','#202337','#fcecd7')]
-function vSign(str,bg,fg){return texture(8,(b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.textAlign='center';b.textBaseline='middle';b.fillStyle=fg;b.font='900 40px Arial';b.scale(4,1);[...str].forEach((c,i)=>b.fillText(c,32,28+i*50))})}
+function vSign(str,bg,fg){return signTexture((b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.textAlign='center';b.textBaseline='middle';b.fillStyle=fg;b.font='900 40px Arial';b.scale(4,1);[...str].forEach((c,i)=>b.fillText(c,32,28+i*50))})}
 const hotel=vSign('HOTEL','#9c3039','#ffcf8c'),ocean=vSign('OCEAN','#173344','#74fff8')
 // Build textured triangles. Coordinates are right, up, north.
 function tri(a,b,c,col,m=0,u=0,v=0,s=1,t=0,i=1,j=1){E.tri(...a,u,v,...b,s,t,...c,i,j,col,m,0,0,0)}

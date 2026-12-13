@@ -270,7 +270,7 @@ vec3 room(vec3 c,vec3 d,int id){
  int key=(int(.1*(side?P.x:P.z))*33+int(floor(g.x))*13+int(floor(g.y))*7+id*17)&255;
  int layer=roomFirst+((key^(key>>3))&3);
  float dist=distance(P,eye);
- vec3 interior=textureLod(maps,vec3(wall*.998,float(layer)),clamp(log2(dist*.17),0.,8.)).rgb;
+ vec3 interior=textureLod(maps,vec3(wall*.998,float(layer)),clamp(log2(dist*.13),0.,8.)).rgb;
  if(t<.999){
   if(wall.y<.001){
    vec2 offset=(wall-vec2(.53))*vec2(1.42,0.)+vec2(0,t-.53);
@@ -458,7 +458,7 @@ vec3 renderSurface(float sunlit){
  vec3 c=C;int id=mat&255;
  vec2 uv=T.xy;
  if((mat&2097152)!=0)return textureLod(maps,vec3(uv,float(id)),0.).rgb;
- if(id!=0){vec4 texel=texture(maps,vec3(uv,float(id)));if((mat&1024)!=0&&texel.a<.263)discard;c*=texel.rgb;}
+ if(id!=0){vec4 texel=texture(maps,vec3(uv,float(id)),-.38*(1.-smoothstep(14.,48.,distance(P,eye))));if((mat&1024)!=0&&texel.a<.263)discard;c*=texel.rgb;}
  if(waters.x>0&&id==waters.y){
   vec3 f=texture(maps,vec3(uv-vec2(0.,time*1.21),float(id))).rgb;
   vec3 g=texture(maps,vec3(uv*vec2(1.85,1.325)+vec2(.19,-time*1.86),float(id))).rgb;
@@ -607,7 +607,7 @@ void main(){
   vec3 tint=q.rgb*((mat&512)!=0?vec3(1.):mix(vec3(.56,.65,.84),vec3(1.1,1.,.93),wet==1?.25:sunlit));
   if(climate>=6&&(mat&512)==0)tint=cityLight(tint);
   if(climate==5&&(mat&512)==0)tint*=vec3(.46,.5,.65);
-  if((mat&524288)!=0)tint=room(tint,normalize(P-eye),id);
+  if((mat&524288)!=0&&distance(P,eye)<45.)tint=room(tint,normalize(P-eye),id);
   frag=vec4(tint,1.);return;
  }
  vec3 rgb=renderSurface(sunlit);
@@ -692,7 +692,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   ms=null
  }
  function beginSamples(){
-  const wants=msSupported&&!msFailed&&w*h<=3700000&&(profile()>=2||profile()<0&&!low&&!balanced)
+  const wants=msSupported&&!msFailed&&w*h<=3700000&&(profile()===4||profile()<0&&ultra)
   if(!wants){dropSamples();return}
   if(ms&&ms.w===w&&ms.h===h){gl.bindFramebuffer(gl.FRAMEBUFFER,ms.fb);return}
   dropSamples()
@@ -756,7 +756,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const b=aux.getContext('2d',{willReadFrequently:true})
  function upload(i,live=false){
   let source=images[i]
-  if(source.width!==side){
+  if(source.signArt&&side>256){
+   b.save();b.scale(side/256,side/256);source.signArt(b,256);b.restore();source=aux
+  }else if(source.width!==side){
    b.clearRect(0,0,side,side);b.drawImage(source,0,0,side,side);source=aux
   }else if(!live)source=new Uint8Array(E.memory.buffer,E.surface(i),side*side*4)
   gl.texSubImage3D(tex,0,0,0,i,side,side,1,gl.RGBA,gl.UNSIGNED_BYTE,source)
@@ -768,7 +770,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  }
  gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(tex)
  let ext=gl.getExtension('EXT_texture_filter_anisotropic')
- if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+ if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,min(compact?4:8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  textureUnit(6,gl.TEXTURE_2D,u.beams)
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,384,384)
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
@@ -836,9 +838,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  function cityPass(X,Z,A,B,C){
   let k=w*.5/f
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mainIndices)
-  if(!clipped||abs(X-clipped.X)>6||abs(Z-clipped.Z)>6||abs(A-clipped.A)+abs(B-clipped.B)>.047||abs(C-clipped.C)>.03||abs(k-clipped.k)>.05||clipped.low!==low||clipped.ultra!==ultra||clipped.superUltra!==superUltra){
-   clipped={X,Z,A,B,C,k,low,ultra,superUltra}
-   mainCount=E.visibleCity(X,Z,A,B,k*1.23+.16,abs(C)+.055)
+  if(!clipped||abs(X-clipped.X)>6||abs(Z-clipped.Z)>6||abs(A-clipped.A)+abs(B-clipped.B)>.047||abs(abs(C)-clipped.C)>.03||abs(k-clipped.k)>.05||clipped.low!==low||clipped.ultra!==ultra||clipped.superUltra!==superUltra){
+   clipped={X,Z,A,B,C:abs(C),k,low,ultra,superUltra}
+   mainCount=E.visibleCity(X,Z,A,B,k*1.13+.115,abs(C)+.055)
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(E.memory.buffer,E.elements(),mainCount),gl.DYNAMIC_DRAW)
   }
   bind(fixed);gl.uniform1i(u.mode,0)
@@ -896,13 +898,13 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  function scenery(X,Z,A,B,probe=false,shadowReach=0){
   gl.uniform1i(u.mode,3)
   gl.enableVertexAttribArray(4);gl.vertexAttribDivisor(4,1);gl.enableVertexAttribArray(5);gl.vertexAttribDivisor(5,1)
-  const pressure=profile()===1?.29:profile()===2?.14:typeof autoRatio==='number'?max(0,1-autoRatio):0
+  const pressure=profile()===1?.32:profile()===2?.18:typeof autoRatio==='number'?max(0,1-autoRatio):0
   const threshold=(shadowReach?65:probe?112:low?78:balanced?57:superUltra?27:ultra?34:42)*(1+pressure*2)
   // Keep landmark visibility. Small street props need not follow the skyline
   // draw distance, particularly when the frame budget is already stretched.
   const horizon=(superUltra?2850:2100)*(1-pressure)
   const focus=shadowReach?shadowSide*.56:probe?size*.5:f
-  const efficient=profile()===1
+  const efficient=profile()===1,medium=profile()===2
   for(let item of catalog){
    let n=0,t=item.transforms
    if(item.scratch.length<t.length*1.25)item.scratch=new Float32Array(5*(t.length/4+512))
@@ -914,8 +916,8 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     let d=dx*A+dz*B
     if(shadowReach){
      if(max(abs(dx),abs(dz))>shadowReach+r+32)continue
-    }else if(d< -r-12||d>(probe?superUltra?206:ultra?154:86:item.range<0?-item.range*(low?.52:superUltra?1.52:1):low?min(425,item.range):efficient&&r<18?min(625,item.range):ultra&&r>12?max(item.range,horizon):item.range)+r||abs(dx*B-dz*A)>max(0,d)*(probe?1:.53*w/f)+r*(1+w/f)+16)continue
-    let far=item.farVbo&&(d-r)*threshold>r*focus
+    }else if(d< -r-12||d>(probe?superUltra?206:ultra?154:86:item.range<0?-item.range*(low?.52:superUltra?1.52:1):low?min(425,item.range):efficient&&r<18?min(500,item.range):medium&&r<12?min(760,item.range):ultra&&r>12?max(item.range,horizon):item.range)+r||abs(dx*B-dz*A)>max(0,d)*(probe?1:.53*w/f)+r*(1+w/f)+16)continue
+    let far=item.farVbo&&(probe||shadowReach||d-r>35)&&(d-r)*threshold>r*focus
     let j0=far?(end-=5):n
     if(!far)n+=5
     buf[j0]=t[i];buf[j0+1]=t[i+1];buf[j0+2]=t[i+2];buf[j0+3]=t[i+3];buf[j0+4]=t[i+1]< -2822?E.ground(t[i+1]):t[i+1]<3627?0:E.ground(t[i+1])-34.8
@@ -950,7 +952,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     if(ms>0&&Number.isFinite(ms))gpuFrameMs=gpuFrameMs?gpuFrameMs*.8+ms*.2:ms
    }
   }
-  if(($('fps').hidden&&!automatic)||timings.length>4||sampleCount++%6)return null
+  if(timings.length>4||sampleCount++%6)return null
   const q=gl.createQuery()
   if(q)gl.beginQuery(timer.TIME_ELAPSED_EXT,q)
   return q

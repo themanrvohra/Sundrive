@@ -767,17 +767,51 @@ static void scenery(bool probeView){
 }
 // Index nearby city geometry once per cell. The GPU renders the four horizontal
 // environment faces into an atlas without crossing back into CPU memory.
-// The main GPU pass keeps the original geometry at every range. Reject
-// blocks outside a padded field of view, with room for camera movement.
-extern "C" int visibleCity(float x,float z,float a,float b,float halfWidth,float tilt){
- int n=0;
+// Actual extents keep tall towers from acquiring equally wide footprints.
+// The moving highway slots use their dynamic bounds instead.
+struct Bounds { V center,half; };
+static Bounds bounds[74000];
+static int buckets[160],nextGroup[74000];
+static bool measured=false;
+static void measureCity(){
  for(int j=0;j<nGroup;j++){
   const auto &g=groups[j];
-  float u=g.p.x-x,v=g.p.z-z,r=g.r+16,depth=u*a+v*b;
-  float radius=r+(absf(g.p.y)+r+9)*absf(tilt);
-  if(depth < -radius || depth > (lean?570:maxed?4400:ultra?3420:2360)+radius)continue;
-  if(depth>radius+lo(g.lim,1150)&&g.lim<550&&!ultra)continue;
-  if(absf(u*b-v*a)>hi(0,depth)*halfWidth+radius*(1+halfWidth))continue;
+  if(g.end<=g.i)continue;
+  V low=tris[g.i].a.p,high=low;
+  auto include=[&](V p){
+   low={lo(low.x,p.x),lo(low.y,p.y),lo(low.z,p.z)};
+   high={hi(high.x,p.x),hi(high.y,p.y),hi(high.z,p.z)};
+  };
+  for(int i=g.i;i<g.end;i++){
+   const Tri &t=tris[i];include(t.a.p);include(t.b.p);include(t.c.p);
+  }
+  bounds[j]={(low+high)*.5f,(high-low)*.5f};
+ }
+ measured=true;
+}
+extern "C" int visibleCity(float x,float z,float a,float b,float halfWidth,float tilt){
+ if(!measured)measureCity();
+ int n=0;
+ for(int &head:buckets)head=-1;
+ for(int j=0;j<nGroup;j++){
+  const auto &g=groups[j];
+  if(g.end<=g.i)continue;
+  Bounds box=bounds[j];
+  if(streamGroup>0&&j>=streamGroup&&j<streamGroup+STREAM)box={g.p,{g.r,g.r,g.r}};
+  float u=box.center.x-x,v=box.center.z-z,depth=u*a+v*b;
+  float reach=absf(a)*box.half.x+absf(b)*box.half.z;
+  float side=absf(b)*box.half.x+absf(a)*box.half.z;
+  float near=depth-reach-10;
+  if(near>(lean?570:maxed?4400:ultra?3420:2360))continue;
+  if(g.lim<550&&near>g.lim*(maxed?2.f:ultra?1.55f:1.12f)+24)continue;
+  float far=depth+reach+10+(absf(box.center.y)+box.half.y+18)*tilt;
+  if(far<0||absf(u*b-v*a)>far*halfWidth+side+10)continue;
+  int slot=int(lo(159,hi(0,near/24)));
+  nextGroup[j]=buckets[slot];buckets[slot]=j;
+ }
+ // Front to back improves early depth rejection on crowded avenues.
+ for(int head:buckets)for(int j=head;j!=-1;j=nextGroup[j]){
+  const auto &g=groups[j];
   for(int k=g.i*3;k<g.end*3 && n<cap;k++)pix[n++]=k;
  }
  return n;
