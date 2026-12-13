@@ -1,6 +1,6 @@
 # Sundrive • Pacifica Island
 
-Open index.html directly for offline play in a desktop browser. It includes the WebAssembly engine, fonts, procedural assets and all game code. You can keep just that file. The game is single-player free driving.
+Open dist/index.html directly for offline play in a desktop browser. It includes the WebAssembly engine, fonts, procedural assets and all game code. You can keep just that file. The game is single-player free driving.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
@@ -15,13 +15,15 @@ For the installable edition, serve all files in dist together from HTTPS or loca
 
 Explore lists three endless drives separately from the fixed island. Choosing a Pacifica Island location takes you back. Neon · City lights adds warm storefronts downtown and local lighting in urban areas. It becomes regular night on the bridge, in the suburbs and on country roads. For a long drive, start at Boardwalk and route to Cape Aurora in GPS. Save here stores one bookmark locally in the current browser, including the selected mode and weather.
 
+## Harbor update
+
+Press J to open Explore. Crown Estates starts on Ocean View between the larger homes. Use the driveway entrances to see the patios and pools from behind the houses. Golf Club has two landscaped blocks west of the bridge. Ferry Pier faces the eastern deck. The six piers end at a safety rail. The short lanes through downtown blocks are drivable shortcuts outside GPS routing.
+
+Balanced adapts pixel resolution to sustained frame times while preserving the High draw distance. It also uses a smaller environment map. Ultra and Super Ultra retain full-rate reflection updates. Car contact shading uses a shared lighting texture. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
+
 ## Supercars
 
 Open Garage and choose Ion E-X for electric acceleration, Flux EV for nimble all-wheel drive, Strada V12 for a rear-biased power split or Kestrel R for a lightweight rear-drive setup. Paint, wheel finishes and trim are selectable. Vehicle names and specifications for these four cars are fictional.
-
-## Hosting
-
-The repository root is ready for static hosting, including GitHub Pages from main. The dist directory contains the same deployable files. Run the build script after editing the source to refresh both copies. The tab icon uses the embedded sunset SVG with a multi-size ICO fallback.
 
 ## Build and test
 
@@ -33,12 +35,12 @@ Use Bash, Python 3, Node.js, Clang 19 with the wasm32 target and LLD 19. The pre
 
 Build before running the engine tests. They use /tmp/sun.wasm. The game’s graphics and driving dynamics are approximations. The compressed-gas launch and brake assist are fictional. Font license files are in src.
 
-## Patrols and traffic
+## Traffic
 
-Under Explore, World, use Police to switch marked cruisers on or off independently of walkers. Police use the same roads and signals as regular traffic. Traffic off removes all cars including patrols. A blue minimap marker identifies a patrol. Speeding past a patrol can start a pursuit. Get more than 125 meters away for four seconds to escape, or stop within 10 meters for three seconds to receive a warning. Choose Start downtown pursuit under Explore for an immediate chase with traffic and police enabled.
+Under World, toggle Traffic and Walkers independently.
 
 ## Racing
 
-Press J or open Explore. Pick Bay Bridge Sprint, Downtown Circuit or Oakwood Loop. After the countdown, follow the gold markers in order and cross the checkered finish line. Each course has three opponents and its own local best time. Traffic and patrols return after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
+Press J or open Explore. Pick Bay Bridge Sprint, Downtown Circuit or Oakwood Loop. After the countdown, follow the gold markers in order and cross the checkered finish line. Each course has three opponents and its own local best time. Your traffic setting returns after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
 
 Traffic tire rotation follows distance traveled. The steering model accounts for different turning radii at each front wheel, using the curvature of the car's path.

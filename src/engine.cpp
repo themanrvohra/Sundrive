@@ -546,15 +546,10 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  }
  if(mat&256){
   float dx=p.x-car.x,dz=p.z-car.z;
-  float v=hi(absf(dx*ca-dz*sa)-.72f,0),w=hi(absf(dx*sa+dz*ca)-1.68f,0);
-  float occ=1-sat(1.16f-(v*v+w*w)*1.14f)*.82f;
+  float occ=1; // Car silhouette now uses the shared lighting buffer.
   float along=dx*sa+dz*ca,side=absf(dx*ca-dz*sa);
   float tire=sq(side-.909f)+sq(absf(along)-wheelBase*.5f);
   occ*=1-.7f*sat(1-tire*6);
-  if(climate<2&&absf(dz)<6&&absf(dx)<4){
-   float u=hi(absf((dx-.44f)*ca-(dz+1.31f)*sa)-.72f,0),l=hi(absf((dx-.44f)*sa+(dz+1.31f)*ca)-1.61f,0);
-   occ*=1-.48f*sunlit*sat(1.2f-4*(u*u+l*l));
-  }
   if(lampsOn&&along>2&&along<56){
    float cone=sat(1-sq((side-.79f)/(1+along*.264f)))*sat((along-2)*.3f)*sat((56-along)*.027f);
    c=c+V{138,138,126}*(cone*(climate>=4||tunnel?.84f:.43f));

@@ -3,12 +3,19 @@ const E=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('/tmp/su
 const read=f=>fs.readFileSync('src/'+f+'.js','utf8')
 const ground=read('world').replace(/function texture[\s\S]*?function noise/,'function texture(p,paint){let id=++ti;new Uint32Array(E.memory.buffer,E.allocTex(id,p),(1<<p)**2).fill(0xff988156);E.mip(id);return id}\nfunction noise')
 let program=read('game').replace(/^await loadStage.*$/gm,'')
-new Function("E","assert","fs",ground+read('geometry')+read('car')+read('impacts')+read('actors')+read('events')+read('physics')+read('gps').split('function pathMap')[0]+read('region')+read('frontier')+program.slice(program.indexOf('world();'),program.indexOf('let hardware'))+program.slice(program.indexOf('let x=2.57'),program.indexOf('function resize'))+program.slice(program.indexOf('function collision('),program.indexOf('function draw()'))+`
+new Function("E","assert","fs",ground+read('geometry')+read('car')+read('impacts')+read('actors')+read('events')+read('physics')+read('gps').split('function pathMap')[0]+read('region')+read('districts')+read('frontier')+program.slice(program.indexOf('world();'),program.indexOf('let hardware'))+program.slice(program.indexOf('let x=2.57'),program.indexOf('function resize'))+program.slice(program.indexOf('function collision('),program.indexOf('function draw()'))+`
 const $=()=>({});let low=false,ultra=false,ac=null;w=1280;f=720
 console.log({worldEnd,dynamicStart,carRanges})
 console.log('World',nodes.length,edges.length,edges.reduce((tot,e)=>tot+metric(...e),0),forest.length,ti)
 for(let t=1027;t<6509;t++)assert(abs(E.ground(t+1)-E.ground(t))<.15,'height discontinuity '+t)
 console.log('Island grade continuous')
+assert(estates.length===6&&gateLights.length===84)
+for(let s of [-1,1])for(let Z of pierStops)for(let u=1466;u<1595;u+=1){
+ assert(paved(s*u,Z),'Unpaved pier at '+[s*u,Z])
+ assert(!collision(s*u,Z,1.2),'Pier blocked at '+[s*u,Z])
+}
+for(let [X,Z] of [[942,765.5],[-1010,933.5],[1468.5,-1596]])assert(!collision(X,Z,1.2)&&paved(X,Z))
+console.log('Estates, six pier approaches and travel points OK')
 let seen=new Set([nodes[0]])
 for(let n of seen)for(let a of n.next)seen.add(a)
 console.log('Orphaned',nodes.length-seen.size)
@@ -172,14 +179,12 @@ for(let mode=0;mode<9;mode++){
 assert(previews.size===9)
 traffic=true;for(let i=0;i<1200;i++){clock+=1/30;animateTraffic(1/30)}
 console.log('movers',movers.filter(b=>b.v>0).length)
-assert(movers.some(b=>b.patrol)&&movers.some(b=>!b.patrol))
 assert(movers.every(b=>b.rolls?.every(Number.isFinite)))
 {
- const car={x:x+4,z:z+3,a:0,oa:0,ox:0,oz:0,color:2,patrol:true,limit:13}
+ const car={x:x+4,z:z+3,a:0,oa:0,ox:0,oz:0,color:2,limit:13}
  let previous=speed;speed=31
  rollTraffic(car,car.x,car.z-.338,0,1/30)
  assert(car.rolls.every(v=>abs(v-1)<.001))
- assert(pursuit?.car===car&&car.alertUntil>clock)
  let before=car.rolls.slice()
  rollTraffic(car,car.x,car.z,0,1/30)
  assert.deepStrictEqual(before,car.rolls)
@@ -190,12 +195,8 @@ assert(movers.every(b=>b.rolls?.every(Number.isFinite)))
   assert(data.every(Number.isFinite))
   return data
  }
- const on=renderBot()
- pursuit=null;car.alertUntil=0;police=false
  const off=renderBot()
- assert(on.length>off.length)
  rollTraffic(car,car.x,car.z-.12,0,1/30)
- assert(!car.alertUntil)
  const rolling=renderBot()
  assert(rolling.length===off.length&&rolling.some((v,i)=>v!==off[i]))
  car.a=.06;rollTraffic(car,car.x,car.z-.32,0,1/30)
@@ -203,8 +204,8 @@ assert(movers.every(b=>b.rolls?.every(Number.isFinite)))
  assert(car.rolls[0]>car.rolls[1])
  for(let i=0;i<20;i++)rollTraffic(car,car.x,car.z-.21,car.a,1/30)
  assert(abs(trafficWheel(car,3))<.001)
- police=true;speed=previous
- console.log('Wheel rotation, stopped rims, steering, patrol response and toggle OK')
+ speed=previous
+ console.log('Wheel rotation, stopped rims, and steering OK')
 }
 
 traffic=false;walkers=false
@@ -233,6 +234,21 @@ E.clearBeams(0,0);assert(buf.every(v=>v===0))
 E.beam(0,0,0,1,1,1,1,2.4)
 assert(buf[(201*384+193)*4+1]>10&&buf[(182*384+193)*4]>70&&buf[(192*384+192)*4+3]>70)
 console.log('Vehicle light and contact field OK')
+{
+ let initial=yaw
+ function sample(a,cloudy){
+  yaw=a;E.clearBeams(x,z);carShade(cloudy)
+  return (i,j)=>buf[((192+j)*384+192+i)*4+3]
+ }
+ let occ=sample(0,false)
+ assert(occ(0,0)>135&&occ(5,6)<12&&occ(2,-8)>occ(2,8))
+ let clear=occ(2,-8)
+ assert(sample(0,true)(2,-8)<clear)
+ occ=sample(PI/2,true)
+ assert(occ(4,0)>occ(0,4))
+ yaw=initial
+ console.log('Car contact, rounded falloff, heading and sunlight OK')
+}
 traffic=false;vehicle=4
 for(let d of depots){
  for(let sign of [-1,1]){
@@ -269,7 +285,14 @@ for(let mode of [1,2,3]){
 climate=8;x=2.5;rain=false
 for(let [mode,Z,enabled] of [[0,0,true],[0,190,false],[0,536,false],[0,3490,false],[0,3990,false],[1,trailOrigin+39,true],[2,trailOrigin+39,false],[3,trailOrigin+39,false]]){
  endless=mode;z=Z;E.clearBeams(x,z);prepareLighting()
- assert.strictEqual(lightingPixels.some((v,i)=>i%4!==3&&v>0),enabled,'lighting mask '+mode+' '+Z)
+ assert.strictEqual(cityExposure()>0,enabled,'lighting mask '+mode+' '+Z)
+ if(enabled)assert(lightingPixels.some((v,i)=>i%4!==3&&v>0))
+ else{
+  const baseline=lightingPixels.slice()
+  climate=6;E.clearBeams(x,z);prepareLighting()
+  assert(baseline.every((v,i)=>v===lightingPixels[i]),'Urban accent light outside downtown')
+  climate=8
+ }
  assert.strictEqual(renderClimate(),6)
 }
 endless=0;x=4;z=0;climate=0
@@ -302,18 +325,4 @@ for(let c of courses){
  assert(r.finished&&r.bots.every(b=>Number.isFinite(b.x)))
  console.log('finish',r.place,r.time,r.bots.map(b=>round(b.d)))
 }
-x=2.55;z=31;speed=32;traffic=true;clock=50
-let unitCar=movers.find(b=>b.patrol&&!b.path&&!b.axis&&b.base===0)
-unitCar.x=x;unitCar.z=8;unitCar.a=0;unitCar.v=11
-startChase(unitCar)
-for(let i=0;i<30;i++){z+=.6;chaseStep(unitCar,1/30)}
-assert(unitCar.z>18&&pursuit)
-z=860
-for(let i=0;i<145&&pursuit;i++)chaseStep(unitCar,1/30)
-assert(!pursuit&&notice.includes('Escaped'))
-unitCar.x=x;unitCar.z=z-6;unitCar.v=0;speed=0
-startChase(unitCar)
-for(let i=0;i<100&&pursuit;i++)chaseStep(unitCar,1/30)
-assert(!pursuit&&notice.includes('Warning'))
-console.log('Patrol, pursuit, escape and pull-over OK')
 `)(E,assert,fs)

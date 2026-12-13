@@ -289,6 +289,7 @@ function shopUnits(){
  }
 }
 function furnish(){
+ nearbyShops()
  for(let o of windows){
   let d=(o.x-x)**2+(o.z-z)**2
   let A=sin(o.a),B=cos(o.a)

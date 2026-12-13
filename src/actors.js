@@ -29,7 +29,6 @@ function makeTraffic(){
    locate(b);movers.push(b)
   }
  }
- movers.forEach((b,i)=>{b.patrol=i%16===7||(!b.axis&&!b.path&&b.base===0&&b.z>45&&b.z<80)})
  for(let [X,Z,h,w] of [...streets,...trailheads.flatMap(([x,z])=>[[x,z-36,true,11,1],[x,z+36,true,11,1],[x-36,z,false,11,1],[x+36,z,false,11,1]])]){
   let n=Z>1027?5:w>15?3:1
   for(let i=0;i<n;i++)people.push({X,Z,h,w,s:rnd()<.5?-1:1,phase:rnd()*114,rate:1.05+.6*rnd(),size:.91+rnd()*.16,shirt:pick([0xcb6846,0x3b4e60,0x38685f,0xebe5de,0x342c43,0xd7b34c,0xc7dafa]),skin:pick([0x87543e,0xce8f6b,0xf4c7a3,0x754536]),pants:pick([0x31344b,0x222a2c,0x466688,0x725453])})
@@ -63,12 +62,6 @@ function animateTraffic(dt){
  for(let b of parkedCars)if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
  for(let b of movers){
   if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
-  if(b.parkedWarning){
-   if(police&&hypot(x-b.x,z-b.z)<85)continue
-   b.parkedWarning=false
-   if(b.trail)trailCar(b);else locate(b)
-  }
-  if(pursuit?.car===b){chaseStep(b,dt);continue}
   if(b.stun>0){b.braking=true;continue}
   let prevX=b.x,prevZ=b.z,prevA=b.a
   if(b.trail){trailCar(b,dt);rollTraffic(b,prevX,prevZ,prevA,dt);continue}
@@ -239,6 +232,7 @@ function actors(A=0,B=1){
  E.rewind(dynamicStart);turbines();promenadeMotion()
  E.clearBeams(x,z);prepareLighting();cityNightDetails()
  let dark=climate>=2||interiorZone(x,z)
+ carShade(dark)
  E.beam(x,z,sin(yaw),cos(yaw),2,+(!!keys[' ']||pad.hand||brakePressure>.08||shiftHold>0),+dark,models[vehicle].len||2.32)
  if(traffic){
   for(let b of parkedCars)if(abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),0,0,0,2.25)
@@ -269,6 +263,28 @@ function recordLamp(X,Z){
  if(!streetSources.has(key))streetSources.set(key,[])
  streetSources.get(key).push([X,Z])
 }
+// Sample continuously in car space to avoid a snapping, axis-aligned shadow.
+function carShade(dark){
+ let a=sin(yaw),b=cos(yaw),L=models[vehicle].len||2.32
+ function lobe(u,v,w,l,fade){
+  let q=(u/w)**2+(v/l)**2
+  let t=clamp(.5+(1-q)*fade,0,1)
+  return t*t*(3-2*t)
+ }
+ for(let j=173;j<205;j++)for(let i=174;i<210;i++){
+  let dx=(i-191.5)/3,dz=(j-191.5)/3,u=dx*b-dz*a,v=dx*a+dz*b
+  let oc=.66*lobe(u,v,1.13,L*1.12,.84)+.16*lobe(u,v,1.6,L*1.41,.51)
+  let shade=0
+  if(!dark){
+   let p=.55*b+1.75*a,q=.55*a-1.75*b
+   let body=lobe(u-.57*p,v-.57*q,1.12,L*1.08,1.22)
+   let roof=lobe(u-1.22*p,v-1.22*q+.19,.98,L*.67,.84)
+   shade=.38*max(body,roof)
+  }
+  let n=4*(384*j+i)+3
+  lightingPixels[n]=max(lightingPixels[n],round(255*(1-(1-oc)*(1-shade))))
+ }
+}
 const lightingPixels=new Uint8Array(E.memory.buffer,E.beams(),384*384*4)
 function prepareLighting(){
  nearLamps.length=0
@@ -285,9 +301,25 @@ function prepareLighting(){
   for(let j=floor((z-trailOrigin)/144)-1;j<=floor((z-trailOrigin)/144)+1;j++)
    for(let off of [39,81,123])for(let s of [-1,1])nearLamps.push([9.5*s,trailOrigin+144*j+off])
  }
- if(!exposure)return
+ // White and amber fixtures work independently of downtown signs.
+ if(!endless&&z>445&&z<1095){
+  for(let [X,Z,s] of gateLights){
+   if(abs(X-x)>97||abs(Z-z)>100)continue
+   let gain=climate===5?.46:.92
+   for(let j of [-1,1]){
+    streetPool(X+j*5.2,Z+s*33.9,5,5,[77,51,23],gain)
+    streetPool(X+j*27.8,Z+s*33.9,4.5,4.5,[51,35,16],gain)
+   }
+   streetPool(X,Z+s*11,7,8,[104,72,36],gain)
+   streetPool(X,Z-s*22,13,8,[8,52,55],gain)
+  }
+ }
+ if(!exposure){
+  for(let [u,v] of nearLamps)streetPool(u,v,11,12,[41,34,26],climate===5?.4:.81)
+  return
+ }
  for(let [u,v] of nearLamps){
-  if(!endless&&v>167)continue
+  if(!endless&&v>167){streetPool(u,v,11,12,[41,34,26],.81);continue}
   let tungsten=(round(abs(u)+abs(v)*.31)%4===1)
   streetPool(u,v,9,10,tungsten?[47,31,15]:[27,29,32],exposure)
  }
@@ -333,7 +365,7 @@ function streetPool(X,Z,rx,rz,color,gain){
 // Project the animated joints with the same horizontal sun vector used
 // by the depth atlas. Night shadows diverge away from the nearest lamp.
 function walkerShade(X,Z,a,k,legs,bob,distance){
- let dx=-.55,dz=1.75,density=.43,lightHeight=0
+ let dx=.55,dz=-1.75,density=.43,lightHeight=0
  if(climate>=2){density=.072;dx=-.12;dz=.31}
  if(climate>=5){
   let nearest=225
@@ -408,16 +440,7 @@ function cityNightDetails(){
 }
 // Tire geometry is local to an axle. A five-spoke rim repeats every 72 degrees.
 // Sharing phase samples avoids regenerating every spoke on the JS thread.
-const rollingRims=[],patrolBodies=[]
-let police=true
-const policeDoors=texture(8,(b,n)=>{
- b.fillStyle='#ecf0ef';b.fillRect(0,0,n,n)
- for(let y of [6,227]){b.fillStyle='#173967';b.fillRect(0,y,n,23)}
- b.textAlign='center';b.fillStyle='#0d284b'
- b.save();b.scale(1,2.45);b.font='italic 1000 62px Arial';b.fillText('POLICE',128,71,232);b.restore()
- b.font='bold 26px Arial';b.fillText('P A C I F I C A',128,211)
-})
-const policeRear=label('POLICE','#101c32','#fffefa','bold',64)
+const rollingRims=[]
 function trafficHardware(){
  for(let detail of [true,false]){
   let frames=[]
@@ -443,21 +466,6 @@ function trafficHardware(){
    frames.push([start,E.size()])
   }
   rollingRims.push(frames)
-  for(let braking of [false,true]){
-   let start=E.size()
-   sedan(0,0,carColors[5],1,braking,detail)
-   for(let k of [-1,1]){
-    side(k*.95,.319,-.075,1.72*k,.482,W,policeDoors|solid)
-    box(k*.39,1.405,-.122,.093,.075,.143,ink)
-    box(k*.305,1.493,-.122,.59,.093,.237,k<0?0x9d242e:0x174895,solid)
-    box(k*.335,.26,2.31,.055,.46,.084,ink)
-   }
-   box(0,.47,2.319,.75,.057,.046,ink)
-   box(0,1.47,-.122,1.27,.037,.261,ink)
-   front(0,.717,-2.277,.748,.137,W,policeRear|solid)
-   line([.52,.904,-1.887],[.511,1.659,-2.011],.009,ink)
-   patrolBodies.push([start,E.size()])
-  }
  }
 }
 function rollTraffic(b,prevX,prevZ,prevA,dt){
@@ -472,7 +480,6 @@ function rollTraffic(b,prevX,prevZ,prevA,dt){
   let k=i%2?1:-1
   rolls[i]=(rolls[i]+hypot(d-k*.864*delta,i>=2?2.886*delta:0)/.338)%tau
  }
- if(police&&b.patrol&&!pursuit&&clock>=grace&&hypot(b.x-x,b.z-z)<51&&abs(speed)>max(22,b.limit*1.52))startChase(b)
 }
 function trafficWheel(b,i){
  let k=i%2?1:-1,t=b.turn||0
@@ -480,8 +487,7 @@ function trafficWheel(b,i){
 }
 function showTraffic(b,far,parked){
  let a=b.a+b.oa,A=sin(a),B=cos(a),X=b.x+b.ox,Z=b.z+b.oz
- const officer=!parked&&police&&b.patrol
- const body=officer?patrolBodies[(far?2:0)+Number(!!b.braking)]:fleet[far+(parked?(carColors.indexOf(b.c)>=0?2*carColors.indexOf(b.c):b.c%16&14):b.color*2+(b.braking?1:0))]
+ const body=fleet[far+(parked?(carColors.indexOf(b.c)>=0?2*carColors.indexOf(b.c):b.c%16&14):b.color*2+(b.braking?1:0))]
  E.instance(...body,X,Z,A,B)
  let frames=rollingRims[far?1:0]
  for(let i=0;i<4;i++){
@@ -489,20 +495,5 @@ function showTraffic(b,far,parked){
   let yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
   let phase=(round(-k*spin*5*frames.length/tau)%frames.length+frames.length)%frames.length
   E.instance(...frames[phase],X+B*u+A*v,Z+B*v-A*u,k*sin(yaw),k*cos(yaw))
- }
- if(officer&&b.alertUntil>clock){
-  let flash=sin(10*clock)>.0?1:-1
-  orient(X,Z,a,()=>{
-   for(let k of [-1,1]){
-    let col=k<0?0xff3344:0x378eff
-    if(k===flash){
-     box(k*.306,1.501,-.122,.582,.093,.26,col,solid)
-     box(k*.301,1.535,-.122,.5,.026,.265,0xfff4fa,solid)
-     front(k*.22,.542,2.34,.164,.047,col,solid)
-     front(k*.3,.827,-2.284,.182,.05,col,solid)
-    }
-   }
-  })
-  streetPool(X+B*flash*1.8,Z-A*flash*1.8,5,5,flash<0?[114,10,14]:[9,43,138],1)
  }
 }

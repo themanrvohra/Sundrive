@@ -16,7 +16,7 @@ function closestRoad(X,Z,all=false){
 }
 function paved(X,Z){
  if(!onHighway(X,Z))return true
- if(poiPaved(X,Z))return true
+ if(poiPaved(X,Z)||inAlley(X,Z)||abs(X)>=1492&&abs(X)<1598&&pierStops.some(t=>abs(Z-t)<7))return true
  if(depots.some(b=>abs(X-b.x)<25&&abs(Z-b.z)<24||abs(X-b.x)<8&&abs(Z-b.z+24)<6.1))return true
  const {s,d}=closestRoad(X,Z)
  return s&&d<s.half+.2
@@ -78,11 +78,7 @@ function layout(){
  for(let x of [-850,-710])highway('Cedar Lane',5.5,[[x,2570],[x,2880]])
  for(let z of [2570,2880])highway('Cedar Lane',5.5,[[-850,z],[-710,z],[-485,z]])
 }
-const fieldTex=texture(9,(b,n)=>{
- let R=randomStream(9288)
- noise(b,n,(x,y)=>{let v=146+R()*57+12*sin(x*.08+y*.05+2*cos(y*.19))+11*cos(y*.098+2*cos(x*.11));return [v,v+6,v-5]})
- for(let j=0;j<9500;j++){b.fillStyle=R()>.6?'#fff9c834':'#2c352b31';b.fillRect(R()*n,R()*n,1,1+6*R())}
-})
+const fieldTex=texture(9,(b,n)=>grassFinish(b,n,true))
 const rockTex=texture(9,(b,n)=>{
  const R=randomStream(146)
  let tmp=seed;seed=2420
@@ -388,7 +384,7 @@ function seawall(x,z,w,d){
 }
 function countryside(){
  let start=E.size()
- layout();islandRoads();layAsphalt();causeway()
+ layout();islandRoads();coastalRoutes();layAsphalt();causeway()
  islandBase()
  guide(0,3372,0,'High Country','↑  Route 9    •    North','09')
  for(let i=0;i<30;i++)for(let j=0;j<26;j++){
@@ -733,7 +729,11 @@ function marina(){
    box(0,h-4,.3,.15,.157,.155,bulb,solid)
   }))
  }
- for(let [x,z,dir] of [[-310,189,1],[186,499,-1],[470,184,1],[373,560,1],[488,771,1]]){
+ for(let s of [-1,1])for(let Z of pierStops){
+  yacht(s*1583,Z-36,-s*.52,19)
+  yacht(s*1642,Z+48,s*1.07,28)
+ }
+ for(let [x,z,dir] of [[-310,189,1],[186,499,-1],[470,184,1],[-886,180,1],[926,180,1]]){
   for(let j=0;j<3;j++){
    let p=z+(j+.5)*39*dir
    group(x,-4,p,29,707,()=>{
@@ -751,7 +751,7 @@ function marina(){
    for(let s of [-1,1])yacht(x+13*s,p+(s===1?0:-9),PI*.5*s,16+R()*10)
   }
  }
- for(let [x,z,h] of [[466,438,34],[-115,415,26],[-567,-475,44]]){
+ for(let [x,z,h] of [[466,438,34],[-115,415,26],[-1175,342,44]]){
   group(x,16,z,59,1660,()=>{
    oval(x,-8,z,20,6,19,0xa08b78,28,9,rockTex)
    for(let i=0;i<29;i++){

@@ -85,9 +85,10 @@ function faceDetail(x,y,z,skin,hair,style=0,M=0,n=9){
  oval(x,y-.011,z+.104,.016,.023,.017,skin,6,3,M)
  line([x-.026,y-.06,z+.096],[x+.024,y-.06,z+.096],.004,0x783f35,M)
 }
+const seatDrop=[-.044,0,0,-.057,0,0,0,0,-.058,0,0,0,-.127,-.112,-.14,-.094]
 function interior(model,ev=false){
  // Fit headrests, driver and mirror below the actual roofline of each shell.
- let dy=([0,.427,-.05][model])+([-.044,0,0,-.057,0,0,0,0,-.058,0,0,0,-.127,-.112,-.14,-.094][buildID]||0),leather=hides[upholstery]||(ev?0xabaaa4:model===1?0x5c352a:0x95472d),stitch=seams[upholstery],skin=0xc88c64
+ let dy=([0,.427,-.05][model])+(seatDrop[buildID]||0),leather=hides[upholstery]||(ev?0xabaaa4:model===1?0x5c352a:0x95472d),stitch=seams[upholstery],skin=0xc88c64
  let start=E.size()
  box(0,.642,-.071,1.532,.082,1.33,0x141720,plastic)
  for(let i of [-1,1]){
@@ -192,7 +193,9 @@ function carModel(ev=false){
    let u=abs(abs(z)-1.445),arch=.19+clamp((.418-u)*12,0,1)*(.18+sqrt(max(0,.157-u*u)))
    let edge=max(f-.129,arch+.015)
    function pt(k,v){return [s*w*k,arch+(edge-arch)*v,z]}
-   return [[0,h,z],[w*.32*s,h-.005,z],[w*.58*s,h-.003,z],[w*.69*s,.45*h+.55*f,z],[w*.81*s,f,z],[w*.92*s,f-.027,z],[w*.98*s,f-.078,z],[w*s,edge,z],pt(.993,.927),pt(.982,.62),pt(.951,.264),pt(.936,0),pt(.865,0)]
+   // Stop the exterior shell at the window sill, clear of the instrument panel.
+   let sill=z> -1.73&&z<1.13?.773:0
+   return [[w*s*sill,h,z],[w*max(sill+.008,.32)*s,h-.005,z],[w*max(sill+.014,.58)*s,h-.003,z],[w*max(sill+.022,.69)*s,.45*h+.55*f,z],[w*.81*s,f,z],[w*.92*s,f-.027,z],[w*.98*s,f-.078,z],[w*s,edge,z],pt(.993,.927),pt(.982,.62),pt(.951,.264),pt(.936,0),pt(.865,0)]
   }),paintMat)
   mesh(sections.map(([z,w,h,f])=>[[w*.718*s,.204,z],[w*.727*s,.142,z],[0,.119,z]]),carbon)
   mesh([-.998,-.91,-.652,.22,.79,1.01].map(z=>[[s*.912,.271,z],[s*1.002,.166,z],[s*.995,.129,z],[s*.755,.129,z]]),carbon)
@@ -447,17 +450,17 @@ function dashUpdate(){
  for(let i=0;i<=64;i++){
   let a=i/64,u=PI+.204+2.734*a
   arco(a,a+.005,184,i>=54?'#ff7361':'#f0f6ff',i%8===0?20:8)
-  if(i%8===0)text(ev?round(100*a):i/8,155*cos(u),155*sin(u)+9,'#dde8ed',21)
+  if(i%8===0&&(!ev||i%16===0))text(ev?round(100*a):i/8,155*cos(u),155*sin(u)+9,'#dde8ed',21)
  }
  b.restore()
  text(km?round(abs(speed)*3.6):mph,256,139,'#fff',69);text(km?'KM/H':'MPH',256,165,'#c3cedf',18)
- text(gear,141,157,accent,37)
+ text(gear,154,153,accent,29)
  text(['STREET','SPORT','DRIFT'][handling],371,155,accent,17)
  text(boostMode?'GAS '+round(pressure*100)+'%':'ABS',98,209,gasBrake?'#ff9252':'#bbdcee',16)
  text(damage>0?'BODY '+round((1-damage)*100)+'%':'READY',411,209,'#80f2cf',16)
  b.save();b.beginPath();b.rect(0,225,512,287);b.clip()
  b.fillStyle='#142737';b.fillRect(0,220,512,292)
- b.translate(262,390);b.rotate(-yaw);b.scale(1.42,-1.42);b.translate(-x,-z)
+ b.translate(262,390);b.rotate(-yaw);b.scale(.96,-.96);b.translate(-x,-z)
  islandMapLayer(b)
  b.fillStyle='#202932';b.fillRect(-514,-598,1028,776);b.fillRect(-343,509,686,518);b.fillRect(-10,168,20,348)
  regionMap(b,true)
@@ -516,7 +519,7 @@ const hub=texture(9,(b,n)=>{
 function cockpit(x,skin,ev){
  skin=0x393942
  const spinMat=plastic|8388608
- const strip=hides[upholstery],accent=upholstery?inlays[upholstery]:ev?0x64d9fa:0xffb34f
+ const strip=upholstery?shadeColor(hides[upholstery],.54):0x242832,accent=upholstery?inlays[upholstery]:ev?0x64d9fa:0xffb34f
  const badge=buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
  // Curved, double-stitched dash and stitched steering wheel.
  let row=[[-.826,.882],[-.79,.916],[-.725,.93],[-.662,.941],[-.61,.987],[-.556,1.006],[-.494,1.014],[-.39,1.019],[-.276,1.012],[-.218,.997],[-.185,.972],[-.152,.949],[-.075,.931],[.23,.924],[.56,.928],[.769,.913],[.838,.856]]
@@ -538,16 +541,21 @@ function cockpit(x,skin,ev){
   if(i%2)line([u,H-.001,.514],[v,J-.001,.514],.00089,seams[upholstery],plastic)
   ribbon(-.004,-.005,.502,.502,seams[upholstery])
  }
- panel(x,.852,.472,.334,.151,.002,.43)
+ // The instrument hood and climate vents share a continuous recessed fascia.
+ box(x,.822,.488,.373,.182,.042,0x10131c,plastic)
+ front(x,.84,.463,.343,.159,0x626976,plastic)
+ front(x,.842,.461,.34,.155,0x05080c,plastic)
+ panel(x,.845,.459,.334,.149,.002,.43)
  for(let s of [-1,1]){
-  let a=x+s*.228
-  front(a,.821,.451,.092,.104,0x141419,plastic)
+  let a=x+s*.211
+  front(a,.805,.446,.068,.113,0x4a505a,plastic)
+  front(a,.808,.444,.064,.107,0x090a0e,plastic)
   for(let i=0;i<7;i++){
-   box(a,.83+i*.013,.448,.095,.004,.021,0x666b73,plastic)
-   front(a,.83+i*.013,.436,.095,.001,0xb2b5b9,plastic)
+   box(a,.823+i*.013,.441,.056,.005,.009,0x333842,plastic)
+   front(a,.823+i*.013,.436,.056,.001,0x828794,plastic)
   }
-  front(a,.865,.43,.031,.009,0xb8aa91,plastic)
-  let edge=x+s*.164
+  front(a,.862,.43,.023,.006,0xb8aa91,plastic)
+  let edge=x+s*.173
   rod([edge,.843,.47],[edge,.989,.47],.003,.003,0xb0b4b9,12,plastic)
 
  }
@@ -557,7 +565,12 @@ function cockpit(x,skin,ev){
   front(.018,y1,.442+.1*(x1-.307),x1,y2,c,plastic)
  }
  panel(.018,.814,.44,.295,.18,.442,.998)
- for(let j=0;j<7;j++)front(-.082+j*.033,.795,.438,.028,.01,j===3?0xc54f36:0x343e49,plastic)
+ for(let j=0;j<7;j++){
+  let u=-.082+j*.033
+  front(u,.791,.437,.031,.018,0x303640,plastic)
+  front(u,.792,.436,.03,.014,0x161b22,plastic)
+  front(u,.8,.435,.012,.0019,j===3?0xff5547:0xd2d5db,plastic)
+ }
  for(let j of [-1,1]){
   let a=.018+.134*j
   oval(a,.8,.438,.011,.011,.006,0x8d919c,16,9,plastic)
@@ -566,9 +579,29 @@ function cockpit(x,skin,ev){
  }
  for(let k=0;k<7;k++)front(.487,.85+.007*k,.473,.44,.003,0x414450,plastic)
  front(.483,.907,.475,.478,.004,0xe5b893,plastic)
- box(0,.502,.524,1.736,.32,.219,strip||0x151927,plastic|hideGrain)
- front(0,.762,.426,1.661,.057,0x292934,plastic|weave,7,1)
- front(-.43,.815,.425,.539,.004,accent,plastic)
+ box(0,.346,.543,1.756,.465,.218,0x171c23,plastic|hideGrain)
+ // Close the cowl and the doors at both windshield corners. A satin rail
+ // sits below the screens, so the dashboard never crosses the map.
+ rect(0,.843,1.707,.614,.856,0x191e25,plastic|hideGrain,6,2)
+ for(let s of [-1,1]){
+  box(s*.822,.43,.27,.162,.48,.75,0x21262c,plastic|hideGrain)
+  box(s*.824,.72,.745,.137,.172,.275,0x191d25,plastic)
+  for(let j=0;j<8;j++)box(.797*s,.907,.474+j*.018,.076,.005,.008,0x101319,plastic)
+  line([s*.752,.866,-.092],[s*.752,.885,.536],.003,accent,plastic)
+ }
+ for(let j=0;j<15;j++){
+  let t=j/14
+  front(0,.742+j*.0011,.413,1.57,.0012,shadeColor(0xb3b9c3,.28+.64*sin(t*PI)**3),plastic)
+ }
+ box(.045,.557,.235,.36,.18,.46,0x10141b,plastic|weave)
+ for(let k of [-1,1]){
+  let u=.01+.114*k
+  rod([u,.733,.401],[u,.733,.366],.027,.027,0x878a90,28,plastic)
+  rod([u,.733,.364],[u,.733,.358],.024,.023,0x10121a,28,plastic)
+  front(u,.745,.355,.002,.009,accent,plastic)
+ }
+ front(0,.76,.426,1.661,.024,0x292934,plastic|weave,7,1)
+ front(-.43,.786,.425,.539,.002,accent,plastic)
  for(let s of [-1,1]){
   box(.833*s,.559,.265,.13,.341,.493,strip||0x1b1d27,plastic|hideGrain)
   rod([s*.779,.859,.083],[s*.779,.856,.459],.012,.013,0x8a7a6a,14,plastic)
@@ -589,8 +622,8 @@ function cockpit(x,skin,ev){
   let a=j*tau/160,b=(j+1)*tau/160
   for(let k=0;k<22;k++){
    let u=k*tau/22,v=(k+1)*tau/22
-   let c=j>=39&&j<42?(ev?0x69dfed:0xf29b44):0x3e3f49
-   let bright=.69+.34*cos(u)*sin(a)-.27*sin(u)+.17*sin(2*u)
+   let c=j>=39&&j<42?(ev?0x69dfed:0xf29b44):0x34363c
+   let bright=.64+.34*cos(u)*sin(a)-.28*sin(u)+.16*sin(2*u)+.54*max(0,cos(u+1.1))**16*(.6+.4*sin(a))
    quad(tube(a,u),tube(b,u),tube(b,v),tube(a,v),shadeColor(c,bright),spinMat|hideGrain,.236,.152)
   }
   if(j%2===0)line(tube(a,4.16),tube(b,4.16),.00096,0xd19368,spinMat)
@@ -614,7 +647,8 @@ function cockpit(x,skin,ev){
   let u=x+s*.163
   rod([x+.245*s,.844,.068],[u+.049*s,.889,.321],.061,.041,0x353c46,24,spinMat|weave|1048576)
   rod([u+.053*s,.887,.296],[u+.044*s,.895,.332],.046,.043,0x181c27,24,spinMat|hideGrain)
-  oval(u+s*.025,.913,.347,.044,.058,.04,skin,36,24,spinMat|hideGrain)
+  oval(u+s*.025,.913,.347,.044,.058,.04,0x282b31,28,16,spinMat|hideGrain)
+  oval(u+s*.026,.913,.314,.033,.041,.009,0x171b24,16,9,spinMat|weave)
   for(let j=0;j<4;j++){
    let y=.884+j*.018
    oval(u+s*.032,y,.313+.004*abs(j-2),.025,.011,.008,0x1c1f28,16,7,spinMat|weave)

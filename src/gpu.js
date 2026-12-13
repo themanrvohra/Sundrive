@@ -81,7 +81,7 @@ vec3 sky(vec3 r){
  return c+vec3(.94,.52,.225)*(.012/(k+.012))+vec3(1.,.86,.529)*(.00055/k);
 }
 float depthSample(vec2 q,float height,highp usampler2D depthMap){
- if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(6142,6142))))return 1.;
+ if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(textureSize(depthMap,0)-ivec2(2)))))return 1.;
  ivec2 u=ivec2(q);vec2 f=fract(q);
  vec4 h=vec4(texelFetch(depthMap,u,0).r,texelFetch(depthMap,u+ivec2(1,0),0).r,texelFetch(depthMap,u+ivec2(0,1),0).r,texelFetch(depthMap,u+ivec2(1),0).r);
  vec4 l=step(h,vec4(height));
@@ -101,7 +101,11 @@ float shadow(vec3 p){
   if(q.x>3324.)return 1.;
   float s=depthSample(q,h,coast);
   if(capturing!=0||low==1||distance(eye,p)>170.)return s;
-  return .42*s+.145*(depthSample(q+vec2(1,0),h,coast)+depthSample(q-vec2(1,0),h,coast)+depthSample(q+vec2(0,.8),h,coast)+depthSample(q-vec2(0,.8),h,coast));
+  vec2 a=vec2(.8,.44),b=vec2(-.44,.8);
+  float blur=.32*s+.17*(depthSample(q+a,h,coast)+depthSample(q-a,h,coast)+depthSample(q+b,h,coast)+depthSample(q-b,h,coast));
+  if(low<2)return blur;
+  a=vec2(1.36,-.45);b=vec2(.45,1.36);
+  return .74*blur+.065*(depthSample(q+a,h,coast)+depthSample(q-a,h,coast)+depthSample(q+b,h,coast)+depthSample(q-b,h,coast));
  }
  if(p.z>=8000.){
   float k=floor((p.z-3627.)/432.);
@@ -180,7 +184,7 @@ vec3 water(vec3 d){
  if(climate<2)c+=vec3(1.,.771,.4)*(pow(peak,1900.)*2.4+.23*pow(peak,150.));
  return mix(c,sky(normalize(vec3(d.x,0.,d.z))),smoothstep(120.,810.,distance(P,eye)));
 }
-uniform int roomFirst,dashSpeed;
+uniform int roomFirst,dashSpeed,poolMap;
 vec3 room(vec3 c,vec3 d,int id){
  vec2 g=T.xy*6.,q=fract(g);
  float border=(id==9||id==12)?.105:.043;
@@ -264,6 +268,12 @@ vec3 renderSurface(){
  vec2 uv=T.xy;
  if((mat&2097152)!=0)return textureLod(maps,vec3(uv,float(id)),0.).rgb;
  if(id!=0){vec4 texel=texture(maps,vec3(uv,float(id)));if((mat&1024)!=0&&texel.a<.263)discard;c*=texel.rgb;}
+ if(id==poolMap){
+  vec2 a=texture(maps,vec3(uv.yx*.44+time*vec2(.051,-.022),float(id))).rg-vec2(.14,.72);
+  vec3 r=reflect(d,normalize(vec3(a.x*.43,1.,a.y*.38)));
+  c=mix(c,sky(r),.12+.58*pow(sat(1.+d.y),3.));
+  c+=vec3(.89,.64,.35)*pow(sat(dot(r,sun)),176.);
+ }
  if((mat&65536)!=0)return c;
  float lit=shadow(P);
  if(wet==1)lit=.22+lit*.19;
@@ -291,7 +301,6 @@ vec3 renderSurface(){
  }
  if((mat&256)!=0){
   vec2 off=P.xz-car.xz;
-  vec2 f=max(abs(vec2(off.x*heading.y-off.y*heading.x,dot(off,heading)))-vec2(.71,1.72),vec2(0));
   if((mat&131072)!=0){
    if((wet==1||cityGlow>0.&&P.z<178.)&&!tunnel){
     float rip=texture(maps,vec3(P.xz*.126,1)).r-.46;
@@ -313,20 +322,19 @@ vec3 renderSurface(){
   float along=dot(off,heading),side=abs(dot(off,right));
   vec2 tire=vec2(side-.91,abs(along)-1.44);
   c*=1.-.68*sat(1.-dot(tire,tire)*6.);
-  if(climate<2&&!tunnel){
-   vec2 shift=off-vec2(.44,-1.31);
-   vec2 diff=max(abs(vec2(dot(shift,right),dot(shift,heading)))-vec2(.72,1.61),vec2(0.));
-   c*=1.-.48*lit*sat(1.2-4.*dot(diff,diff));
-  }
-  if(lampsOn==1&&along>2.&&along<56.){
-   float u=(side-.79)/(1.+along*.264);
-   c+=vec3(.55,.55,.49)*sat(1.-u*u)*sat((along-2.)*.3)*sat((56.-along)*.027)*(climate>3||tunnel?.84:.43);
+  if(lampsOn==1&&along>1.65&&along<63.){
+   float t=along-1.65;
+   vec2 r=vec2(side-.82-.036*t,side+.82+.036*t);
+   vec2 u=r/(.52+.122*t),v=r/(1.18+.29*t);
+   vec2 lobes=.7*exp2(-1.64*u*u)+.29*exp2(-1.65*v*v);
+   float gain=smoothstep(.0,2.65,t)*(1.-smoothstep(31.,61.,t))/(1.+.0021*t*t);
+   c+=vec3(.79,.819,.85)*gain*(lobes.x+lobes.y)*(climate>3||tunnel?.89:.39);
   }
   if(max(abs(off.x),abs(off.y))<63.8){
    vec4 light=textureLod(beams,off/128.+.5,0.);
    c=c*(1.-light.a)+light.rgb;
   }
-  c*=1.-.85*sat(1.14-dot(f,f));
+
  }
  float fog=sat((distance(P,eye)-12.)*(low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048));fog*=1.53-.53*fog;
  if(climate>=6)return mix(c,vec3(.169,.208,.349),sat(fog*1.5));
@@ -380,7 +388,7 @@ function graphics(){
  }
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
  gl.useProgram(prog)
- let u={};for(let key of 'eye car view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst dashSpeed lampsOn street ocean beams seaPhase'.split(' '))u[key]=gl.getUniformLocation(prog,key)
+ let u={};for(let key of 'eye car view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase'.split(' '))u[key]=gl.getUniformLocation(prog,key)
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);gl.uniform1i(loc,index)
   for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,flt,gl.NEAREST)
@@ -461,14 +469,42 @@ function graphics(){
   item.ibo=gl.createBuffer()
   item.scratch=new Float32Array(item.transforms.length)
  }
+ // Static scenery stays in 128 m cells. Reuse one nearby list for all
+ // four reflection views. Streaming freeway props change independently.
+ for(let item of catalog){
+  item.cells=new Map()
+  item.margin=0
+  item.reflections=[]
+  for(let i=0;i<item.islandCount;i+=4){
+   let t=item.transforms,key=floor(t[i]/128)+256*floor(t[i+1]/128)
+   let entries=item.cells.get(key)
+   if(!entries)item.cells.set(key,entries=[])
+   entries.push(i)
+   item.margin=max(item.margin,item.radius*hypot(t[i+2],t[i+3]))
+  }
+ }
+ function gatherReflections(X,Z){
+  for(let item of catalog){
+   let list=item.reflections,m=item.margin,reach=(superUltra?206:ultra?154:86)+m
+   let d=ceil(hypot(reach,reach+m*(1+w/f)+16))
+   list.length=0
+   if(!endless)for(let i=floor((X-d)/128);i<=floor((X+d)/128);i++)for(let j=floor((Z-d)/128);j<=floor((Z+d)/128);j++){
+    let cell=item.cells.get(i+256*j)
+    if(cell)for(let index of cell)list.push(index)
+   }
+   for(let i=item.islandCount;i<item.transforms.length;i+=4)list.push(i)
+  }
+ }
  function scenery(X,Z,A,B,probe=false){
   gl.uniform1i(u.mode,3)
   gl.enableVertexAttribArray(4);gl.vertexAttribDivisor(4,1);gl.enableVertexAttribArray(5);gl.vertexAttribDivisor(5,1)
   for(let item of catalog){
    let n=0,t=item.transforms
    if(item.scratch.length<t.length*1.25)item.scratch=new Float32Array(5*(t.length/4+512))
-   let buf=item.scratch
-   for(let i=0;i<t.length;i+=4){
+   let buf=item.scratch,selected=probe&&X===x&&Z===z?item.reflections:null
+   let count=selected?selected.length:t.length/4
+   for(let j=selected||!endless?0:item.islandCount/4;j<count;j++){
+    let i=selected?selected[j]:4*j
     let dx=t[i]-X,dz=t[i+1]-Z,r=item.radius*sqrt(t[i+2]**2+t[i+3]**2)
     let d=dx*A+dz*B
     if(d< -r-12||d>(probe?superUltra?206:ultra?154:86:item.range<0?-item.range*(low?.52:superUltra?1.52:1):low?min(425,item.range):ultra?max(item.range,superUltra?2850:2100):item.range)+r||abs(dx*B-dz*A)>max(0,d)*(probe?1:.53*w/f)+r*(1+w/f)+16)continue
@@ -502,7 +538,7 @@ function graphics(){
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
   gl.activeTexture(gl.TEXTURE6)
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,384,gl.RGBA,gl.UNSIGNED_BYTE,liveLights)
-  gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.glassPass,0)
+  gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+rain);gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade)
   gl.uniform3f(u.car,x,0,z)
   if(cam===2&&panelSerial!==lastPanel){
@@ -510,7 +546,7 @@ function graphics(){
    gl.texSubImage3D(tex,0,0,0,panelTex,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,images[panelTex])
    lastPanel=panelSerial
   }
-  let wanted=superUltra?768:ultra?512:low?160:320
+  let wanted=superUltra?768:ultra?512:low?160:balanced?224:320
   if(size!==wanted){
    size=wanted;lastX=1e4;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,atlas)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,size,4*size,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
@@ -530,6 +566,7 @@ function graphics(){
    gl.uniform3f(u.eye,x,1.19+E.ground(z),z);gl.uniform3f(u.lens,size,size,size*.5)
    let r=min(E.size(),dynamicStart+76000)
    bind(dyn);gl.bufferData(gl.ARRAY_BUFFER,pack(dynamicStart,r,0,0),gl.DYNAMIC_DRAW)
+   gatherReflections(x,z)
    for(let k=0;k<4;k++){
     let a=[0,1,0,-1][k],b=[1,0,-1,0][k]
     gl.uniform1i(u.capturing,k+1)
@@ -543,9 +580,9 @@ function graphics(){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,atlas)
    prevProbe=probeSerial
   }
-  gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.glassPass,0)
+  gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
   if(nearSea()){
-   const k=min((superUltra?1664:ultra?1248:836)/w,1344/h),sw=max(1,round(w*k)),sh=max(1,round(h*k))
+   const k=min((superUltra?1664:ultra?1248:balanced?640:836)/w,1344/h),sw=max(1,round(w*k)),sh=max(1,round(h*k))
    gl.activeTexture(gl.TEXTURE5);gl.bindFramebuffer(gl.FRAMEBUFFER,seaTarget)
    if(sw!==seaW||sh!==seaH){
     seaW=sw;seaH=sh;gl.bindTexture(gl.TEXTURE_2D,seaTex)

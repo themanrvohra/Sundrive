@@ -29,36 +29,38 @@ function loadVehicle(i){
 }
 createMap()
 initTrail()
-let hardware=null,low=false,ultra=false
+let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
 await loadStage('STARTING THE ENGINE',94)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 try{hardware=graphics()}catch(e){console.warn(e);$('gpu').hidden=true}
 try{
  let v=localStorage.getItem('sundrive.level')
  low=v?v==='lo':matchMedia('(pointer:coarse)').matches||localStorage.getItem('sundrive.low')==='true'
- superUltra=v==='super';ultra=v==='ultra'||superUltra
+ balanced=v?v==='balanced':!low;superUltra=v==='super';ultra=v==='ultra'||superUltra
 }catch{}
-$('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();hardware=null;$('gpu').hidden=true;quality(low,ultra,superUltra)})
+$('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();hardware=null;$('gpu').hidden=true;quality(low,ultra,superUltra,balanced)})
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=0x1264f5,paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
 function resize(){
- let cap=hardware?superUltra?16600000:ultra?11600000:5500000:low?470000:superUltra?3220000:ultra?2240000:1600000
+ let cap=hardware?balanced?2450000:superUltra?16600000:ultra?11600000:5500000:low?470000:superUltra?3220000:ultra?2240000:1600000
  let k=min(low?.74:superUltra?max(hardware?2:1.5,min(3,devicePixelRatio)):ultra?max(hardware?1.62:1.25,min(2.5,devicePixelRatio)):max(hardware?1.12:1,min(2,devicePixelRatio)),sqrt(cap/(innerWidth*innerHeight)))
- k*=renderScale
+ k*=renderScale*autoRatio
  w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
 }
 addEventListener('resize',resize)
-function quality(reduced,maxed=false,supreme=false){
+function quality(reduced,maxed=false,supreme=false,adaptive=false){
+ balanced=adaptive;autoRatio=1;budgetFrames=budgetTime=0
  low=reduced;ultra=maxed;superUltra=supreme
- let level=superUltra?'super':low?'lo':ultra?'ultra':'hi'
+ let level=balanced?'balanced':superUltra?'super':low?'lo':ultra?'ultra':'hi'
  try{localStorage.setItem('sundrive.level',level)}catch{}
- for(let id of ['lo','hi','ultra','super']){
+ for(let id of ['balanced','lo','hi','ultra','super']){
   $(id).classList.toggle('active',id===level);$(id).setAttribute('aria-pressed',id===level)
  }
- $('renderLabel').textContent=(hardware?'GPU':'Software')+' • '+(low?'Reduced distance and resolution':superUltra?'Full distance, soft shadows, enhanced materials and '+(hardware?'768':'448')+' px reflections every frame':ultra?'Maximum distance, supersampling and full-rate reflections':'Extended view and live reflections')
+ $('renderLabel').textContent=(hardware?'GPU':'Software')+' • '+(balanced?'Adaptive resolution, extended view and live reflections':low?'Reduced distance and resolution':superUltra?'Full distance, soft shadows, enhanced materials and '+(hardware?'768':'448')+' px reflections every frame':ultra?'Maximum distance, supersampling and full-rate reflections':'Extended view and live reflections')
  resize()
 }
-quality(low,ultra,superUltra)
+quality(low,ultra,superUltra,balanced)
+$('balanced').onclick=()=>quality(false,false,false,true)
 $('lo').onclick=()=>quality(true);$('hi').onclick=()=>quality(false);$('ultra').onclick=()=>quality(false,true)
 $('super').onclick=()=>quality(false,true,true)
 choice('frameInfo',0,i=>{$('fps').hidden=!i},true)
@@ -213,8 +215,8 @@ function closeRace(finished=false){
  if(!race)return
  let r=race
  race=null;traffic=r.traffic
- $('traffic').disabled=false;$('quitRace').hidden=true
- $('traffic').setAttribute('aria-pressed',traffic);syncPatrol();clearSpawn()
+ $('traffic').disabled=false;$('raceTraffic').hidden=true;dirty=true;$('quitRace').hidden=true
+ $('traffic').setAttribute('aria-pressed',traffic);clearSpawn()
  if(finished){
   let record=false
   try{
@@ -226,21 +228,13 @@ function closeRace(finished=false){
  }else eventNote('Race ended')
 }
 function beginRace(c){
- closeRace();endChase();clearNav()
+ closeRace();clearNav()
  let r=raceGrid(c)
  reset(...racePoint(r,0,c===courses[0]?0:-2.55))
  race=r;r.traffic=traffic;traffic=false;localTraffic=[];noticeEnd=0
  $('quitRace').hidden=false;$('traffic').disabled=true
- $('traffic').setAttribute('aria-pressed','false');syncPatrol()
- $('patrolNote').textContent='Roads closed for racing. Leave the race to restore traffic.'
-}
-$('startChase').onclick=()=>{
- reset(2.55,-234)
- traffic=police=true;$('traffic').setAttribute('aria-pressed','true')
- syncPatrol()
- const b=movers.find(b=>b.patrol&&!b.path&&!b.axis&&b.base===0)
- b.parkedWarning=false;b.p=-266-b.start;b.v=12;b.stun=b.ox=b.oz=b.oa=b.vx=b.vz=b.spin=0;locate(b)
- clearSpawn();startChase(b)
+ $('traffic').setAttribute('aria-pressed','false')
+ $('raceTraffic').hidden=false
 }
 $('quitRace').onclick=()=>{closeRace();pause(false)}
 raceMenu()
@@ -253,12 +247,8 @@ function eventDisplay(){
   let ahead=turn?turn.s-r.gates[r.gate]+d:Infinity
   title=r.time<0?'Start in '+ceil(-r.time):r.time<.8?'Go!':ahead<96?(sin(racePoint(r,turn.s+20)[2]-Math.atan2(turn.A,turn.B))>0?'Right':'Left')+' in '+round(ahead)+' m':r.c.name
   info='P'+r.place+'/4   ·   '+formatRace(max(0,r.time))+'   ·   '+(r.gate+1)+'/'+r.gates.length+'   '+dir+' '+round(d)+' m'
- }else if(pursuit){
-  let h=pursuit
-  title=h.escape?'Losing patrol':h.stop?'Pulling over':'Police pursuit'
-  info=round(h.gap)+' m  ·  '+(h.escape?'Escape in '+ceil(4-h.escape)+'s':h.stop?'Warning in '+ceil(3-h.stop)+'s':'Open a 125 m gap or stop')
  }else if(clock<noticeEnd){title=notice;info='Free drive'}
- el.hidden=!title;el.classList.toggle('chasing',!!pursuit)
+ el.hidden=!title
  $('eventTitle').textContent=title;$('eventInfo').textContent=info
 }
 function raceMap(){
@@ -271,16 +261,7 @@ function raceMap(){
  let [a,b]=racePoint(r,r.gates[r.gate]);m.fillStyle='#fff5ba';m.beginPath();m.arc(a,b,9,0,tau);m.fill();m.restore()
 }
 
-function syncPatrol(){
- if(!traffic||!police)endChase()
- $('police').disabled=!traffic
- $('police').setAttribute('aria-pressed',traffic&&police)
- $('patrolNote').textContent=!traffic?'Turn on traffic to enable patrols.':police?'Blue dots show patrol cars. Speeding past one starts a pursuit.':'Patrol cars are off.'
- if(!traffic||!police)for(let b of movers)b.alertUntil=0
- dirty=true
-}
-$('police').onclick=()=>{police=!police;syncPatrol()}
-$('traffic').onclick=()=>{traffic=!traffic;syncPatrol();$('traffic').setAttribute('aria-pressed',traffic);dirty=true;clearSpawn()}
+$('traffic').onclick=()=>{traffic=!traffic;$('traffic').setAttribute('aria-pressed',traffic);dirty=true;clearSpawn()}
 $('people').onclick=()=>{walkers=!walkers;$('people').setAttribute('aria-pressed',walkers);dirty=true}
 for(let v of models){
  let button=document.createElement('button');button.textContent=v.name;$('garage').append(button)
@@ -349,10 +330,7 @@ function instruments(){
  area(-9,164,18,353,'#d4c3a8')
  if(traffic)for(let a of movers){
   if(abs(a.x-x)>190||abs(a.z-z)>190)continue
-  if(police&&a.patrol){
-   m.beginPath();m.arc(a.x,a.z,6.9,0,tau);m.fillStyle=a.alertUntil>clock&&sin(10*clock)<0?'#ff414e':'#277aff';m.fill()
-   m.lineWidth=2.4;m.strokeStyle='#f5fbff';m.stroke()
-  }else area(a.x-2.3,a.z-2.3,4.6,4.6,'#cdd7e7')
+  area(a.x-2.3,a.z-2.3,4.6,4.6,'#cdd7e7')
  }
  if(race)raceMap();else{navigation();pathMap(m,.532)}
  m.restore();m.beginPath();m.arc(0,0,95,0,tau);m.lineWidth=2;m.strokeStyle='#ffffffa8';m.stroke()
@@ -360,7 +338,6 @@ function instruments(){
  m.beginPath();m.moveTo(0,-16);m.lineTo(11,11);m.lineTo(0,6);m.lineTo(-11,11);m.closePath();m.strokeStyle='#191321';m.lineWidth=4;m.stroke();m.fillStyle='#ffb034';m.fill();m.strokeStyle='white';m.lineWidth=1.4;m.stroke()
  $('district').textContent=onHighway(x,z)?district(x,z):z>937?'The Heights':z>509?'Oakwood':z>178?'Bay Bridge':z>148?'Waterfront':z< -421?'South Quay':abs(x)>336?x<0?'Marina West':'Bayside':z<-208?'Southbank':x>150?'East End':x<-150?'West End':'Downtown'
 }
-let sirenGain,sirenTone,sirenPan
 let ac,master,rainGain,roadGain,airGain,echoGain,voices=[],bus,cabinFilter,windGain,rubberGain,rubberTone,engineTone,hornGain,passers=[]
 function soundPair(freq,parent,wave){
  let o=ac.createOscillator()
@@ -388,10 +365,6 @@ function audio(){
   rubberTone=soundPair(980,rubberGain,'triangle')
   hornGain=ac.createGain();hornGain.gain.value=0;hornGain.connect(bus)
   soundPair(409,hornGain,'triangle');soundPair(512,hornGain,'triangle')
-  sirenGain=ac.createGain();sirenGain.gain.value=0
-  sirenPan=ac.createStereoPanner?.()
-  if(sirenPan){sirenGain.connect(sirenPan);sirenPan.connect(bus)}else sirenGain.connect(bus)
-  sirenTone=soundPair(694,sirenGain,'triangle')
   // Keep a stereo source attached to each nearby vehicle until it passes.
   if(ac.createStereoPanner)for(let i=0;i<6;i++){
    let pan=ac.createStereoPanner(),g=ac.createGain()
@@ -436,16 +409,6 @@ function sound(){
   g.gain.setTargetAtTime(overtone,t,.05)
  }
  let A=sin(yaw),B=cos(yaw),ear=cam>=2?yaw:angle+orbit
- let closest=82,pan=0
- if(police&&traffic)for(let b of movers)if(b.patrol&&b.alertUntil>clock){
-  let u=b.x+b.ox-x,p=b.z+b.oz-z,d=hypot(u,p)
-  if(d<closest){closest=d;pan=clamp((u*cos(ear)-p*sin(ear))/max(d,1),-1,1)}
- }
- sirenGain.gain.setTargetAtTime(.069*(1-closest/82)**2,t,.09)
- if(closest<82){
-  sirenTone.frequency.setTargetAtTime(820+272*sin(clock*4.7),t,.033)
-  if(sirenPan)sirenPan.pan.setTargetAtTime(pan,t,.046)
- }
  let nearby=traffic?localTraffic.filter(b=>b.v>.75):[]
  for(let v of passers)if(!nearby.includes(v.b))v.b=null
  for(let v of passers){
@@ -459,7 +422,7 @@ function sound(){
  }
 }
 function reset(X,Z,A=0,mode=Z>8000?endless:0,offset=mode?trailOffset:0){
- closeRace();endChase();noticeEnd=0
+ closeRace();noticeEnd=0
  x=X;z=Z
  if(endless!==mode||mode&&offset!==trailOffset){clearNav();startTrail(mode,offset)}
  refreshTrail()
@@ -498,7 +461,7 @@ for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
  clearNav();reset(2.55,trailOrigin,[0,.18,.65][i],i+1,0)
  flash('Endless · '+b.textContent)
 }
-for(let [label,X,Z,A] of [['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
+for(let [label,X,Z,A] of [['Crown Estates',942,765.5,PI/2],['Golf Club',-1010,933.5,PI/2],['Ferry Pier',1468.5,-1596,PI/2],['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
  let b=document.createElement('button');b.textContent=label;b.onclick=()=>reset(X,Z,A);$('starts').append(b)
 }
 let installPrompt=null
@@ -534,7 +497,7 @@ let bookmark
 try{
  let s=JSON.parse(localStorage.getItem(tripID))
  const valid=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
- if(s&&[s.x,s.z,s.yaw].every(Number.isFinite)&&abs(s.x)<1500&&((!s.mode&&s.z>=-2822&&s.z<=6509)||(s.mode&&valid(s.mode,4)&&Number.isSafeInteger(s.offset)&&s.offset%period===0&&abs(s.z-trailOrigin)<period*.56))&&
+ if(s&&[s.x,s.z,s.yaw].every(Number.isFinite)&&(abs(s.x)<1500||!s.mode&&abs(s.x)<1597&&pierStops.some(p=>abs(s.z-p)<7))&&((!s.mode&&s.z>=-2822&&s.z<=6509)||(s.mode&&valid(s.mode,4)&&Number.isSafeInteger(s.offset)&&s.offset%period===0&&abs(s.z-trailOrigin)<period*.56))&&
   valid(s.vehicle,models.length)&&valid(s.paint,$('colors').children.length)&&valid(s.cam,4)&&valid(s.climate,conditions.length)&&
   valid(s.alloy,4)&&valid(s.upholstery,5)&&valid(s.glassShade,3)&&valid(s.handling,3)&&
   (!s.dest||Array.isArray(s.dest)&&s.dest.length===2&&s.dest.every(Number.isFinite)))bookmark=s
@@ -658,6 +621,7 @@ let curb=0,probeSerial=0,glassEnd=0,probeX=0,probeZ=0,probeTime=0,probeFlags=-1,
 function updateProbe(){
  let flags=climate*1024+2*traffic+4*walkers+64*low+128*ultra+256*superUltra+(hardware?512:0),dist=hypot(probeX-x,probeZ-z)
  let all=dist>16||probeFlags!==flags
+ if(typeof balanced!=="undefined"&&balanced&&!all&&dist<.12&&clock-probeTime<.05)return
  if(low&&!all&&dist<.48&&clock-probeTime<.065)return
  probeFlags=flags;probeX=x;probeZ=z;probeTime=clock
  if(!hardware){
@@ -695,7 +659,7 @@ function paintScene(){
  actors(A,B);furnish();glassEnd=E.size();particles(frameDt);vegetation(A,B);E.raiseSurface(dynamicStart,0)
  let mode=cam===3?2:cam===2?0:d<2.85?1:0
  let X=x-A*d,Z=z-B*d
- if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(vehicle===2?-.045:0)-.39*(roll+shock);f*=.631}
+ if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(vehicle===2?-.045:0)+seatDrop[vehicle]*.61-.39*(roll+shock);f*=.598}
  // Keep tire contact on raised sidewalks and grass strips.
  let block=z>=509,roadGap=min(abs(x-84*round(x/84)),abs(z-(block?516:0)-84*round((z-(block?516:0))/84)))
  let rise=onHighway(x,z)||z>178&&z<509?0:clamp((roadGap-(block?6.6:10))*.7,0,1)*.166
@@ -860,6 +824,16 @@ let lastPaint=0,rateTime=0,rateFrames=0
 function tick(t){
  controller()
  let dt=clamp((t-last)*.001,0,.195);last=t
+ if(balanced&&!paused&&dt>0&&!document.hidden){
+  budgetFrames++;budgetTime+=dt
+  if(budgetTime>1.65){
+   let avg=budgetTime/budgetFrames,prev=autoRatio
+   if(avg>.026)autoRatio=max(.72,autoRatio-.07)
+   else if(avg<.018)autoRatio=min(1,autoRatio+.035)
+   if(prev!==autoRatio)resize()
+   budgetFrames=budgetTime=0
+  }
+ }
  let motion=!paused&&(!!drag||speed||pad.acc||pad.dec||keys.w||keys.s||abs(angle-yaw)>.0001||abs(steer)>.001)
  if(!paused){
   if(!lastPaint)dt=0

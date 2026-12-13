@@ -113,7 +113,7 @@ function contacts(dt){
   if(mobile){
    b.vx=clamp(ux-b.spin*qz-ix*inv,-30,30);b.vz=clamp(uz+b.spin*qx-iz*inv,-30,30)
    b.spin=clamp(b.spin-(qz*ix-qx*iz)*rot,-4.8,4.8)
-   if(b.rival||pursuit?.car===b){
+   if(b.rival){
     // Preserve forward momentum on the route. Only lateral slip and
     // rotation belong in the damped body offset after a racing contact.
     let u=ux-ix*inv,v=uz-iz*inv

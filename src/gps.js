@@ -201,7 +201,7 @@ const landmarks=[
  ['Boardwalk',0,-2772],['South Beach garage',607,-2733],['Lumen City',0,-1932],['Ocean Drive',1344,-1512],
  ['Downtown',0,84],['Marina',420,482],['Oakwood',0,768],['North Pass',0,1410],['Sea Cliffs',1250,2400],
  ['Willow Park',685,2140],['West Ridge',-1050,2140],['Cedar Park',-635,2724],
- ['Summit',0,3450],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
+ ['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
 ]
 for(let [j,[name]] of landmarks.entries())$('landmark').add(new Option(name,j))
 $('landmark').onchange=()=>{

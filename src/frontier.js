@@ -3,6 +3,8 @@ const SLOTS=20,STRIDE=6600,horizon=Array(SLOTS).fill(null),changedPatches=new Se
 let endless=0
 function islandDistrict(x,z){
  if(z>3509)return z>6060?'Cape Aurora':x< -720?'Copper Ridge':x>680?'Eagle Coast':z>4720?'Timberline':'Fox Hollow'
+ if(z>=509&&z<1027&&x>=672)return 'Crown Estates'
+ if(z>768&&z<936&&x< -840&&x> -1176)return 'Fairway Club'
  if(z>=509)return x<0?'Westhaven':'Coral Springs'
  return z< -2390?'South Beach':abs(x)>1120?'Ocean Drive':z< -1490?'Lumen City':x<0?'Arts District':'Pacific Square'
 }
@@ -44,7 +46,7 @@ function islandBase(){
  }
  for(let s of [-1,1]){
   for(let [a,b] of [[-2822,178],[509,6509]])for(let z=a;z<b;z+=200){
-   let l=min(200,b-z);seawall(s*1500,z+l/2,.78,l)
+   let l=min(200,b-z);coastWall(s,z,z+l)
   }
   seawall(s*1007,178,986,.73)
   if(s<0)seawall(-921.5,509,1157,.73)
@@ -108,11 +110,12 @@ function buildDistricts(){
   let height=[22,36,66,42,94,54,28,75,112,18,46,31][i],id=glass[i%9],trim=[0x303646,0xdccdb6,0x9b7962,0x5b5b63][i%4],led=glow[i%4]
   let txt=label(signs[i],'#171629',['#ffac78','#ccd9d9','#ffe1a5','#f88d6e'][i%4],'bold',70)
   towers.push(prototypeMesh(()=>{
-   box(0,-.32,0,34,5,30,W,shop,2,1)
+   commercialBase(i)
    highrise(0,0,34,30,height,id,trim)
    let y=height+4.6
    for(let s of [-1,1]){
-    front(0,3.02,s*15.12,-s*10,1.42,W,txt|solid)
+    front(0,3.07,s*15.12,-s*10,1.27,W,txt|solid)
+    side(s*17.14,3.07,0,s*10,1.27,W,txt|solid)
     box(0,4.45,s*15.5,34.7,.34,2.8,trim)
     box(s*17.32,4.44,0,1.16,.42,30.7,trim)
     for(let k of [-1,1])box(s*16.83,0,k*14.9,.68,y+.82,.73,trim)
@@ -131,17 +134,27 @@ function buildDistricts(){
     rod([4,y+8,1],[4,y+21,1],.43,.086,metal,6);box(4,y+21,1,.34,.41,.34,0xff311e,solid)
    }
   },height*.5+5,height*.5+37,2100))
+  towers[i].storeID=i
  }
  for(let i=0;i<6;i++){
   let h=i%2?6.3:3.75,roof=[0x9b5641,0x425369,0x5d5048][i%3],tint=[0xffedca,0xb2ccc7,0xffe4be,0xb0b5c2,0xf5d9c6,0xd3c5ad][i]
   bungalows.push(prototypeMesh(()=>{
    box(0,-.35,0,16,h+.35,12,tint,siding,2,2)
    box(4,0,6,7.1,3.18,3.6,0xdac9ad,stone)
-   front(4,.06,7.85,5.96,2.6,0xf4efe0,siding)
+   front(4,.06,7.85,5.96,2.6,0xf4efe0,rollup)
    rect(4,13,6.17,11,.018,0xc3b4a3,paving|256,2,4)
    for(let s of [-1,1]){
+    if(i<2){
     quad([0,h+3,-7],[0,h+3,7],[s*9,h,7],[s*9,h,-7],roof,shingles,2,2)
     tri([-8,h,s*6],[0,h+3,s*6],[8,h,s*6],tint)
+    }else if(s===1){
+     if(i<4)hipped(0,0,17.5,13.6,h,2.62,roof)
+     else{
+      box(0,h,0,17.6,.39,13,0x4a4844)
+      box(0,h+.39,0,17.84,.16,13.24,tint)
+      box(0,h+.55,0,14,.39,10,0x807468)
+     }
+    }
     for(let y=1;y<h-1;y+=3)for(let a of [-5,0,5]){
      side(8.04*s,y,a*.75,2.35,1.68,W,glass[2]|suite|across,1/6,1/6)
      if(s<0||a<0||y>2)front(a,y,s*6.045,2.77,1.68,W,glass[i]|suite,1/6,1/6)
@@ -165,11 +178,11 @@ function buildDistricts(){
   for(let s of [-1,1]){
    front(0,-.15,74.4*s,148.8,.22,0xe3dbca)
    side(74.4*s,-.15,0,148.8,.22,0xe3dbca)
-   for(let i of [-1,1])for(let k of [-57,-24,24,57]){
+   for(let i of [-1,1])for(let k of [-57,-33,33,57]){
     rect(71*i,k,2.63,2.65,.084,0x625541,256)
     rect(k,71*i,2.63,2.65,.084,0x625541,256)
    }
-   for(let j of [-56,-30,30,56]){
+   for(let j of [-56,-34,34,56]){
     box(j,.07,67*s,4,.52,1.32,0x92877f)
     box(j,.59,67*s,3.77,.63,1.16,0x44683c)
    }
@@ -208,6 +221,27 @@ function buildDistricts(){
    }
   })
  },3,21,-340)
+ const alleys=prototypeMesh(serviceAlleys,1,106,750)
+ const pier=prototypeMesh(pierDeck,0,78,1180)
+ const quay=prototypeMesh(()=>{
+  rect(0,0,102,153,.048,0xc6bcb2,paving|256,23,34)
+  rect(0,0,9,153,.064,W,asphalt|road,1,17)
+  rect(0,0,.15,153,.081,0xe9d4a0,256)
+  for(let k of [-1,1]){
+   rect(0,k*42,9,83,.067,W,asphalt|road,1,9)
+   rect(k*5,0,.33,149,.09,0xe1d4c4,256)
+   if(k<0)continue
+   rect(k*81,0,24,168,.082,0xe1d6c6,paving|256,7,46)
+   rect(k*81,0,4.5,168,.091,0xb48a64,cedar|256,1,24)
+   for(let l of [-61,-38,38,61])box(k*86,.093,l,1.3,.51,4,0x877869)
+  }
+ },1,132,1100)
+ const courtyard=prototypeMesh(()=>{
+  rect(0,0,23,29,.075,0xa8b576,fieldTex|256,3,4)
+  for(let s of [-1,1])box(s*9,.05,0,1.4,.95,24,W,hedging,6)
+ },1,24,610)
+ for(let n=0;n<3;n++){let first=E.size();displayFurniture(n);outlets.push([first,E.size()])}
+ const kit=suburbKit()
  const base=E.size(),R=randomStream(928)
  for(let i=-7;i<8;i++)for(let j=-12;j<=3;j++){
   let X=i*168,Z=-588+j*168
@@ -226,6 +260,7 @@ function buildDistricts(){
   people.push({...p,X,Z,h,w,phase:footR()*110,outer:true})
  }
  function install(item,x,z,t,k=1){
+  if(item.storeID!==undefined)registerShop(x,z,t,k,item.storeID)
   place(item,x,z,t,k)
   if(E.size()>base+29000){E.bake(base);E.rewind(base)}
   E.instance(item.start,item.end,x,z,sin(t)*k,cos(t)*k)
@@ -241,7 +276,7 @@ function buildDistricts(){
    if(abs(x)>504||north< -588)walkStrip(x,north,true,20)
   }
   for(let s of [-1,1]){
-   for(let j of [-57,-24,24,57])tree(x+s*71,z+j,8+R()*4,iz<=-12||ix===0||ix===-1?4:floor(R()*4))
+   for(let j of [-57,-33,33,57])tree(x+s*71,z+j,8+R()*4,iz<=-12||ix===0||ix===-1?4:floor(R()*4))
    for(let j of [-44,0,44]){install(cityProps[0],x+s*72,z+j,s>0?PI:0);recordLamp(x+s*69.5,z+j);wallContact(x+s*72,z+j,.35,.35)}
   }
   if(ix===3&&iz===-13)continue
@@ -249,27 +284,19 @@ function buildDistricts(){
    for(let i=0;i<20;i++)tree(x+R()*118-59,z+R()*118-59,7+R()*11,i%4)
    continue
   }
+  passages.add(shopKey(x,z));install(alleys,x,z,0)
+  for(let s of [-1,1]){tree(x+s*11,z,8.3,1);wall(x+s*11,z,2.46,23)}
   for(let i of [-1,0,1])for(let j of [-1,0,1]){
    if(!i&&!j)continue
-   let n=floor(R()*12),k=.83+.265*R(),u=x+44*i,v=z+45*j,t=j<0?PI:j>0?0:i*PI/2
+   let n=floor(R()*12),k=.84+.168*R(),u=x+45*i,v=z+45*j,t=j<0?PI:j>0?0:i*PI/2
    if(iz===-13||abs(x)>1160)n=[0,3,6,9,11][floor(R()*5)]
    install(towers[n],u,v,t,k)
    wall(u,v,(j?34:30)*k,(j?30:34)*k)
    building(u,v,(j?34:30)*k,(j?30:34)*k,(towers[n].height*2-5)*k,glass[n%9])
   }
  }
- for(let s of [-1,1])for(let i=0;i<6;i++)for(let z of [684,852]){
-  let x=s*(420+168*i)
-  walkStrip(x,z-84,true,13);walkStrip(x,z+84,true,13)
-  for(let a of [-1,1])for(let j=-2;j<=2;j++){
-   if(s===1&&!i&&!j)continue
-   let u=x+j*27
-   install(bungalows[floor(R()*6)],u,z+58*a,a<0?PI:0)
-   wall(u,z+59*a,16,14);building(u,z+59*a,16,14,6,glass[2])
-   tree(u-10,z+67*a,6+R()*6,4)
-   tree(u+6,z+27*a,8+R()*5,floor(R()*4))
-  }
- }
+ residences(install,kit,walkStrip)
+ shoreline(install,pier,quay,courtyard)
  E.bake(base);E.rewind(base)
 }
 
@@ -396,7 +423,6 @@ function refreshTrail(){
  if(abs(z-trailOrigin)>period*.55){
   let shift=Math.sign(z-trailOrigin)*period
   z-=shift;trailOffset+=shift
-  if(pursuit)for(let p of pursuit.points)p[1]-=shift
   for(let b of movers){b.z-=shift;b.p-=shift}
   for(let b of wreckage)b.z-=shift
   let tracks=new Set(tireMarks.flatMap(t=>[t.from,t.to]))
@@ -436,7 +462,7 @@ function startTrail(mode,offset=0){
  refreshTrail()
  movers=Array.from({length:24},(_,i)=>{
   let limit=[0,18,14,25][endless]+(i*13%7)
-  let b={patrol:i%10===3,trail:true,p:z-1187+i*100,v:limit,limit,color:i%8,dir:i%2?1:-1,offset:i%3?5.99:2.24,ox:0,oz:0,oa:0,stun:0,vx:0,vz:0,spin:0}
+  let b={trail:true,p:z-1187+i*100,v:limit,limit,color:i%8,dir:i%2?1:-1,offset:i%3?5.99:2.24,ox:0,oz:0,oa:0,stun:0,vx:0,vz:0,spin:0}
   trailCar(b);return b
  })
 }
