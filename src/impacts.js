@@ -37,10 +37,10 @@ function crashSound(force){
  for(let [hz,offset,level] of [[215,0,1.85],[2450,.018,.33],[7800,.11,.18]]){
   let s=ac.createBufferSource(),eq=ac.createBiquadFilter(),g=ac.createGain()
   s.buffer=buf;eq.type='bandpass';eq.frequency.value=hz;g.gain.value=level*force
-  s.connect(eq);eq.connect(g);g.connect(bus);s.start(t+offset)
+  s.connect(eq);eq.connect(g);g.connect(mixNodes.effects);s.start(t+offset)
  }
  let o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(123,t);o.frequency.exponentialRampToValueAtTime(31,t+.28)
- g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.36)
+ g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(mixNodes.effects);o.start(t);o.stop(t+.36)
 }
 function repair(){
  wakeSamples.length=0

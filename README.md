@@ -27,6 +27,10 @@ Press J to open Explore. Start at Sunset for a free drive or set a 12 or 30 minu
 
 Explore lists three endless drives separately from the fixed island. Choosing a Pacifica Island location takes you back. Neon · City lights adds warm storefronts downtown and local lighting in urban areas. It becomes regular night on the bridge, in the suburbs and on country roads. For a long drive, start at Boardwalk and route to Cape Aurora in GPS. Save here stores one bookmark locally in the current browser, including the selected mode and weather.
 
+## Sound
+
+Start driving or tap the speaker to enable sound. Tap it again or press M to mute. Open **Pause → Settings → Sound & volume** to preview the current engine or rain. The engine slider follows the car you pick in Garage. The master, weather, tires and wind, traffic, city and water, and effects levels apply to every car. The browser remembers your mix and mute choice on this device.
+
 ## Rain and handling
 
 V toggles rain. Use J to select Rain, Storm or Night rain. In the driver’s seat, choose Auto, Slow, Fast or Off for the wipers. Set Visible rain to zero to keep wet handling without streaks or windshield beads. Tire spray is a separate effect.
@@ -55,7 +59,7 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
     node tests/day.js
     node tests/drive.js
 
-Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build.
+Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
 
 On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
 

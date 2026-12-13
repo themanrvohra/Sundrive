@@ -83,6 +83,7 @@ let volume=.72,fovScale=1,km=false,garageAngle=.52,garageTilt=.054,garageCam=0,s
 let padPrev=[]
 const headlight=()=>lightMode===1||lightMode===0&&(climate>=2||interiorZone(x,z))
 const selectTab=choice('tabs',0,i=>{
+ if(stage===3&&i!==3)stopDemo()
  stage=i
  Array.from($('pages').children).forEach((p,j)=>p.hidden=j!==i)
  $('pages').scrollTop=0
@@ -122,7 +123,7 @@ choice('shift',0,i=>{
  manual=!!i;selectedGear=gearFor(abs(speed))
  $('shiftNote').textContent=i?'Shift up with X and down with Z. Electric cars use one speed.':'Gears change with speed. Use S or ↓ to brake and reverse.'
 },true)
-for(let [name,set] of [['ride',v=>roadFeel=v],['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
+for(let [name,set] of [['ride',v=>roadFeel=v],['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
  let input=$(name+'Amt')
  try{input.value=localStorage.getItem('sundrive.'+name)??input.value}catch{}
  input.oninput=()=>{set(input.value/100);$(name+'Pct').textContent=input.value+'%';dirty=true
@@ -283,7 +284,7 @@ function runWeather(dt){
   }
   if(thunderAt>=0&&clock>=thunderAt){
    thunderAt=-1
-   if(ac&&!mute)noiseHit(87,1.85,.96,.097)
+   if(ac&&!mute)noiseHit(87,1.85,.96,.097,'weather')
   }
  }
 }
@@ -407,8 +408,47 @@ for(let v of models){
 function describeCar(){
  let v=models[vehicle],category=['Grand tourer','Sport utility','Open two-seater','Gas launch concept','Crew pickup','Rally hatch','Muscle coupe','Electric sedan','Track coupe','Off-road utility','Sport wagon','Drift coupe','Electric hypercar · AWD','V12 supercar · AWD','Track supercar · RWD','Electric supercar · AWD'][vehicle]
  $('previewName').textContent=v.name
+ showEngineMix()
  $('spec').textContent=category+'   /   '+round(v.power/745.7)+' hp   /   '+v.mass.toLocaleString('en-US')+' kg'
 }
+const trackNames={motor:'Engine',weather:'Rain & thunder',road:'Tires & wind',traffic:'Traffic',ambient:'City & water',effects:'Horn & impacts'}
+const mixLevels={},mixNodes={}
+let demo='',demoTimer
+function savedLevel(key,def){
+ try{
+  const value=localStorage.getItem('sundrive.'+key)
+  if(value!==null&&value!==''&&Number.isFinite(+value))return clamp(+value,0,100)
+ }catch{}
+ return def
+}
+function rememberMix(key,value){
+ try{localStorage.setItem('sundrive.'+key,String(value))}catch{}
+}
+function attachFader(name,key,def){
+ const input=$(name+'Amt'),readout=$(name+'Pct')
+ function apply(){
+  const amount=Number(input.value)
+  if(name==='volume')volume=amount/100
+  else mixLevels[name]=amount/100
+  readout.textContent=amount+'%'
+ }
+ input.value=String(savedLevel(key,def));apply()
+ input.oninput=()=>{apply();rememberMix(key,input.value);updateMixer();sound()}
+}
+function showEngineMix(){
+ $('motorLabel').textContent=models[vehicle].name+' engine'
+ attachFader('motor','mix.car.'+vehicle,100)
+}
+for(const [name,title] of Object.entries(trackNames)){
+ const label=document.createElement('label'),output=document.createElement('output'),span=document.createElement('span'),input=document.createElement('input')
+ label.className='setting';span.id=name+'Label';span.textContent=title;output.id=name+'Pct'
+ input.id=name+'Amt';input.type='range';input.min='0';input.max='100';input.step='1'
+ label.setAttribute('for',input.id)
+ label.append(span,output);$('mixTracks').append(label,input)
+ if(name!=='motor')attachFader(name,'mix.'+name,100)
+}
+attachFader('volume','volume',72)
+mute=savedLevel('muted',0)===1
 describeCar();$('garage').children[0].classList.add('active')
 Array.from($('garage').children).forEach((b,i)=>b.onclick=()=>{
  if(race&&vehicle!==i)closeRace()
@@ -479,7 +519,7 @@ function instruments(){
 let ac,master,rainGain,roadGain,airGain,echoGain,voices=[],bus,cabinFilter,windGain,rubberGain,rubberTone,engineTone,hornGain,passers=[]
 let hitBuffer,shoreGain,gritGain,turboGain,cityBed,wasteGate,acGear=0,acThrottle=0,acBump=0,acLast=-1
 // Short band-limited noise transients, sharing a buffer with the wind bed.
-function noiseHit(freq,duration,vol,attack=.017){
+function noiseHit(freq,duration,vol,attack=.017,channel='motor'){
  if(!ac||!hitBuffer||mute||paused)return
  let n=ac.createBufferSource(),g=ac.createGain(),r=ac.createBiquadFilter(),now=ac.currentTime
  n.buffer=hitBuffer;r.type='lowpass';r.frequency.setValueAtTime(freq*1.9,now)
@@ -487,7 +527,7 @@ function noiseHit(freq,duration,vol,attack=.017){
  g.gain.setValueAtTime(.0001,now)
  g.gain.exponentialRampToValueAtTime(vol,now+attack)
  g.gain.exponentialRampToValueAtTime(.0001,now+duration)
- n.connect(r);r.connect(g);g.connect(bus);n.start(now);n.stop(now+duration+.04)
+ n.connect(r);r.connect(g);g.connect(mixNodes[channel]);n.start(now);n.stop(now+duration+.04)
 }
 function drivelineSound(t,a,gas,inside,ev){
  let rev=gearRPM(a),gear=manual?selectedGear:gearFor(a)
@@ -506,7 +546,7 @@ function drivelineSound(t,a,gas,inside,ev){
    noiseHit(134,.235,.31)
    if(turbo)noiseHit(3290,.37,.065,.043)
   }
-  if(bumpLoad>.38&&acBump<.32)noiseHit(165,.16,.26*bumpLoad)
+  if(bumpLoad>.38&&acBump<.32)noiseHit(165,.16,.26*bumpLoad,.017,'road')
  }
  acLast=paused||mute?-1:t;acGear=gear;acThrottle=gas;acBump=bumpLoad
 }
@@ -514,65 +554,130 @@ function soundPair(freq,parent,wave){
  let o=ac.createOscillator()
  o.type=wave;o.frequency.value=freq;o.connect(parent);o.start();return o
 }
-function audio(){
+function initAudio(){
  if(!ac){
-  ac=new AudioContext()
+  const Context=window.AudioContext||window.webkitAudioContext
+  ac=new Context()
   bus=ac.createGain();bus.gain.value=0
   cabinFilter=ac.createBiquadFilter();cabinFilter.type='lowpass'
   let limit=ac.createDynamicsCompressor()
   limit.threshold.value=-15;limit.knee.value=9;limit.ratio.value=5;limit.attack.value=.005;limit.release.value=.15
   bus.connect(cabinFilter);cabinFilter.connect(limit);limit.connect(ac.destination)
-  master=ac.createGain();master.gain.value=0;master.connect(bus)
+  for(const name in trackNames){
+   const node=mixNodes[name]=ac.createGain()
+   node.gain.value=mixLevels[name];node.connect(bus)
+  }
+  master=ac.createGain();master.gain.value=0;master.connect(mixNodes.motor)
   const noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),data=noise.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
-  function ambient(freq,type){
+  function ambient(freq,type,channel='road'){
    let source=ac.createBufferSource(),g=ac.createGain(),color=ac.createBiquadFilter()
    source.buffer=noise;source.loop=true;color.type=type;color.frequency.value=freq;g.gain.value=0
-   source.connect(color);color.connect(g);g.connect(bus);source.start();return g
+   source.connect(color);color.connect(g);g.connect(mixNodes[channel]);source.start();return g
   }
   hitBuffer=noise
-  shoreGain=ambient(990,'lowpass');gritGain=ambient(1730,'bandpass');cityBed=ambient(375,'lowpass')
-  turboGain=ac.createGain();turboGain.gain.value=0;turboGain.connect(bus)
+  shoreGain=ambient(990,'lowpass','ambient');gritGain=ambient(1730,'bandpass');cityBed=ambient(375,'lowpass','ambient')
+  turboGain=ac.createGain();turboGain.gain.value=0;turboGain.connect(mixNodes.motor)
   wasteGate=soundPair(780,turboGain,'sine')
-  rainGain=ambient(3450,'lowpass');roadGain=ambient(760,'bandpass')
+  rainGain=ambient(3450,'lowpass','weather');roadGain=ambient(760,'bandpass')
   airGain=ambient(5300,'bandpass');windGain=ambient(190,'lowpass')
-  rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(bus)
+  rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(mixNodes.road)
   rubberTone=soundPair(980,rubberGain,'triangle')
-  hornGain=ac.createGain();hornGain.gain.value=0;hornGain.connect(bus)
+  hornGain=ac.createGain();hornGain.gain.value=0;hornGain.connect(mixNodes.effects)
   soundPair(409,hornGain,'triangle');soundPair(512,hornGain,'triangle')
   // Keep a stereo source attached to each nearby vehicle until it passes.
   if(ac.createStereoPanner)for(let i=0;i<6;i++){
    let pan=ac.createStereoPanner(),g=ac.createGain()
-   g.gain.value=0;g.connect(pan);pan.connect(bus)
+   g.gain.value=0;g.connect(pan);pan.connect(mixNodes.traffic)
    let engine=soundPair(69,g,'triangle')
    passers.push({pan,g,engine,b:null})
   }
   let delay=ac.createDelay(.7),feedback=ac.createGain(),tone=ac.createBiquadFilter()
   delay.delayTime.value=.171;feedback.gain.value=.46;tone.type='lowpass';tone.frequency.value=1370
   echoGain=ac.createGain();echoGain.gain.value=0
-  master.connect(delay);roadGain.connect(delay);airGain.connect(delay);delay.connect(tone);tone.connect(feedback);feedback.connect(delay)
-  tone.connect(echoGain);echoGain.connect(bus);hornGain.connect(delay);rubberGain.connect(delay)
+  for(const name of ['motor','road','effects'])mixNodes[name].connect(delay)
+  delay.connect(tone);tone.connect(feedback);feedback.connect(delay)
+  tone.connect(echoGain);echoGain.connect(bus)
   let filter=engineTone=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=430;filter.connect(master)
   for(let mult of [1,1.013,2,3.01,4,6.1]){
    let osc=ac.createOscillator(),gain=ac.createGain();osc.type=mult<=2?'triangle':'sine';gain.gain.value=.26/mult
    osc.connect(gain);gain.connect(filter);osc.start();voices.push([osc,mult,gain])
   }
  }
- ac.resume();mute=!mute;$('waves').setAttribute('d',mute?'m16 10 5 5m0-5-5 5':'M16 8q4 4 0 8m3-11q6 7 0 14')
- $('sound').setAttribute('aria-label',mute?'Turn on sound':'Mute sound');sound()
+}
+function updateMixer(){
+ const off=mute||!volume
+ const silent=off||!ac
+ $('waves').setAttribute('d',silent?'m16 10 5 5m0-5-5 5':'M16 8q4 4 0 8m3-11q6 7 0 14')
+ $('sound').setAttribute('aria-label',silent?'Turn on sound':'Mute sound')
+ $('muteMix').textContent=off?'Unmute':'Mute'
+ $('mixStatus').textContent=off?'Muted':round(volume*100)+'%'
+ $('testMotor').setAttribute('aria-pressed',demo==='motor')
+ $('testRain').setAttribute('aria-pressed',demo==='weather')
+ if(!ac)return
+ for(const name in mixNodes){
+  const level=demo&&demo!==name?0:mixLevels[name]
+  mixNodes[name].gain.setTargetAtTime(level,ac.currentTime,.012)
+ }
+}
+function unlockAudio(){
+ if(mute||!volume||ac?.state==='running')return
+ try{
+  initAudio()
+  updateMixer()
+  ac.resume().catch(audioUnavailable)
+  sound()
+ }catch{audioUnavailable()}
+}
+function audioUnavailable(){
+ mute=true;updateMixer();flash('Sound unavailable. Tap the speaker to retry.')
+}
+function stopDemo(){
+ clearTimeout(demoTimer)
+ if(!demo)return
+ demo='';updateMixer();sound()
+}
+function setSound(on){
+ mute=!on
+ if(on&&!volume){$('volumeAmt').value='72';$('volumeAmt').oninput()}
+ rememberMix('muted',+mute)
+ if(!on)stopDemo()
+ updateMixer()
+ if(on)unlockAudio()
+ sound()
+}
+function audio(){setSound(!ac||mute||!volume)}
+function audition(name){
+ if(demo===name){stopDemo();return}
+ clearTimeout(demoTimer);demo=name;setSound(true)
+ demoTimer=setTimeout(stopDemo,2300)
+}
+$('testMotor').onclick=()=>audition('motor')
+$('testRain').onclick=()=>audition('weather')
+$('muteMix').onclick=()=>setSound(mute||!volume)
+$('mixer').addEventListener('toggle',()=>{if(!$('mixer').open)stopDemo()})
+updateMixer()
+// Touch release is a user activation even on browsers that block autoplay.
+for(const event of ['pointerdown','pointerup','touchend','keydown','click']){
+ document.addEventListener(event,e=>{
+  if(mute||ac?.state==='running'||paused&&e.target!==$('resume'))return
+  if(e.type==='keydown'?!['w','s','a','d','n','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key):
+     !(e.target===canvas||$('touch').contains(e.target)||e.target===$('resume')))return
+  unlockAudio()
+ },{capture:true,passive:true})
 }
 function sound(){
  if(!ac)return
- let t=ac.currentTime,a=abs(speed),throttle=keys.w?1:pad.acc,inside=interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
- rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:(climate===4?.126:.061)*downpour*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
+ let t=ac.currentTime,a=demo?0:abs(speed),throttle=demo ? .68 : keys.w?1:pad.acc,inside=!demo&&interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
+ rainGain.gain.setTargetAtTime(demo==='weather'?.085:mute||paused||!rain||inside?0:(climate===4?.126:.061)*downpour*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
  echoGain.gain.setTargetAtTime(inside&&!mute&&!paused?.83:0,t,.15)
  airGain.gain.setTargetAtTime(mute||paused?0:gasBrake*.23+(launch?.14:0),t,.023)
  roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,(rain&&!inside?.065*min(1,a/26):0)+a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
- master.gain.setTargetAtTime(mute||paused?0:models[vehicle].ev?.034+.092*throttle:(.122+.216*throttle)*(1-.15*min(1,tractionCut))*(1-.51*min(1,torqueCut*21)),t,.06)
+ master.gain.setTargetAtTime(mute||paused&&!demo?0:models[vehicle].ev?.034+.092*throttle:(.122+.216*throttle)*(1-.15*min(1,tractionCut))*(1-.51*min(1,torqueCut*21)),t,.06)
  let ev=models[vehicle].ev,muscle=vehicle===4||vehicle===6||vehicle===9
  drivelineSound(t,a,throttle,inside,ev)
- bus.gain.setTargetAtTime(mute||paused?0:volume,t,.023)
- cabinFilter.frequency.setTargetAtTime(cam===2&&vehicle!==2?1510:17100,t,.1)
+ bus.gain.setTargetAtTime(mute||paused&&!demo?0:volume,t,.023)
+ cabinFilter.frequency.setTargetAtTime(cam===2&&vehicle!==2?1510:min(17100,ac.sampleRate*.44),t,.1)
  engineTone.frequency.setTargetAtTime(ev?1430:265+throttle*450+gearRPM(a)*290,t,.058)
  windGain.gain.setTargetAtTime(min(.29,a*a*.000046),t,.14)
  let howl=clamp((slip-.078)*.181+((pad.hand||keys[' '])?.021:0),0,.066)*min(1,a*.134)
@@ -621,6 +726,7 @@ function nearest(){
  }
 }
 function pause(p,showMap=false){
+ stopDemo()
  if(p){document.body.classList.remove('clean');$('clean').textContent='Hide HUD'}
  paused=p;$('pausePane').hidden=!p||showMap;resetInput();drag=null;last=performance.now();sound()
  document.body.classList.toggle('inspect',p&&!showMap);dirty=true
@@ -758,7 +864,6 @@ addEventListener('keydown',e=>{
   flash(turnSwitch===1?'Right indicator':turnSwitch?'Left indicator':'Indicators off')
  }
  if(k==='t')savePhoto()
- if(k==='n'&&mute)audio()
  if(k==='f')hideHUD()
  if(k==='x'||k==='z')changeGear(k==='x'?1:-1)
  if(k==='l'){selectLamp((lightMode+1)%3);flash(['Auto lights','Lights on','Lights off'][lightMode])}
@@ -767,6 +872,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>release(code(e),e.timeStamp))
 function suspendDrive(){
+ stopDemo()
  resetInput();drag=null
  if(!paused&&abs(speed)>.3)pause(true)
 }

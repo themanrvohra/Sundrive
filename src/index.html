@@ -440,6 +440,13 @@ body.analog #stick~button{display:none}
  #gpsPane .gps{gap:5px 12px}
  #gpsPane #zoom button,#gpsPane .wide button,#exitGPS,#gpsPane #landmark{height:39px}
 }
+#pausePane #mixer{margin:0;border:0;padding:0;border-bottom:1px solid #ffffff21}
+#mixer summary{font-weight:600;padding:14px 0;touch-action:manipulation}
+#mixStatus{float:right;color:#ffc674;font-size:13px}
+#mixer .setting{margin:9px 0 0;font-size:14px;gap:8px}
+#pages #mixer input{margin:0;height:34px;display:block}
+#mixer .wide button{font-size:12px;padding:0 4px}
+#mixer .wide button[aria-pressed=true]{background:#ffc674;color:#181320}
 </style>
 </head>
 <body>
@@ -519,7 +526,14 @@ body.analog #stick~button{display:none}
 
 <h2>Headlights</h2><div class="row wide" id="lamps"><button>Auto</button><button>On</button><button>Off</button></div>
 </section>
-<section hidden><h2>Graphics</h2><div class="wide" id="modes"><button id="balanced" style="grid-column:1/-1">Balanced · Adaptive</button><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
+<section hidden>
+<details id="mixer"><summary>Sound &amp; volume <span id="mixStatus"></span></summary>
+<div class="row wide"><button id="muteMix">Mute</button><button id="testMotor">Test engine</button><button id="testRain">Test rain</button></div>
+<label class="setting">Master volume <output id="volumePct"></output></label><input aria-label="Master volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
+<div id="mixTracks"></div>
+<p>Engine volume is saved separately for each car. Switch cars in Garage to adjust another one.</p>
+</details>
+<h2>Graphics</h2><div class="wide" id="modes"><button id="balanced" style="grid-column:1/-1">Balanced · Adaptive</button><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
 <p id="renderLabel"></p>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
@@ -528,7 +542,6 @@ body.analog #stick~button{display:none}
 <p>Drag left or right to steer. Hold the right pedal for gas. Stop, release and brake again to reverse.</p>
 <h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button><button style="grid-column:1/-1">Tracking</button></div>
 <label class="setting">Field of view <output id="fovPct"></output></label><input aria-label="Field of view" id="fovAmt" type="range" min="80" max="125" step="5" value="100">
-<label class="setting">Sound volume <output id="volumePct"></output></label><input aria-label="Sound volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
 <h2>Display</h2><div class="row wide" id="measure"><button>MPH</button><button>KM/H</button></div>
 <details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
 

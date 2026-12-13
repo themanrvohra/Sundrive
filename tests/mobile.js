@@ -2,7 +2,7 @@
 // then run node tests/mobile.js [dist/index.html]. No browser required.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{parseHTML}=require('linkedom')
 const {createCanvas,ImageData}=require('@napi-rs/canvas')
-const {document,window}=parseHTML(fs.readFileSync(process.argv.slice(2).find(a=>a!=='--pointers')||'dist/index.html','utf8'))
+const {document,window}=parseHTML(fs.readFileSync(process.argv.slice(2).find(a=>!a.startsWith('--'))||'dist/index.html','utf8'))
 const $=id=>document.getElementById(id)
 const code=document.querySelector('script').textContent
 const listeners=new Map()
@@ -79,11 +79,65 @@ function checkMarkers(){
  assert(pin>150,'route pin offscreen')
 }
 const show=name=>{if(process.env.CAPTURE_MAP)fs.writeFileSync(process.env.CAPTURE_MAP+'/'+name+'.png',atlas.tile.toBuffer('image/png'))}
+// Optional offline signal test. Requires web-audio-engine.
+async function checkAudio(){
+ let context
+ window.AudioContext=class extends require('web-audio-engine').RenderingAudioContext{
+  constructor(){super({sampleRate:+process.env.AUDIO_RATE||44100});context=this}
+ }
+ const stored=new Map()
+ localStorage.getItem=k=>stored.get(k)??null
+ localStorage.setItem=(k,v)=>stored.set(k,v)
+ function level(){
+  context.processTo(context.currentTime+.84)
+  const samples=context.exportAsAudioData().channelData[0].slice(-Math.floor(context.sampleRate*.35))
+  return Math.sqrt(samples.reduce((a,n)=>a+n*n,0)/samples.length)
+ }
+ const set=(name,v)=>{let e=$(name+'Amt');e.value=String(v);e.oninput()}
+ dispatch(gas,'pointerup',{pointerType:'touch',pointerId:123})
+ assert(context,'first drive touch did not unlock audio')
+ await next()
+ frame()
+ const idle=level()
+ console.log('Idle RMS',idle)
+ assert(idle>.0001)
+ $('pause').click()
+ $('tabs').children[3].click()
+ $('mixer').open=true
+ $('testMotor').click()
+ let motor=level()
+ set('motor',25)
+ let quiet=level()
+ console.log('Engine RMS full, quarter',motor,quiet)
+ assert(motor>.001&&quiet<motor*.49&&quiet>motor*.04)
+ $('testRain').click()
+ const rain=level()
+ set('weather',0)
+ const dry=level()
+ console.log('Rain RMS full, off',rain,dry)
+ assert(rain>.001&&dry<.00001)
+ $('testRain').click()
+ $('garage').children[1].click()
+ assert.equal($('motorAmt').value,'100')
+ set('motor',36)
+ $('garage').children[0].click()
+ assert.equal($('motorAmt').value,'25')
+ assert.equal($('weatherAmt').value,'0')
+ $('resume').click();frame()
+ $('sound').click()
+ assert.equal(stored.get('sundrive.muted'),'1')
+ assert(level()<.00001)
+ $('sound').click()
+ assert.equal(stored.get('sundrive.muted'),'0')
+ assert(level()>.0001)
+ console.log('Master mute, car recall, previews and independent levels passed')
+}
 ;(async()=>{
  await eval(code)
  assert(lastTick,$('load').textContent)
  frame()
  assert($('load').hidden)
+ if(process.argv.includes('--audio'))return await checkAudio()
  assert(finger('start',1,133,310,stick))
  assert(finger('start',2,778,310,gas))
  frame();frame()
