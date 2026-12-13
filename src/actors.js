@@ -38,7 +38,10 @@ function locate(b){
  let half=b.total*.5,s=b.p<half?1:-1,u=b.p%half,bend=max(0,(u-b.length)/b.offset)
  let along=(s>0?b.start:b.end)+s*(min(u,b.length)+sin(bend)*b.offset),side=s*cos(bend)*b.offset
  if(b.path){
-  let [x,z,a]=roadSample(b.path,along,side,true)
+  let fraction=b.pass||0
+  let p=fraction*fraction*(3-2*fraction)
+  let [x,z,a]=roadSample(b.path,along,side-s*p*3.44,true)
+  if(b.changing&&b.signalDelay<=0)a+=Math.atan2(3.44*6*fraction*(1-fraction)*b.indicator/2.88,max(7,b.v))
   b.x=x;b.z=z;b.a=a+(s<0?PI:0)-bend;b.dir=s;b.straight=u<b.length;return
  }
  b.x=b.axis?along:b.base+side;b.z=b.axis?b.base-side:along
@@ -50,17 +53,73 @@ function clearSpawn(){
  for(let b of movers)if(abs(b.x-x)<6&&abs(b.z-z)<6){
   if(b.trail){b.p+=14;trailCar(b)}else{b.p=(b.p+14)%b.total;locate(b)}
  }
- localTraffic=traffic?movers.filter(b=>abs(b.x-x)<28&&abs(b.z-z)<28):[]
+ localTraffic=traffic?movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28):[]
+}
+// Follow the right-hand lane until a slower vehicle is in range. A passing
+// driver reserves an opening in the adjacent lane and checks both directions
+// again before moving back. Longitudinal distance stays on the spline.
+function passLane(b,dt,neighbors){
+ if(!b.path||b.path.grid||b.offset<5.9)return
+ let q=b.p%(b.total*.5)
+ if(!b.straight||q<8){b.pass=0;b.indicator=0;b.changing=false;return}
+ let t=b.pass||0
+ if(!b.changing&&clock>=(b.decision||0)){
+  b.decision=clock+.36
+  let slow=false,blocked=false,center=t>.5?5.96:2.52
+  function check(X,Z,V){
+   let dx=X-b.x,dz=Z-b.z
+   let f=dx*sin(b.a)+dz*cos(b.a)
+   let l=dx*cos(b.a)-dz*sin(b.a)+b.offset-3.44*t
+   if(abs(l-5.96)<1.98&&f>4&&f<60&&V<b.limit-1.26)slow=true
+   if(abs(l-center)<2.14&&f> -max(13,11+(V-b.v)*2)&&f<max(17,10+(b.v-V)*2))blocked=true
+  }
+  check(x,z,speed*cos(yaw-b.a))
+  for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++){
+   for(let o=carsByCell.get(neighbors+i+j);o;o=o.behind){
+    if(o===b||o.path!==b.path||o.dir!==b.dir)continue
+    check(o.x,o.z,o.v)
+    if(o.changing&&abs(o.p-b.p)<26)blocked=true
+   }
+  }
+  let left=b.length-q
+  if(!blocked&&((!t&&slow&&left>230&&q>77&&b.v>9)||(t===1&&(!slow||left<150)))){
+   b.changing=true;b.indicator=t===1?1:-1;b.signalDelay=.54
+  }
+ }
+ if(b.changing){
+  b.signalDelay-=dt
+  if(b.signalDelay<=0){
+   t=clamp(t-(b.indicator||1)*dt/2.88,0,1)
+   if(t===0||t===1){b.changing=false;b.indicator=0;b.decision=clock+2.48}
+  }
+ }
+ if(b.length-q<74&&t>0){
+  t=min(t,clamp((b.length-q-4)/70,0,1));b.indicator=t>0?1:0;b.changing=false
+ }
+ b.pass=t
+}
+// Cars join and leave the pool outside even the longest forward view.
+// A fixed hash distributes commuters over all routes without reshuffling.
+function trafficShare(h){
+ const delta=t=>Math.abs(h-t)
+ const peak=Math.max(0,1-Math.min(delta(8),delta(17.5))*.4)
+ return clamp(.39+.43*clamp(min(h-4,23.5-h)/3,0,1)+.18*peak,.39,1)
 }
 function animateTraffic(dt){
  if(!traffic)return
  carsByCell.clear()
+ const share=typeof dayMode!=="undefined"&&dayMode?trafficShare(islandHour):climate>=6?.48:1
+ let id=0
  for(let o of movers){
+  id++
+  if(!o.trail&&!o.stun&&(abs(o.x-x)>460||abs(o.z-z)>460))o.offShift=(id*137%347)>=share*347
+  if(o.offShift){o.rolls??=[0,0,0,0];continue}
   let k=128*floor(o.x/98)+floor(o.z/98)
   o.behind=carsByCell.get(k);carsByCell.set(k,o)
  }
  for(let b of parkedCars)if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
  for(let b of movers){
+  if(b.offShift)continue
   if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
   if(b.stun>0){b.braking=true;continue}
   let prevX=b.x,prevZ=b.z,prevA=b.a
@@ -97,6 +156,7 @@ function animateTraffic(dt){
   }
   yieldTo(x,z,6)
   let base=128*floor(b.x/98)+floor(b.z/98)
+  passLane(b,dt,base)
   for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++)for(let o=carsByCell.get(base+i+j);o;o=o.behind)if(o!==b){
    if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,5.7)
   }
@@ -104,17 +164,17 @@ function animateTraffic(dt){
   b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
   b.p=(b.p+dt*b.v)%b.total;locate(b);rollTraffic(b,prevX,prevZ,prevA,dt)
  }
- localTraffic=movers.filter(b=>abs(b.x-x)<28&&abs(b.z-z)<28)
+ localTraffic=movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28)
 }
 function pedestrian(b){
- let progress=(clock*b.rate+b.phase)%112,t=28-abs(56-progress),s=progress<56?1:-1,side=b.pier?-18.23:b.Z>1027?b.s*13:b.s*(b.w>15?13.17:9.01)
+ let progress=(clock*b.rate+b.phase)%112,t=28-abs(56-progress),s=progress<56?1:-1,side=b.beach?0:b.pier?(b.jog?-20.1:-18.23):b.Z>1027?b.s*13:b.s*(b.w>15?13.17:9.01)
  let X=b.X+(b.h?t:side),Z=b.Z+(b.h?side:t)
  if((X-x)**2+(Z-z)**2>(superUltra?185:ultra?150:102)**2||!b.outer&&Z<1027&&(abs(X)>512||abs(Z)>1026||Z< -597||Z>177&&Z<510))return
  let distance=hypot(X-x,Z-z),near=distance<(low?20:ultra?70:49),close=distance<(low?9:ultra?32:22),n=close?14:near?9:6
  // Step aside smoothly on the sidewalk.
  let shift=clamp((7-distance)*.19,0,.87)*b.s
  if(b.h)Z+=shift;else X+=shift
- let q=progress*4.47,swing=sin(q),bob=.026*(1-swing*swing),k=b.size
+ let q=progress*(b.jog?3.43:4.47),swing=sin(q),bob=(b.jog?.077:.026)*(1-swing*swing),k=b.size
  let first=E.size(),style=floor(b.phase)%4,hair=[0x322420,0x8f5033,0x221922,0xb78047][style]
  shell([[.77+bob,.156,.11],[.896+bob,.172,.117],[1.067+bob,.144,.107],[1.279+bob,.194,.138,0,.025],[1.372+bob,.183,.103],[1.417+bob,.089,.08]],b.shirt,n)
  rod([0,1.375+bob,0],[0,1.491+bob,.024],.065,.059,b.skin,n)
@@ -169,7 +229,7 @@ function pedestrian(b){
  const gait=[]
  for(let a of [-1,1]){
   let moving=max(0,cos(q)*a)
-  let v=swing*a,t=.092*a,foot=.075+.149*moving**1.8,l=[t,.45+bob+.02*moving,.135*v+.053+.148*moving],ankle=[t,foot,.292*v-.047*moving]
+  let v=swing*a,t=.092*a,foot=.075+(b.jog?.291:.149)*moving**1.8,l=[t,.45+bob+.02*moving,.135*v+.053+.148*moving],ankle=[t,foot,(b.jog?.413:.292)*v-(b.jog?.17:.047)*moving]
   if(close){
    let calf=l.map((n,j)=>n*.68+ankle[j]*.32)
    let mid=l.map((n,j)=>n*.48+[t,.849+bob,0][j]*.52)
@@ -185,7 +245,7 @@ function pedestrian(b){
   let shoe=style%2?0xe0dccc:0x242326
   oval(t,foot-.018,ankle[2]+.056,.067,.056,.135,shoe,n,4)
   if(near)oval(t,foot-.052,ankle[2]+.062,.068,.017,.138,0x978b80,7,3)
-  let shoulder=[a*.172,1.312+bob,0],elbow=[a*.246,1.055+bob,-v*.136-.044],p=rain&&a>0?[.26,1.153+bob,.14]:[a*.224,.834+bob+.033*v*v,-v*.253+.086]
+  let shoulder=[a*.172,1.312+bob,0],elbow=[a*.246,1.055+bob,-v*.136-.044],p=rain&&a>0?[.26,1.153+bob,.14]:b.jog?[a*.215,1.165+bob-.156*v,.15-.21*v]:[a*.224,.834+bob+.033*v*v,-v*.253+.086]
   gait.push({ankle,knee:l,hip:[t,.849+bob,0],shoulder,elbow,hand:p})
   oval(...shoulder,.086,.074,.093,b.shirt,n,4)
   rod(shoulder,elbow,.079,.055,b.shirt,n)
@@ -219,7 +279,7 @@ function pedestrian(b){
  }
  let turn=.5+.5*clamp((progress-56)/.53,-1,1)-.5-.5*clamp((progress-111.47)/.53,-1,1)
  let a=(b.h?PI/2:0)+PI*turn+.033*sin(q+.7)
- let floorY=b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
+ let floorY=b.beach?-.064:b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
  E.pose(first,X,floorY,Z,sin(a)*k,cos(a)*k)
  if(distance<60)walkerShade(X,Z,a,k,gait,bob,distance)
 }
@@ -231,21 +291,22 @@ function actors(A=0,B=1){
   let l=u*A+v*B
   return l>0&&abs(B*u-A*v)<l*(w/f*.5)+18
  }
- E.rewind(dynamicStart);turbines();promenadeMotion()
+ E.rewind(dynamicStart);egrets();seaBreak();turbines();promenadeMotion()
  E.clearBeams(x,z);prepareLighting();cityNightDetails()
  let dark=climate>=2||interiorZone(x,z)
  carShade(dark)
  E.beam(x,z,sin(yaw),cos(yaw),2,+(!!keys[' ']||pad.hand||brakePressure>.08||shiftHold>0),+dark,models[vehicle].len||2.32)
  if(traffic){
   for(let b of parkedCars)if(abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),0,0,0,2.25)
-  for(let b of movers)if(abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),1,+!!b.braking,+(dark||interiorZone(b.x,b.z)),2.25)
+  for(let b of movers)if(!b.offShift&&abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),1,+!!b.braking,+(dark||interiorZone(b.x,b.z)),2.25)
  }
  const variant=(b)=>((b.x-x)**2+(b.z-z)**2<(low?32:superUltra?196:ultra?145:86)**2)?0:16
  if(traffic){
   for(let b of parkedCars)if(visible(b.x,b.z,low?116:ultra?322:230))showTraffic(b,variant(b),true)
-  for(let b of movers)if(visible(b.x,b.z,low?155:ultra?433:310))showTraffic(b,variant(b),false)
+  for(let b of movers)if(!b.offShift&&visible(b.x,b.z,low?155:ultra?433:310))showTraffic(b,variant(b),false)
  }
  if(race)raceObjects()
+ if(walkers&&abs(z+2789)<137)cycleLane(visible)
  if(walkers)for(let b of people)if(visible(b.X,b.Z,low?72:superUltra?198:ultra?172:125))pedestrian(b)
 }
 
@@ -266,7 +327,13 @@ function recordLamp(X,Z){
  streetSources.get(key).push([X,Z])
 }
 // Sample continuously in car space to avoid a snapping, axis-aligned shadow.
+function projectedSun(){
+ if(typeof dayMode==='undefined'||!dayMode)return climate===1?[.245,-.17]:[.55,-1.75]
+ let t=(islandHour-6)*PI/12,k=1/max(.388,sin(t))
+ return [.194*k,cos(t)*k]
+}
 function carShade(dark){
+ const [sx,sz]=projectedSun()
  let a=sin(yaw),b=cos(yaw),L=models[vehicle].len||2.32
  function lobe(u,v,w,l,fade){
   let q=(u/w)**2+(v/l)**2
@@ -278,7 +345,7 @@ function carShade(dark){
   let oc=.66*lobe(u,v,1.13,L*1.12,.84)+.16*lobe(u,v,1.6,L*1.41,.51)
   let shade=0
   if(!dark){
-   let p=.55*b+1.75*a,q=.55*a-1.75*b
+   let p=sx*b-sz*a,q=sx*a+sz*b
    let body=lobe(u-.57*p,v-.57*q,1.12,L*1.08,1.22)
    let roof=lobe(u-1.22*p,v-1.22*q+.19,.98,L*.67,.84)
    shade=.38*max(body,roof)
@@ -366,8 +433,8 @@ function streetPool(X,Z,rx,rz,color,gain){
 }
 // Project the animated joints with the same horizontal sun vector used
 // by the depth atlas. Night shadows diverge away from the nearest lamp.
-function walkerShade(X,Z,a,k,legs,bob,distance){
- let dx=.55,dz=-1.75,density=.43,lightHeight=0
+function walkerShade(X,Z,a,k,legs,bob,distance,bike=false){
+ let [dx,dz]=projectedSun(),density=.43,lightHeight=0
  if(climate>=2){density=.072;dx=-.12;dz=.31}
  if(climate>=5){
   let nearest=225
@@ -396,6 +463,11 @@ function walkerShade(X,Z,a,k,legs,bob,distance){
    lightingPixels[index]=max(lightingPixels[index],round(255*val*alpha*fade))
   }
  }
+ if(bike)for(let v of [-.534,.534]){
+  capsule(point([0,0,v-.089]),point([0,0,v+.089]),.057,.68,.54)
+  let q=a=>point([0,.34+.32*cos(a),v+.32*sin(a)])
+  for(let j=0;j<10;j++)capsule(q(j*tau/10),q((j+1)*tau/10),.034,density*.75,.48)
+ }
  for(let leg of legs){
   let [t,y,v]=leg.ankle
   capsule(point([t,0,v-.035],true),point([t,0,v+.151],true),.112,.65*clamp(1-(y-.075)*5,0,1),.63)
@@ -409,7 +481,7 @@ function walkerShade(X,Z,a,k,legs,bob,distance){
  if(density>=.025){
   capsule(point([0,.83+bob,0]),point([0,1.32+bob,.018]),.192,density,.83)
   capsule(point([0,1.46+bob,.03]),point([0,1.61+bob,.03]),.118,density*.87,.94)
-  if(rain) capsule(point([.18,1.98,.06]),point([.18,1.98,.06]),.58,.095,1.21)
+  if(rain&&!bike) capsule(point([.18,1.98,.06]),point([.18,1.98,.06]),.58,.095,1.21)
  }
 }
 
@@ -491,11 +563,93 @@ function showTraffic(b,far,parked){
  let a=b.a+b.oa,A=sin(a),B=cos(a),X=b.x+b.ox,Z=b.z+b.oz
  const body=fleet[far+(parked?(carColors.indexOf(b.c)>=0?2*carColors.indexOf(b.c):b.c%16&14):b.color*2+(b.braking?1:0))]
  E.instance(...body,X,Z,A,B)
+ if(!far&&b.indicator&&clock% .72<.36){
+  let u=b.indicator*.797
+  for(let l of [-2.33,2.34]){
+   let q=X+B*u+A*l,p=Z-B*u+B*l
+   line([q-B*.078,.704,p+A*.078],[q+B*.078,.704,p-A*.078],.026,0xffa02c,solid)
+  }
+ }
  let frames=rollingRims[far?1:0]
  for(let i=0;i<4;i++){
   let k=i%2?1:-1,u=k*.864,v=i<2?-1.443:1.443
   let yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
   let phase=(round(-k*spin*5*frames.length/tau)%frames.length+frames.length)%frames.length
   E.instance(...frames[phase],X+B*u+A*v,Z+B*v-A*u,k*sin(yaw),k*cos(yaw))
+ }
+}
+
+// Touring bicycles on two opposing lanes. Link crank, rear wheel and
+// riders to distance traveled so a dropped frame cannot desync the feet.
+function cycleLane(visible){
+ if(climate===4||rain&&climate>=6)return
+ for(let s of [-1,1])for(let i=0;i<12;i++){
+  if((rain||climate>=6)&&i%3)continue
+  const d=(clock*(s>0?4.9:5.7)+i*225+(s>0?139:54))%2700
+  const X=s*(d-1350),Z=s>0?-2789.01:-2788.02
+  if(!visible(X,Z,low?64:110))continue
+  let dist=hypot(X-x,Z-z),fine=dist<32,n=fine?10:6
+  let shirt=[0x008e8a,0xc75237,0x293467,0xf6b844,0xf0e9d9][i%5]
+  let skin=[0x9b6049,0xefd4b9,0xd7986e][i%3],frame=[0xb0b8c5,0x305d80,0xeab069,0xd34834][i%4]
+  const crank=d/(.342*2.89),gait=[],bob=.012*sin(crank*2),a=s*PI*.5
+  orient(X,Z,a,()=>{
+   const tube=(u,v,w,c)=>rod(u,v,w,w,c,fine?7:4)
+   const hub=[0,.328,0],saddle=[0,.93,-.148],stem=[0,.92,.412]
+   for(let side of [-1,1]){
+    let offset=side*.534,center=[0,.371,offset]
+    let count=fine?28:14
+    let rim=(u,r,axle=0)=>[axle,.371+r*cos(u),offset+r*sin(u)]
+    for(let j=0;j<count;j++){
+     let u=tau*j/count,v=tau*(j+1)/count
+     tube(rim(u,.322),rim(v,.322),.023,0x1d2326)
+     if(fine){
+      line(rim(u,.298),rim(v,.298),.008,0xabb2b9)
+      if(j%2===0)line(rim(u+d/.342,.296),[0,.371,offset],.0025,0xa5a5a2)
+     }
+    }
+    tube([-.064,.371,offset],[.064,.371,offset],.032,0x43434a)
+    for(let u of [-1,1]){
+     let axle=[.052*u,.371,offset]
+     tube(axle,side<0?saddle:stem,.016,frame)
+     if(side<0)tube(axle,hub,.016,frame)
+    }
+   }
+   tube(hub,saddle,.02,frame);tube([0,.83,-.131],stem,.018,frame)
+   tube(hub,[0,.737,.454],.024,frame)
+   tube(stem,[0,1.032,.475],.017,metal)
+   tube([-.269,1.032,.475],[.269,1.032,.475],.019,metal)
+   oval(0,.951,-.151,.098,.042,.158,0x2a2730)
+   if(fine){
+    tube([-.111,.328,0],[.111,.328,0],.026,0xd7d8d3)
+    tube([.077,.328,0],[.093,.328,0],.087,0x40404a)
+    for(let u of [-1,1])line([.085,.328+u*.087,0],[.082,.371+u*.04,-.534],.008,0x393945)
+   }
+   oval(0,.865,-.266,.039,.025,.032,0xff3324,n,3,solid)
+   if(climate>=5||rain)oval(0,.95,.477,.044,.035,.032,0xfff0c2,n,3,solid)
+   shell([[.993,.15,.125,0,-.137],[1.105,.147,.127,0,-.086],[1.365,.2,.135,0,.051],[1.426,.111,.092,0,.108]],shirt,n)
+   rod([0,1.37,.065],[0,1.5,.153],.085,.069,skin,n)
+   if(fine)faceDetail(0,1.556,.146,skin,0x362321,0,0,9)
+   else oval(0,1.555,.145,.106,.141,.119,skin,n)
+   oval(0,1.65,.128,.129,.081,.174,0xfdf5e1,n,5)
+   if(fine)for(let u of [-.051,0,.051])oval(u,1.716,.139,.012,.013,.086,0x303541,n,4)
+   oval(0,.995,-.138,.169,.088,.128,0x242330,n,4)
+   for(let side of [-1,1]){
+    const t=.113*side,hip=[t,1.006,-.136],pedal=[t,.328+side*.163*cos(crank),side*.163*sin(crank)]
+    let ankle=[t,pedal[1]+.085,pedal[2]-.058]
+    // Two-link leg solution with the forward knee selected.
+    let dy=hip[1]-ankle[1],dz=hip[2]-ankle[2],l=hypot(dy,dz)
+    let h=sqrt(max(0,.401**2-l*l*.25))/l
+    let knee=[t,ankle[1]+dy*.5-dz*h,ankle[2]+dz*.5+dy*h]
+    let shoulder=[side*.172,1.378+bob,.065],elbow=[side*.244,1.137,.202],hand=[side*.218,1.04,.472]
+    gait.push({ankle,knee,hip,shoulder,elbow,hand})
+    tube([t*.74,.328,0],pedal,.013,0xb1b4bc)
+    oval(t,pedal[1]+.046,pedal[2],.058,.046,.126,0xe6e3d7,n,3)
+    rod(hip,knee,.087,.068,0x232836,n);rod(knee,ankle,.067,.041,skin,n)
+    oval(...knee,.069,.071,.072,skin,n)
+    rod(shoulder,elbow,.077,.053,shirt,n);rod(elbow,hand,.056,.033,skin,n)
+    oval(...hand,.041,.047,.047,skin,n,3)
+   }
+  })
+  if(dist<59)walkerShade(X,Z,a,1,gait,bob,dist,true)
  }
 }

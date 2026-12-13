@@ -542,3 +542,198 @@ function fitCurbs(kit,x,z,short){
   place(kit[short?0:width<8?2:1],x,z,a)
  }
 }
+
+// Moving silhouettes in the harbor. All paths stay below z=1120 where the
+// terrain pass adds zero elevation, so the waterline is always at -6 m.
+function coastalLife(){
+ if(endless||z>2870)return
+ let t=clock,night=climate>=6
+ function frame(X,Y,Z,yaw,bank,pitch){
+  let s=sin(yaw),c=cos(yaw),u=sin(bank),v=cos(bank),p=sin(pitch),q=cos(pitch)
+  return (x,y,z)=>{
+   let r=x*v+y*u,h=y*v-x*u,f=z*q-h*p
+   return [X+r*c+f*s,Y+h*q+z*p,Z+f*c-r*s]
+  }
+ }
+ function lampAt([x,y,z],r,c){
+  // A tiny octahedron is visible from above or below.
+  let a=[x-r,y,z],b=[x,y,z+r],d=[x+r,y,z],e=[x,y,z-r]
+  for(let k of [-1,1]){
+   let p=[x,y+k*r,z]
+   tri(a,b,p,c,solid);tri(b,d,p,c,solid);tri(d,e,p,c,solid);tri(e,a,p,c,solid)
+  }
+ }
+ // A regional twin on a shallow banked turn over South Beach and the bay.
+ let phase=t*.041-.24,ax=1780*sin(phase),az=-1064+1780*cos(phase)
+ let dist=hypot(ax-x,az-z)
+ if(dist<(low?1090:2190)){
+  let P=frame(ax,218-63*cos(phase),az,phase+PI*.5,.296,.019+.035*sin(phase))
+  let fuselage=[[-17,.24,1.23],[-14,.71,.93],[-10,1.54,.24],[-7.3,1.81,0],[10.8,1.81,0],[13.1,1.6,-.05],[15,1.12,-.32],[16.1,.58,-.54],[16.55,.025,-.67]]
+  function ring([z,r,y],i){return P(r*sin(i*tau/12),y+r*cos(i*tau/12),z)}
+  for(let i=0;i<12;i++)for(let j=1;j<fuselage.length;j++){
+   let a=fuselage[j-1],b=fuselage[j],k=min(i,11-i)
+   let col=shadeColor(k>3?0x236783:k===3?0xeb9643:0xfffcf3,.84+.16*cos((i+.5)*tau/12))
+   quad(ring(a,i),ring(b,i),ring(b,i+1),ring(a,i+1),col)
+  }
+  quad(P(0,1.13,-15.4),P(0,7.35,-17.4),P(0,7.35,-15.1),P(0,1.49,-8.65),0x236582)
+  quad(P(.01,4.78,-16.6),P(.01,6.08,-17),P(.01,6.08,-13.9),P(.01,4.78,-12.65),0xf3a55d)
+  let pulse=t%1.22,strobe=pulse<.069||pulse>.182&&pulse<.246
+  let lightSize=clamp(dist*.00058,.22,.95)
+  for(let side of [-1,1]){
+   let p=(r,y,z)=>P(side*r,y,z)
+   // Swept wing, raised tip fence, flap fairing and horizontal stabilizer.
+   quad(p(1,-.54,4.45),p(7.6,-.29,1.21),p(7.6,-.29,-2.4),p(1,-.56,-3.62),0xa2b0bc)
+   quad(p(7.6,-.29,1.21),p(16.65,.56,-3.38),p(16.65,.56,-4.77),p(7.6,-.29,-2.4),0xb9c3ce)
+   quad(p(16.65,.56,-3.38),p(17.32,2.5,-4.64),p(17.32,2.5,-5.3),p(16.65,.56,-4.77),0x2e7898)
+   quad(p(1,.91,-11.75),p(6.98,1.83,-15.38),p(6.98,1.83,-16.84),p(1,.91,-15.72),0xc8d3d7)
+   line(p(3.6,-.76,-.25),p(3.6,-.67,-4.26),.12,0x838f9c)
+   quad(p(0,1.35,13.69),p(1.11,1.01,13.48),p(.99,.54,14.57),p(0,.87,14.92),0x223345)
+   if(dist<1020)for(let j=0;j<21;j++){
+    let z=j*.84-6.77
+    quad(p(1.81,.14,z),p(1.81,.14,z+.45),p(1.734,.59,z+.45),p(1.734,.59,z),night?0xffdf91:0x26394e,night?solid:0)
+   }
+   // Engine nacelle with a separate inlet ring and shaded fan face.
+   quad(p(5.31,-.2,2.3),p(5.31,-.2,-.5),p(5.31,-2.04,.84),p(5.31,-2.04,3.14),0x818b96)
+   let fan=(i,r,z)=>p(5.31+r*cos(i*tau/10),-2.17+r*sin(i*tau/10),z)
+   for(let i=0;i<10;i++){
+    let j=i+1
+    quad(fan(i,1.03,4.29),fan(j,1.03,4.29),fan(j,.69,.54),fan(i,.69,.54),shadeColor(0x337897,.79+.18*sin(i*tau/10)))
+    quad(fan(i,1.03,4.29),fan(j,1.03,4.29),fan(j,.88,4.33),fan(i,.88,4.33),0xe1dfda)
+    tri(fan(i,.88,4.33),fan(j,.88,4.33),fan(i,0,4.03),0x202835)
+    tri(fan(i,.69,.54),fan(j,.69,.54),fan(i,0,.26),0x293444)
+   }
+   lampAt(p(16.63,.56,-3.39),lightSize,side<0?0xff3424:0x22ff75)
+   if(strobe)lampAt(p(16.66,.62,-4.78),lightSize*1.36,0xf5fcff)
+  }
+  lampAt(P(0,1.23,-17),lightSize,0xfff4e2)
+  if((t+.6)%1.22<.13)for(let s of [-1,1])lampAt(P(0,s*1.87,1),lightSize*1.13,0xff2b12)
+ }
+ // A cutter tacks between the bridge and the eastern marina. Constant
+ // speed turns keep the hull and sail clear of the fixed jetties.
+ const radius=29,leg=247,half=leg+PI*radius
+ function tack(d){
+  let travel=(d+2*half)%(2*half),direction=travel<half?1:-1
+  let a=travel%half,turn=max(0,(a-leg)/radius)
+  return [323+direction*(min(leg,a)-leg*.5+radius*sin(turn)),341+direction*radius*cos(turn),turn+direction*PI*.5]
+ }
+ let course=t*4.45+38
+ let [bx,bz,heading]=tack(course)
+ if(hypot(x-bx,z-bz)<(low?438:798)){
+  let wind=sin(heading+.43)
+  let bob=.083*sin(t*1.48)+.036*sin(t*2.65)
+  let P=frame(bx,-6+bob,bz,heading,wind*.124+.025*sin(t*1.17),.016*sin(t*1.82))
+  let hull=(u,r,s)=>P(s*(1.76+.48*sin(u*PI)-1.76*u**5)*(.68+.32*r),-.79+2.07*r+.31*u**5,15*u-7.5)
+  for(let s of [-1,1]){
+   for(let j=0;j<10;j++){
+    let u=j/10,v=(j+1)/10
+    for(let [l,h,c] of [[0,.51,0x235a76],[.51,.55,0xffbd66],[.55,1,0xf3ecd8]])
+     quad(hull(u,l,s),hull(v,l,s),hull(v,h,s),hull(u,h,s),c)
+    quad(hull(u,1,s),hull(v,1,s),hull(v,1,0),hull(u,1,0),0xb28465)
+   }
+   line(P(0,18,.71),P(s*1.98,1.32,-.25),.026,0x687681)
+   quad(P(s*1.52,1.23,-3.52),P(s*1.33,2.15,-2.6),P(s*1.33,2.07,1.3),P(s*1.52,1.31,2.8),0x254556)
+   if(night)lampAt(P(s*1.8,1.53,1.73),.116,s<0?0xff322b:0x39f29c)
+   // Follow the previous stern positions rather than drawing a rigid V.
+   function foam(j,edge){
+    let d=1+j*1.55,[X,Z,a]=tack(course-d)
+    let width=s*(1.3+d*.27+edge*(.31+.28*sin(j*1.81-t*4))+.16*sin(j*2.17+t*2))
+    return [X+width*cos(a),-5.962,Z-width*sin(a)]
+   }
+   for(let j=0;j<12;j++)quad(foam(j,0),foam(j+1,0),foam(j+1,1),foam(j,1),shadeColor(0xcde3df,1-j*.046))
+  }
+  quad(hull(0,0,-1),hull(0,0,1),hull(0,1,1),hull(0,1,-1),0xf5edda)
+  quad(P(-1.33,2.15,-2.6),P(1.33,2.15,-2.6),P(1.33,2.07,1.3),P(-1.33,2.07,1.3),0xebe2cc)
+  rod(P(0,1.18,.71),P(0,18.3,.71),.115,.061,0xede8da,6)
+  line(P(0,18,.71),P(0,1.54,7.36),.035,0x778492)
+  line(P(0,18,.71),P(0,1.42,-7.3),.032,0x778492)
+  if(night)lampAt(P(0,18.3,.71),.146,0xffecce)
+  for(let s of [-1,1]){
+   function sail(u,v){
+    let r=1-v,camber=sin(PI*u)*(.82+.082*sin(t*2.54+3*v))
+    return P(wind*r*(camber+u*1.28),3.04+14.9*v+.12*u*r,.71+r*(s<0?-6.89*u:5.62-5.1*u))
+   }
+   line(sail(0,0),sail(1,0),s<0?.092:.035,0x536471)
+   for(let i=0;i<4;i++)for(let j=0;j<7;j++){
+    let u=i/4,v=(i+1)/4,m=j/7,n=(j+1)/7
+    let color=s<0&&j===4?0xca5a38:s<0&&j===5?0x1e698a:0xfff9e7
+    quad(sail(u,m),sail(v,m),sail(v,n),sail(u,n),shadeColor(color,.92-.135*cos(u*PI)))
+   }
+  }
+ }
+ if(night||climate===4)return
+ // Gulls glide in loose banks, alternating slow wingbeats with a long coast.
+ let flocks=0
+ function gulls(X,Z,key){
+  if(flocks>=2||abs(x-X)>310||abs(z-Z)>310)return
+  flocks++
+  for(let i=0;i<(low?4:7);i++){
+   let q=key+i*1.71,a=key+t*.184+i*.114,r=42+8*sin(q)
+   let u=X+r*sin(a)+3*cos(q),v=Z+r*cos(a)+2*sin(q)
+   let flap=clamp(2*sin(t*1.22+q),0,1),stroke=t*17+q
+   let P=frame(u,12+5*sin(q)+3*sin(a*2+q)+.08*flap*sin(stroke),v,a+PI*.5,.21+.12*sin(a+q),.06*cos(q+a))
+   tri(P(-.16,.015,-.4),P(0,.07,.35),P(.16,.015,-.4),0xe2dfd9)
+   for(let s of [-1,1]){
+    let h=.105+.199*sin(stroke)*flap,k=h-.094+.26*sin(stroke-.66)*flap
+    let shoulder=P(.34*s,h,.078),elbow=P(.33*s,h,-.104),tip=P(.77*s,k,-.179)
+    quad(P(0,0,.16),shoulder,elbow,P(0,0,-.13),0xfff9ea)
+    quad(shoulder,P(.64*s,k*.78+h*.22,-.081),P(.65*s,k*.78+h*.22,-.172),elbow,0xbcc4cc)
+    tri(P(.64*s,k*.78+h*.22,-.081),tip,P(.65*s,k*.78+h*.22,-.172),0x394352)
+   }
+  }
+ }
+ for(let s of [-1,1]){
+  gulls(99*s,333,s)
+  gulls(692*s,337,2.5*s)
+  for(let stop of pierStops)gulls(1579*s,stop,s*stop*.366)
+ }
+ if(z< -2520)for(let i=-3;i<=3;i++)gulls(i*400,-2875,i*3.2)
+}
+
+// Pack two tangent slopes, grain roughness and cavity occlusion into one
+// texture sample. The Sobel kernel wraps so the mip edges meet on long roads.
+function pavementRelief(source,stone){
+ return texture(9,(b,n)=>{
+  const input=images[source].getContext('2d').getImageData(0,0,n,n).data
+  const out=b.createImageData(n,n),dest=out.data,mask=n-1
+  const lum=(x,y)=>input[((y&mask)*n+(x&mask))*4+1]
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   let i=(n*y+x)*4,c=lum(x,y)
+   let l=lum(x-1,y),r=lum(x+1,y),u=lum(x,y-1),d=lum(x,y+1)
+   let a=lum(x-1,y-1),e=lum(x+1,y-1),f=lum(x-1,y+1),g=lum(x+1,y+1)
+   let k=stone?.33:.88
+   dest[i]=128+k*(a+2*l+f-e-2*r-g)
+   dest[i+1]=128+k*(f+2*d+g-a-2*u-e)
+   let bowl=(a+e+f+g+l+r+u+d)*.125-c
+   dest[i+2]=clamp((stone?185:201)+bowl*1.18+(stone?173-c:68-c)*.45,119,244)
+   dest[i+3]=255-clamp((bowl-3)*(stone?1.67:2.04),0,89)
+  }
+  b.putImageData(out,0,0)
+ })
+}
+const tarRelief=pavementRelief(asphalt,false),slabRelief=pavementRelief(paving,true)
+E.roadMaterials(asphalt,paving,tarRelief,slabRelief)
+
+// Maintenance patches are part of the road rather than floating props.
+// Seed by street position to keep them stable across all quality modes.
+function repairPatch(x,z,horiz,sub){
+ let R=randomStream(55037+113*x+487*z)
+ if(R()>(sub?.29:.62))return
+ let a=(R()<.5?-1:1)*(.9+R()*(sub?2.5:6)),b=R()*30-15
+ let w=.81+.9*R(),h=1+R()*2.8
+ let ub=R(),vb=R(),chipped=R()<.45
+ function pt(u,v,y){
+  let dx=a+u*w,dz=b+v*h
+  return [x+(horiz?dz:dx),y,z+(horiz?dx:dz)]
+ }
+ let corners=[]
+ for(let k=0;k<16;k++){
+  let q=tau*k/16,ca=cos(q),sa=sin(q)
+  let scale=(.92+.11*R())/(chipped?1:max(abs(ca),abs(sa)))
+  corners.push([scale*ca,scale*sa])
+ }
+ for(let j=0;j<16;j++){
+  let [u,v]=corners[j],[p,q]=corners[(j+1)%16]
+  tri(pt(0,0,.002),pt(u,v,.002),pt(p,q,.002),chipped?0xd2ccbe:0xb8bcc5,road|asphalt,ub,vb,ub+u*w/6,vb+v*h/6,ub+p*w/6,vb+q*h/6)
+  quad(pt(u,v,.003),pt(p,q,.003),pt(p*1.029,q*1.024,.003),pt(u*1.029,v*1.024,.003),0x353134,road|asphalt,.059,.019)
+ }
+}

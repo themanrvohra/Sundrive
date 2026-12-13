@@ -156,7 +156,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:1.7px;color:#c1c2d1;ma
 .help{display:grid;grid-template-columns:1fr auto;line-height:2;color:#d9d8de}
 .help b{text-align:right;color:white}
 #touch{display:none}
-#races{display:grid;gap:6px}#races button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;text-align:left}#races small{color:#ffca79;font:600 11px system-ui}
+#challenge,#cameras{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}#races{display:grid;gap:6px}#races button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;text-align:left}#races small{color:#ffca79;font:600 11px system-ui}
 #eventHUD{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);background:#0e1421ed;color:white;padding:10px 19px;border-radius:10px;border-bottom:3px solid #ffbb52;text-align:center;pointer-events:none;white-space:nowrap;font:600 13px system-ui;font-variant-numeric:tabular-nums}
 #eventHUD strong{letter-spacing:1.5px;color:#ffcd79;display:block;margin-bottom:3px;text-transform:uppercase;font-size:12px}
 body:is(.inspect,.clean) #eventHUD{visibility:hidden}
@@ -276,6 +276,7 @@ body.clean #touch{visibility:visible}
 .traceBar{height:4px;border-radius:2px;background:#fff3;margin:10px 0 7px;overflow:hidden}
 #tracePedal{display:block;width:0;height:100%;background:#ff9954}
 #fps{position:fixed;left:50%;top:var(--pad);transform:translateX(-50%);background:#141c29c9;padding:8px 12px;font:600 11px Inter;font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:12px;pointer-events:none}
+body:has(#eventHUD:not([hidden])) #fps{top:auto;bottom:6px}
 @media(max-width:760px){#fps{top:auto;bottom:5px;font-size:9px;padding:3px}}
 body:is(.inspect,.clean) :is(#trace,#fps){visibility:hidden}
 @media(max-width:635px){#trace{top:128px;width:165px;padding:7px;font-size:9px}#traceDist{font-size:18px}}
@@ -374,19 +375,27 @@ body.analog #stick~button{display:none}
 <h2>Reverse after stopping</h2><div class="row wide" id="hold"><button>Press again</button><button>Keep holding</button></div><p id="holdNote"></p>
 <h2>Brake data</h2><div id="brakeData" class="row wide"><button>Hidden</button><button>Telemetry</button></div>
 <p>See pedal pressure, stopping distance, time and peak deceleration. Hold the brake to a full stop to keep the result.</p>
+<h2>Power</h2><div class="row wide" id="powerKit"><button>Stock</button><button>Sport</button><button>Track</button></div><p id="powerNote"></p>
+<h2>Drivetrain</h2><div class="row wide" id="axleKit"><button>Stock</button><button>RWD</button><button>FWD</button><button>AWD</button></div><p id="axleNote"></p>
+<h2>Anti-lock brakes</h2><div class="row wide" id="absControl"><button>On</button><button>Off</button></div><p id="absNote"></p>
+<h2>Traction control</h2><div class="row wide" id="traction"><button>Full</button><button>Sport</button><button>Off</button></div><p id="tractionNote"></p>
 <h2>Tires</h2><div id="tires" class="row wide"><button>Road</button><button>Track</button><button>All-terrain</button></div>
 <p id="tiresNote"></p>
 <label class="setting">Steering response <output id="steerPct"></output></label><input aria-label="Steering response" id="steerAmt" type="range" min="70" max="145" step="5" value="100">
 <label class="setting">Brake strength <output id="brakePct"></output></label><input aria-label="Brake strength" id="brakeAmt" type="range" min="75" max="135" step="5" value="100">
+<label class="setting">Road motion <output id="ridePct"></output></label><input aria-label="Road motion" id="rideAmt" type="range" min="0" max="120" step="5" value="85">
 <h2>Transmission</h2><div class="row wide" id="shift"><button>Automatic</button><button>Manual</button></div><p id="shiftNote"></p>
 </section>
-<section hidden><h2>Street races</h2><div id="races"></div><button class="big" id="quitRace" hidden>Leave race</button><p>Three rivals · Closed roads · Personal best times</p>
+<section hidden><h2>Driving events</h2><div id="challenge" class="wide"><button>Race</button><button>Time trial</button><button>Drift</button><button>Speed trap</button></div><p id="eventRule"></p><div id="races"></div><button class="big" id="quitRace" hidden>Leave race</button>
 <h2>Endless drives</h2><div id="endless" class="row wide"><button>Urban</button><button>Suburban</button><button>Rural</button></div>
 <h2>Pacifica Island</h2><div class="row wide" id="starts"><button id="town">Downtown</button><button id="bay">Bridge</button><button id="hills">Suburbs</button></div>
 
 <button id="find" class="big">Open GPS map</button>
 <h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
 <p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
+<h2>Island clock</h2><div class="row wide" id="dayModes"><button>Fixed</button><button>12 min</button><button>30 min</button></div>
+<label class="setting">Local time <output id="hourText"></output></label><input aria-label="Local time" type="range" id="localHour" min="0" max="1439" value="1043">
+<p>Set the time to start a full day with morning mist and passing storms. Choose a weather preset to hold the scene.</p>
 <h2>Windshield wipers</h2><div class="row wide" id="wipers"><button>Auto</button><button>Slow</button><button>Fast</button><button>Off</button></div>
 <label class="setting">Visible rain <output id="dropsPct"></output></label><input aria-label="Visible rain" id="dropsAmt" type="range" min="0" max="150" step="5" value="100">
 <p>Controls streaks and windshield drops. Wet roads and tire grip still follow the weather.</p>
@@ -398,19 +407,20 @@ body.analog #stick~button{display:none}
 <p id="renderLabel"></p>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
+<h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>
 <h2>Touch controls</h2><div class="row wide" id="pads"><button>Auto</button><button>Joystick</button><button>Arrows</button><button>Off</button></div>
 <p>Drag left or right to steer. Hold the right pedal for gas. Stop, release and brake again to reverse.</p>
-<h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button></div>
+<h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button><button style="grid-column:1/-1">Tracking</button></div>
 <label class="setting">Field of view <output id="fovPct"></output></label><input aria-label="Field of view" id="fovAmt" type="range" min="80" max="125" step="5" value="100">
 <label class="setting">Sound volume <output id="volumePct"></output></label><input aria-label="Sound volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
 <h2>Display</h2><div class="row wide" id="measure"><button>MPH</button><button>KM/H</button></div>
-<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
+<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
 
 <details><summary>Controller</summary><p>Steer with the left stick. RT accelerates and LT brakes. A pulls the handbrake, B activates manual brake assist, Y changes camera and X repairs. Use the bumpers to shift. Press the menu button to pause.</p></details>
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Rain.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Island.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
@@ -437,6 +447,8 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 @region.js
 @districts.js
 @frontier.js
+@marina.js
+@shower.js
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 @game.js

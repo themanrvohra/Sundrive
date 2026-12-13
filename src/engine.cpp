@@ -21,6 +21,7 @@ static float upland[STREAM*2];
 static const float heights[16]={0,0,9,9,-3,-2,10,16,16,9,5,5,2,3,0,0};
 extern "C" void setHill(int k,float elevation){upland[k%(STREAM*2)]=elevation;}
 extern "C" float ground(float z){
+ if(z< -2822)return -2.25f*ease((-z-2822)/27)-3.95f*ease((-z-2891)/43);
  if(z>=3627){
   float a=(z-3627)/216;int k=int(a);
   if(z<6800)return 34.8f+heights[k]*(1-ease(a-k))+heights[k+1]*ease(a-k);
@@ -61,7 +62,8 @@ static unsigned short scenic[STREAM][SPAN*LHEIGHT];
 static unsigned short island[3328*6144];
 extern "C" unsigned short* coastShadows(){return island;}
 inline bool extension(V p){return p.z>=3615||p.z< -700||(p.z<1027&&absf(p.x)>545);}
-inline V coastUV(V p){return {1664+p.x+.55f*p.y,(p.z>=3615?4088.f+.65f*(p.z-3615):3020.f+p.z)-1.75f*p.y,350*p.y};}
+// Reserve seven metres under grade in the unsigned coastal shadow map.
+inline V coastUV(V p){return {1664+p.x+.55f*p.y,(p.z>=3615?4088.f+.65f*(p.z-3615):3020.f+p.z)-1.75f*p.y,350*(p.y+7)};}
 static int baking=-1;
 static float datum=0;
 extern "C" unsigned short* shadeTile(int slot){return scenic[slot];}
@@ -74,9 +76,29 @@ inline V ruralShadow(V p,float base){
 }
 static int W,H;static float F,K,L,sy,cy,sp,cp,sa,ca;
 static V eye,car,paint;
-static constexpr V sun={-.113f,.165f,.9798f};
+static V sun={-.113f,.165f,.9798f},moon={.271f,.296f,.916f};
+static float contact[4],trackWidth=.92f,baseRadius=.363f,camber=0,camberPitch=0;
+static float waterLoad=1,skyRatio=-1;
+static int skyA,skyB,adaptive=0,reverseLights=0,indicator=0;
+extern "C" void suspensionPose(float fl,float fr,float rl,float rr,float track,float radius,float bank,float pitch){
+ contact[0]=fl;contact[1]=fr;contact[2]=rl;contact[3]=rr;
+ trackWidth=track;baseRadius=radius;camber=bank;camberPitch=pitch;
+}
+extern "C" void conditionsNow(int reduced,float film,int a,int b,float progress,float phaseS,float phaseC,int back,int blink){
+ adaptive=reduced;waterLoad=film;skyA=a;skyB=b;skyRatio=progress;reverseLights=back;indicator=blink;
+ sun=progress<0?V{-.113f,.165f,.9798f}:V{-.187f,phaseS*.964f,-phaseC*.964f}.unit();
+ moon=progress<0?V{.271f,.296f,.916f}:V{.24f,-phaseS*.93f,phaseC*.93f}.unit();
+}
 static float sunVis,clockTime,bodyRoll,bodyPitch,spinS,spinC,wheelS,wheelC,wheelBase;
+static float wheelSin[4],wheelCos[4];static bool perTire=false;
+extern "C" void tireRoll(int index,float s,float c){
+ if(U(index)<4){wheelSin[index]=s;wheelCos[index]=c;perTire=true;}
+}
 static float wheelTurnS,wheelTurnC;extern "C" void helm(float s,float c){wheelTurnS=s;wheelTurnC=c;}
+static int pond=-1,falls=-1;
+extern "C" void freshwater(int a,int b){pond=a;falls=b;}
+static int tar=-1,slab=-1,tarMap=0,slabMap=0;
+extern "C" void roadMaterials(int a,int b,int c,int d){tar=a;slab=b;tarMap=c;slabMap=d;}
 static int climate=0,glazing=1,cabin=0,maxed=0;
 extern "C" void atmosphere(int mode,int tint,int inside){climate=mode;glazing=tint;cabin=inside;}
 static float grade=0;static float noseC=1,noseS=0;extern "C" void incline(float v,float s,float c){grade=v;noseS=s;noseC=c;}
@@ -223,7 +245,7 @@ extern "C" void treeShadow(int index,float x,float z,float height){
   for(int i=xl;i<xr;i++){
    int u=40+(i-q.x)*sx;if(U(u)>=TW)continue;
    U sample=canopy[index][v*TW+u];if(!sample)continue;
-   auto &d=tile[j*width+i];d=hi(d,lo(65535,h*350+sample*height*(350.f/30000)));
+   auto &d=tile[j*width+i];d=hi(d,lo(65535,q.z+sample*height*(350.f/30000)));
   }
  }
 }
@@ -242,7 +264,7 @@ inline float shadow(V p){
   q=ruralShadow(p,3627+PATCH*k);
  }else q=projectSun(p);
  float s=lookupShadow(q,layer);
- if(lean||sq(p.x-eye.x)+sq(p.z-eye.z)>32400)return s;
+ if(lean||adaptive||sq(p.x-eye.x)+sq(p.z-eye.z)>32400)return s;
  float r=maxed?.93f:.67f;
  float a=lookupShadow(q+V{r,.38f,0},layer)+lookupShadow(q-V{r,.38f,0},layer)
   +lookupShadow(q+V{-.38f,r,0},layer)+lookupShadow(q-V{-.38f,r,0},layer);
@@ -281,9 +303,9 @@ inline V atNight(V c,V p){
  V s=mix(mix(un(*q),un(q[1]),a),mix(un(q[1600]),un(q[1601]),a),b);
  return tint+s*(c*.0039f+V{.28f,.28f,.28f})*sat(1.27f-(p.y-ground(p.z))*.086f);
 }
-inline V sky(V d,bool clouds){
+inline V skyColor(V d,bool clouds,int climate){
  if(climate>=6){
-  float y=sat(d.y),dst=sq(d.x-.271f)+sq(y-.296f)+sq(d.z-.916f);
+  float y=sat(d.y),dst=sq(d.x-moon.x)+sq(y-moon.y)+sq(d.z-moon.z);
   float u=d.x/(y+.1f),v=d.z/(y+.1f);
   V layer=filtered(1,0,.084f*u+clockTime*.001f,.12f*v);
   float n=layer.x;
@@ -310,12 +332,16 @@ inline V sky(V d,bool clouds){
   float w=sat((n.x-117)*.028f)*sat(y*12);
   c=mix(c,mix({255,156,129},{255,229,175},sat((n.x-130)*.024f+(n.y-125)*.004f)),w*.89f);
  }
- if(rain){
+ if(climate==3||climate==4){
  float cloud=filtered(1,0,d.x*.61f+clockTime*.001f,d.z*.59f-y*.4f).x;
  if(climate==4)return mix({24,34,55},{138,154,169},sat(1-y*2.5f))+V{1,1,1}*((cloud-120)*.65f);
  return mix({73,93,124},{195,208,218},sat(1-y*1.9f)) + V{1,1,1}*((cloud-120)*.39f);
  }
  return c+V{138,94,42}*(.012f/(dist+.012f))+V{255,220,142}*(.00072f/dist);
+}
+inline V sky(V d,bool clouds){
+ if(skyRatio<0||!clouds||skyA==skyB)return skyColor(d,clouds,climate);
+ return mix(skyColor(d,true,skyA),skyColor(d,true,skyB),skyRatio);
 }
 inline V trace(V o,V r){
  float nearest=450; int hit=-1; V inv={1/(r.x+1e-9f),1/(r.y+1e-9f),1/(r.z+1e-9f)};
@@ -344,9 +370,22 @@ inline V chassis(V p,int mat){
   p.x+=weight*(a*wheelTurnC+b*wheelTurnS-a);p.y+=weight*(y-b);p.z+=weight*(y-b)*.26f;
  }
  if(mat&4194304){
-  float radius=which==1?.414f:.363f,z=p.z>0?wheelBase*.5f:-wheelBase*.5f,a=p.y-radius,b=p.z-z;
-  p.y=radius+a*spinC-b*spinS;p.z=z+a*spinS+b*spinC;
-  if(z>0){float x=p.x>0?.934f:-.934f,l=p.x-x,m=p.z-z;p.x=x+wheelC*l+wheelS*m;p.z=z+wheelC*m-wheelS*l;}
+  // Each tire rests on its own road sample. Its caliper turns with the
+  // knuckle but never spins with the rotor (wheel + bit 20).
+  int slot=(p.z>0?0:2)+(p.x>0);
+  float radius=baseRadius,z=p.z>0?wheelBase*.5f:-wheelBase*.5f,a=p.y-radius,b=p.z-z;
+  if(!(mat&1048576)){
+   float c=perTire?wheelCos[slot]:spinC,s=perTire?wheelSin[slot]:spinS;
+   p.y=radius+a*c-b*s;p.z=z+a*s+b*c;
+  }
+  float hubX=p.x>0?trackWidth:-trackWidth;
+  p.y+=contact[slot]-camber*hubX-camberPitch*z;
+  if(z>0){
+   float l=p.x-hubX,m=p.z-z;
+   float ratio=wheelS/hi(.15f,wheelC-(hubX/wheelBase)*wheelS);
+   float k=1/__builtin_sqrtf(1+ratio*ratio);
+   p.x=hubX+k*(l+ratio*m);p.z=z+k*(m-ratio*l);
+  }
  }else p.y=hi(.033f,p.y+p.x*bodyRoll+p.z*bodyPitch);p.y+=lift+grade*(p.z*noseC-p.x*noseS);
  return p;
 }
@@ -480,6 +519,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  if(cabin&&(mat&4096)&&(mat&1048576))return V{26,28,36};
  if(mat&4096){
   V n=(mat&512)?t:V{ca*t.x+sa*t.z,t.y,ca*t.z-sa*t.x}; n=n.unit();
+  if(!(mat&512))n=V{n.x-n.y*(ca*bodyRoll+sa*bodyPitch),n.y,n.z-n.y*(ca*bodyPitch-sa*bodyRoll)}.unit();
   V d=ray.unit();float nd=absf(n.dot(d)); V r=d-n*(2*d.dot(n));
   V refl=reflectCity(p,r);float fr=sq(1-nd);
   if(mat&8192)return V{4,10,15}+refl*((mat&512)?.7f:glazing==2?.44f:.73f);
@@ -490,9 +530,22 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   if(mat&131072)return refl*.93f+V{24,24,28}+spec;
   V coat=V{.17f,.18f,.21f}+base*.00175f;
   float glint=sat((refl.x+refl.y+refl.z-309.f)*.002f);
-  return base*hi(.11f,strength)+refl*coat*(.77f+fr)+refl*(.24f*glint+.27f*fr)+spec;
+  V finish=base*hi(.11f,strength)+refl*coat*(.77f+fr)+refl*(.24f*glint+.27f*fr+waterLoad*.09f*sat(n.y))+spec;
+  auto highlight=[](float c){float x=hi(0,c-211);return lo(211,c)+x/(1+.021f*x);};
+  return {highlight(finish.x),highlight(finish.y),highlight(finish.z)};
  }
- if(mat&32768)return brake?V{255,119,75}:tint;
+ if(mat&32768){
+  float side=(p.x-car.x)*ca-(p.z-car.z)*sa;
+  if(side*indicator>.66f)return {255,174,26};
+  if(reverseLights&&absf(side)>.38f&&absf(side)<.59f)return {231,243,255};
+  return brake?V{255,119,75}:tint;
+ }
+ if(id==falls){
+  float phase=clockTime*1.21f;
+  float n=filtered(id,lod,t.x,t.y-phase).x;
+  float fine=filtered(id,lod,1.85f*t.x+.19f,1.325f*t.y-1.54f*phase).x;
+  return V{.84f,1.04f,1.13f}*((n*.59f+fine*.51f)*(climate>=6?.18f:rain?.61f:1))*tint*(1/255.f);
+ }
  V c=tint;
  if(id){
   if(mat&2097152)lod=0;
@@ -519,6 +572,15 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   if(climate>=6)return mix({6,15,31},col,.47f);
   return mix({13,68,91},col,.29f+.38f*sq(1-absf(d.y)))+V{1,.7f,.31f}*(rain?0:sunSpot*.21f);
  }
+ if(id==pond){
+  V d=ray.unit();
+  V n=V{(un(fetch(1,1,p.x*.16f+clockTime*.077f,p.z*.72f)).x-113)*.00082f,1,
+        (un(fetch(1,1,p.z*.15f,p.x*.28f-clockTime*.063f)).x-113)*.00062f}.unit();
+  V r=d-n*(2*n.dot(d));
+  V reflected=sky(r,false);
+  if(face<0)reflected=mix(reflected,reflectCity(p,r),.68f);
+  return mix(c*(climate>=6?.18f:1.f),reflected,.25f+.56f*sq(sat(1+d.y)));
+ }
  float sunlit=1;
  if(!(mat&512)){
   sunlit=shadow(p);
@@ -535,7 +597,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   c=mix(c,rain?V{143,167,193}:V{254,175,116},v*.28f*sat(1.25f-r.y));
  }
  if(climate>=6&&!(mat&512))c=atNight(c,p);
- if((mat&524288)&&z<(maxed?490:326)){V interior=room(p,t,ray,c,id,lod,z,mat);c=mix(interior,c,sat(maxed?(z-350)/140:(z-196)/130));}
+ if((mat&524288)&&z<(adaptive||lean?96:maxed?490:326)){V interior=room(p,t,ray,c,id,lod,z,mat);c=mix(interior,c,sat(maxed?(z-350)/140:(z-196)/130));}
  bool north=absf(p.x)<11.2f&&(p.z>1420&&p.z<1804||p.z>3684&&p.z<4004),west=absf(p.z-2140)<8.5f&&p.x> -1050&&p.x< -710;
  bool tunnel=(north||west)&&p.y<(p.z>3600?54:north?23:19);
  if(tunnel&&!(mat&512)){
@@ -546,22 +608,37 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  }
  if(mat&256){
   float dx=p.x-car.x,dz=p.z-car.z;
-  float occ=1; // Car silhouette now uses the shared lighting buffer.
+  float occ=1;
+  // Grain slopes modulate direct light. Keep aggregate detail below the
+  // pixel footprint out of the specular field as it recedes.
+  float gx=0,gz=0,polish=1;
+  if(!lean&&face<0&&(id==tar||id==slab)&&z<(adaptive?23:57)){
+   U n=fetch(id==tar?tarMap:slabMap,lod,t.x,t.y);
+   float weight=sat((adaptive?23-z:57-z)*.074f);
+   gx=(int(n&255)-128)*.0036f*weight;
+   gz=(int((n>>8)&255)-128)*.0036f*weight;
+   polish=1+(201-int((n>>16)&255))*.009f*weight;
+   occ*=1-(255-int(n>>24))*.0021f*weight;
+   occ+=sat(sunlit)*(sun.x*gx+sun.z*gz)*.79f;
+  }
   float along=dx*sa+dz*ca,side=absf(dx*ca-dz*sa);
   float tire=sq(side-.909f)+sq(absf(along)-wheelBase*.5f);
   occ*=1-.7f*sat(1-tire*6);
   if(lampsOn&&along>2&&along<56){
-   float cone=sat(1-sq((side-.79f)/(1+along*.264f)))*sat((along-2)*.3f)*sat((56-along)*.027f);
+   float distance=along-2;
+   float lens=side-.81f-.036f*distance;
+   float t=lens/(.51f+.13f*distance),b=lens/(1.2f+.28f*distance);
+   float cone=(.78f/sq(1+t*t)+.32f/sq(1+b*b))*ease(distance*.42f)*ease((56-along)*.04f)/(1+.0018f*distance*distance);
    c=c+V{138,138,126}*(cone*(climate>=4||tunnel?.84f:.43f));
   }
   if(mat&131072){
    float m=(c.x-68)*.032f;V d=ray.unit();
-   float spec=.0028f/(sq(d.x-sun.x+m*.035f)+sq(d.y+sun.y)*.65f+sq(d.z-sun.z)+.0035f);
+   float spec=.0028f/(sq(d.x-sun.x+m*.035f-gx*.24f)+sq(d.y+sun.y)*.65f+sq(d.z-sun.z-gz*.21f)+.0035f);
    if((rain||climate==8)&&!tunnel){
-    V up=V{d.x,-d.y+.018f*m,d.z}.unit();float blend=sat((z-14)/54);
-    V reflected=z<14?reflectCity(p,up):z>68?trace(p,up):mix(reflectCity(p,up),trace(p,up),blend*blend*(3-2*blend));
-    c=mix(c*.51f,reflected,.06f+.45f*sq(sat(1+d.y)));
-   }else if(climate<2&&!tunnel)c=c+V{189,106,45}*(spec*sunlit*hi(0,1+m*.86f))+V{55,43,47}*(sat(1+d.y*3)*.65f);
+    V up=V{d.x-gx*.08f,-d.y+.018f*m,d.z-gz*.08f}.unit();float blend=sat((z-14)/54);
+    V reflected=(adaptive||lean||z<14)?reflectCity(p,up):z>68?trace(p,up):mix(reflectCity(p,up),trace(p,up),blend*blend*(3-2*blend));
+    c=mix(c,mix(c*.51f,reflected,.06f+.45f*sq(sat(1+d.y))),climate==8?1:waterLoad);
+   }else if(climate<2&&!tunnel)c=c+V{189,106,45}*(spec*sunlit*polish*hi(0,1+m*.86f))+V{55,43,47}*(sat(1+d.y*3)*.65f);
   }
   c=lightRoad(c,p)*occ;
  }
@@ -619,13 +696,13 @@ static void raster(Screen a,Screen b,Screen c,int index,int mat){
   }
  }
 }
-struct Prop{int first,last;float x,z,s,c,h,r,range,elev;};
+struct Prop{int first,last;float x,z,s,c,h,r,range,elev;int farFirst,farLast;};
 static Prop props[65000];static int numProps=0;
 extern "C" int propCount(){return numProps;}
 extern "C" void trimProps(int n){numProps=n;}
-extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float r,float range){
+extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float r,float range,int farFirst,int farLast){
  if(numProps>=65000)__builtin_trap();
- props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z)};
+ props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z),farFirst,farLast};
 }
 static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr){
  float scale=prop?__builtin_sqrtf(prop->s*prop->s+prop->c*prop->c):1;
@@ -668,12 +745,22 @@ static bool occluded(V d,float r){
  return true;
 }
 static int nextDraw[74000];
+static int propLinks[65000];
 static void scenery(bool probeView){
+ int bins[80]={};
+ const float threshold=probeView?70:lean?69:adaptive?42:maxed?9:ultra?15:28;
  for(int i=0;i<numProps;i++){
   auto &o=props[i];V d=camera({o.x,o.h+o.elev,o.z});float r=o.r;
   if(d.z< -r||d.z>(probeView?(maxed?206:ultra?152.f:lean?72.f:108.f):o.range<0?-o.range*(lean?.52f:maxed?1.52f:1):lean?lo(355,o.range):ultra?hi(o.range,maxed?2850:2100):o.range)+r||absf(d.x)>K/F*hi(0,d.z)+r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+r*(1+L/F))continue;
-  if(occluded(d,r))continue;
-  draw(o.first,o.last,false,false,&o);
+  int slot=lo(79,hi(0,d.z*.13f));
+  propLinks[i]=bins[slot];bins[slot]=i+1;
+ }
+ // Near opaque facades act as occluders for the trees behind them.
+ for(int head:bins)for(int i=head-1;i>=0;i=propLinks[i]-1){
+  auto &o=props[i];V d=camera({o.x,o.h+o.elev,o.z});
+  if(occluded(d,o.r))continue;
+  bool far=o.farLast && (d.z-o.r)*threshold>o.r*F;
+  draw(far?o.farFirst:o.first,far?o.farLast:o.last,false,false,&o);
  }
 }
 // Index nearby city geometry once per cell. The GPU renders the four horizontal
@@ -699,6 +786,21 @@ extern "C" int collect(float x,float z){
   auto &b=groups[j];
   if(sq(b.p.x-x)+sq(b.p.z-z)>sq((maxed?225:ultra?176.f:lean?88.f:136.f)+b.r))continue;
   for(int k=b.i*3;k<b.end*3 && n<cap;k++)pix[n++]=k;
+ }
+ return n;
+}
+// Cache separate, padded 90-degree lists for the four reflection faces.
+extern "C" int faceElements(float x,float z,int face){
+ int n=0;
+ for(int j=0;j<nGroup;j++){
+  auto &b=groups[j];
+  float dx=b.p.x-x,dz=b.p.z-z;
+  float r=b.r+17.f;
+  if(dx*dx+dz*dz>sq((maxed?225:ultra?176.f:lean?88.f:136.f)+b.r))continue;
+  float depth=face==0?dz:face==1?dx:face==2?-dz:-dx;
+  float width=face&1?dz:dx;
+  if(depth< -r||absf(width)>depth+1.415f*r)continue;
+  for(int k=b.i*3;k<b.end*3&&n<cap;k++)pix[n++]=k;
  }
  return n;
 }
@@ -776,6 +878,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  }
  for(int h:heads)for(int i=h-1;i>=0;i=nextDraw[i]-1){
   auto &g=groups[i];
+  if((lean||adaptive)&&g.lim<420&&camera(g.p).z>g.lim+g.r)continue;
   if(g.end-g.i>18&&occluded(camera(g.p),g.r))continue;
   draw(g.i,g.end,false);
  }
@@ -792,7 +895,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  for(int j=0;j<H;j++){
   V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
   int i=j*W,last=i+W;
-  if(lean&&W>4){
+  if((lean||adaptive)&&W>4){
    pix[i]=sample(i,r);i++;r=r+step;
    for(;i+1<last;i+=2,r=r+step+step){
     U x=pix[i-1],y=sample(i+1,r+step);
@@ -808,7 +911,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  if(mode!=1)draw(carStart,carEnd,true,mode==2);
  draw(dynStart,glassEnd>dynStart?glassEnd:count,false);
  glassPass=false;
- if(!lean){
+ if(!lean&&!adaptive){
   // Smooth high-contrast triangle boundaries without blurring the whole frame.
   for(int i=W+1;i<w*h-W-1;i++){
    U a=pix[i],b=pix[i+1],c=pix[i+W];int l=(a>>8)&255;
@@ -820,3 +923,50 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
 }
 extern "C" int materialAt(int x,int y){int p=y*W+x;return dep[p]?tris[owner[p]].mat:-1;}
 extern "C" float visibleSun(){return sunVis;}
+
+// Film and wheel displacement share the same drainage data as the tire model.
+// Keep the road test and sampling in the rasterizer, avoiding per-pixel JS calls.
+static unsigned char wetMap[256*256],tracks[384*384];
+extern "C" unsigned char *drainage(){return wetMap;}
+extern "C" unsigned char *trackFilm(){return tracks;}
+static inline float filmLevel(float x,float z){
+ float u=x*4,v=z*4;
+ int i=__builtin_floorf(u),j=__builtin_floorf(v);
+ float s=u-i,t=v-j;
+ int a=(j&255)*256,b=((j+1)&255)*256,l=i&255,r=(i+1)&255;
+ return ((1-t)*((1-s)*wetMap[a+l]+s*wetMap[a+r])+t*((1-s)*wetMap[b+l]+s*wetMap[b+r]))/255.f;
+}
+extern "C" void dampRoad(int concrete,int useTracks,float amount,int storm){
+ float height=eye.y-ground(eye.z);
+ int start=hi(0,L-F*sp/hi(.01f,cp)+height*F/66);
+ constexpr int asphalt=256|131072;
+ auto mat=[](int i){return dep[i]?tris[owner[i]].mat:-1;};
+ for(int j=start;j<H-3;j++){
+  float v=(L-j)/F,t=height/(sp-v*cp);
+  if(t<.15f||t>69)continue;
+  float q=t*(cp+v*sp),dx=cy*t/F,dz=-sy*t/F;
+  float px=eye.x+sy*q-dx*K,pz=eye.z+cy*q-dz*K;
+  float range=amount*sat((66-t)*.032f);
+  int smudge=W*(t<12?3:1);
+  for(int i=0;i<W;i+=8){
+   int n=j*W+i,m=mat(n),end=lo(i+8,W);
+   bool curb=m==concrete;
+   if(!curb&&(m<0||(m&asphalt)!=asphalt))continue;
+   if(mat(n+end-i-1)!=m||mat(n+(end-i)/2)!=m)continue;
+   float water=filmLevel(px+dx*i,pz+dz*i);
+   float slope=(filmLevel(px+dx*end,pz+dz*end)-water)/(end-i);
+   float blend=(!curb&&mat(n+smudge)==m)?range*.29f:0;
+   for(int a=i;a<end;a++,n++,water+=slope){
+    if(mat(n)!=m)continue;
+    float depth=sat((water-.32f)*2.02f+(storm?.16f:0));
+    float gain=1+range*(curb?-.12f-depth*.27f:-.24f+.26f*depth);
+    if(!curb&&t<26&&useTracks){
+     int k=192+(px+dx*a-car.x)*12,l=192+(pz+dz*a-car.z)*12;
+     if(U(k)<384&&U(l)<384)
+      gain*=1-.18f*(tracks[l*384+k]/255.f)*sat((192-hi(absf(k-192),absf(l-192)))/48.f);
+    }
+    pix[n]=rgb(mix(un(pix[n]),un(pix[n+smudge]),blend*(1-depth))*gain+V{.5f,.5f,.5f});
+   }
+  }
+ }
+}

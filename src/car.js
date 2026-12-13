@@ -41,6 +41,9 @@ const hides=[0,0x333845,0x9b2836,0xe9dfcd,0x94582b]
 const seams=[0xf19359,0x86d7f2,0xffb0a2,0xb59777,0xfacd9b]
 const inlays=[0xe49054,0x66def5,0xff5c55,0xf9eac6,0xffca65]
 const alloys=[0xd5d6dc,0x474550,0xe0b16d,0xeffaff]
+// Shared millimetre sections from tools/forge_wheels.py. Each face stores
+// three vertex indices and a bevel finish. No model parsing during a drive.
+const wheelForgings=[[5,1,[-20,1,53,-4,1,53,2,5,53,2,9,52,-4,17,50,-1,22,48,-20,22,48,-11,2,95,5,2,95,11,6,95,10,12,94,3,23,92,6,29,91,-13,29,91,-3,20,149,13,20,149,18,23,148,17,29,147,8,38,145,10,43,144,-9,43,144,-1,60,220,15,60,220,20,62,219,19,66,218,12,73,216,14,77,215,-5,77,215,-8,90,265,8,90,265,14,93,264,14,99,262,8,108,258,11,114,256,-8,114,256],[1,7,0,1,2,8,1,4,2,10,9,3,3,11,10,2,4,12,11,3,5,13,12,0,0,13,6,0,8,14,7,1,9,15,8,4,10,16,9,3,11,17,10,2,12,18,11,3,12,20,19,0,13,14,20,0,15,21,14,1,16,22,15,4,17,23,16,3,18,24,17,2,19,25,18,3,19,27,26,0,20,21,27,0,21,29,28,1,23,29,22,4,24,30,23,3,25,31,24,2,26,32,25,3,27,33,26,0,27,28,34,0,1,0,4,0,29,31,32,0,1,8,7,1,2,9,8,4,2,3,10,3,3,4,11,2,4,5,12,3,5,6,13,0,0,7,13,0,8,15,14,1,9,16,15,4,10,17,16,3,11,18,17,2,12,19,18,3,12,13,20,0,13,7,14,0,15,22,21,1,16,23,22,4,17,24,23,3,18,25,24,2,19,26,25,3,19,20,27,0,20,14,21,0,21,22,29,1,23,30,29,4,24,31,30,3,25,32,31,2,26,33,32,3,27,34,33,0,27,21,28,0,0,6,4,0,6,5,4,0,4,3,1,0,3,2,1,0,34,28,32,0,28,29,32,0,29,30,31,0,32,33,34,0]],[9,0,[-20,-13,51,-4,-13,51,2,-9,52,1,-3,53,-6,7,52,-3,13,51,-22,13,51,-12,-17,92,4,-17,92,9,-10,93,8,1,94,-1,19,92,1,29,89,-18,29,89,-3,-2,156,13,-2,156,18,8,156,15,24,154,5,49,148,6,63,143,-13,63,143,0,42,228,16,42,228,21,52,226,18,68,222,8,94,212,9,108,205,-10,108,205,-6,73,270,10,73,270,15,82,268,14,97,263,7,121,253,9,135,246,-10,135,246],[1,7,0,1,2,8,1,4,3,9,2,3,4,10,3,1,5,11,4,2,5,13,12,0,6,7,13,0,8,14,7,1,9,15,8,4,10,16,9,3,11,17,10,1,12,18,11,2,12,20,19,0,13,14,20,0,15,21,14,1,16,22,15,4,17,23,16,3,18,24,17,1,19,25,18,2,19,27,26,0,20,21,27,0,21,29,28,1,23,29,22,4,24,30,23,3,25,31,24,1,26,32,25,2,27,33,26,0,27,28,34,0,1,0,4,0,32,33,34,0,1,8,7,1,2,9,8,4,3,10,9,3,4,11,10,1,5,12,11,2,5,6,13,0,6,0,7,0,8,15,14,1,9,16,15,4,10,17,16,3,11,18,17,1,12,19,18,2,12,13,20,0,13,7,14,0,15,22,21,1,16,23,22,4,17,24,23,3,18,25,24,1,19,26,25,2,19,20,27,0,20,14,21,0,21,22,29,1,23,30,29,4,24,31,30,3,25,32,31,1,26,33,32,2,27,34,33,0,27,21,28,0,0,6,4,0,6,5,4,0,4,3,1,0,3,2,1,0,34,28,32,0,28,29,30,0,32,28,31,0,30,31,28,0]]]
 function wheel(x,z,s,r=.363){
  let y=r,M=plastic|4194304,k=r/.363
  function pt(q,u,v){return [x+u*s,y+k*v*sin(q),z+k*v*cos(q)]}
@@ -54,18 +57,40 @@ function wheel(x,z,s,r=.363){
   }
   quad(pt(a,-.054,.219),pt(b,-.054,.219),pt(b,-.054,.093),pt(a,-.054,.093),shadeColor(0x8c8981,.7+.21*cos(a)),M)
   if(i%2)quad(pt(a,-.055,.362),pt(a+.038,-.055,.362),pt(a+.078,-.204,.364),pt(a+.038,-.204,.364),black,M)
-  if(i>=20&&i<=27)quad(pt(a,-.034,.234),pt(b,-.034,.234),pt(b,-.035,.15),pt(a,-.035,.15),0xe83d16,M)
+  // Machined rotor lip and two staggered rings of drilled recesses.
+  quad(pt(a,-.054,.219),pt(b,-.054,.219),pt(b,-.059,.227),pt(a,-.059,.227),0x454445,M)
+  if(i%2===0)for(let j=0;j<2;j++){
+   let q=a+j*.104,d=.16+j*.035
+   quad(pt(q,-.052,d),pt(q+.043,-.052,d+.003),pt(q+.03,-.052,d+.011),pt(q-.013,-.052,d+.008),0x29282d,M)
+  }
  }
- for(let j=0;j<5;j++){
-  let a=tau*j/5+.24
-  for(let u of [-1,1]){
-   function spoke(t,r,d){return pt(a+u*t,d,r)}
-   quad(spoke(0,.05,-.005),spoke(.237,.281,.015),spoke(.328,.281,.01),spoke(.37,.061,-.007),shadeColor(alloys[alloy],.32),M)
-   quad(spoke(.055,.05,-.003),spoke(.234,.276,.016),spoke(.27,.276,.018),spoke(.206,.058,.003),shadeColor(alloys[alloy],.72+.26*sin(a)),M)
+ // Separate stationary caliper behind the machined spokes.
+ const clampMat=M|1048576
+ const ceramic=buildID===3||buildID===12?0xe9b73d:0xba2c24
+ for(let j=0;j<10;j++){
+  let a=2.73+.085*j,b=a+.085
+  quad(pt(a,-.043,.155),pt(b,-.043,.155),pt(b,-.043,.232),pt(a,-.043,.232),shadeColor(ceramic,.83+.19*sin(a*3)),clampMat)
+  quad(pt(a,-.043,.232),pt(b,-.043,.232),pt(b,-.093,.232),pt(a,-.093,.232),0x702620,clampMat)
+ }
+ for(let a of [2.87,3.42])oval(...pt(a,-.042,.195),.003,.01,.01,0x2b2b2e,7,4,clampMat)
+ const [count,split,v,faces]=wheelForgings[models[buildID].ev?1:0]
+ const finishes=[.16,.35,.62,.93,1.23].map(g=>shadeColor(alloys[alloy],g))
+ for(let j=0;j<count;j++){
+  let a=tau*j/count+.24,A=cos(a),B=sin(a)
+  for(let sign of split?[-1,1]:[1]){
+   let vertices=[]
+   for(let i=0;i<v.length;i+=3){
+    let u=v[i+1]*sign,d=v[i+2]
+    vertices.push([x+.001*s*v[i],y+.001*k*(A*u+B*d),z+.001*k*(A*d-B*u)])
+   }
+   for(let i=0;i<faces.length;i+=4){
+    tri(vertices[faces[i]],vertices[faces[i+1]],vertices[faces[i+2]],finishes[faces[i+3]],M)
+   }
   }
  }
  for(let j=0;j<24;j++){
   let a=tau*j/24,b=a+tau/24
+  quad(pt(a,-.054,.094),pt(b,-.054,.094),pt(b,-.028,.071),pt(a,-.028,.071),shadeColor(0x41424a,.76+.21*sin(a)),M)
   quad(pt(a,.006,.073),pt(b,.006,.073),pt(b,.025,.047),pt(a,.025,.047),dark(silver,.46+.23*sin(a)),M)
   tri(pt(a,.026,.047),pt(b,.026,.047),pt(a,.03,0),0x14161e,M)
  }
@@ -417,14 +442,37 @@ function alternative(suv){
  }
 }
 const hideGrain=texture(8,(b,n)=>{
- let r=randomStream(484)
- for(let j=0;j<n;j++)for(let i=0;i<n;i+=2){
-  let v=round(174+r()*78);b.fillStyle='rgb('+v+','+v+','+v+')';b.fillRect(i,j,2,1)
- }
- for(let i=0;i<32;i++)for(let j=0;j<32;j++){
-  b.fillStyle='#0005';b.beginPath();b.arc(i*8+j%2*4,8*j,1.7,0,tau);b.fill()
- }
+ // Fine pebbled leather with a shaded leading edge on each perforation.
+ let R=randomStream(484),[fine,lump]=grainFields(n,385,[84,23])
+ noise(b,n,(x,y)=>{
+  let t=(x+4*((y>>3)&1))%8-4,u=(y%8)-4,d=t*t+u*u
+  let v=203+R()*17+14*lump(x,y)+29*(fine(x,y)-fine((x+1)&255,(y+1)&255))
+  if(d<3)v*=.37
+  else if(d<7)v+=u>0?23:-29
+  return [v,v,v]
+ })
 })
+const dashWalnut=texture(8,(b,n)=>{
+ let R=randomStream(91)
+ noise(b,n,(x,y)=>{
+  let p=y+sin(x*tau/n)*.91+sin(2*x*tau/n+y*.11)*.37
+  let light=sin(p*2.18)+.8*cos(p*1.04)+.58*sin(p*.23)+.3*sin(p*9)+R()
+  return [139+light*12,87+light*10,52+light*7]
+ })
+})
+// Rounded metal lips, recesses and switch surrounds. Use a ring, leaving
+// the center open for the live display or the actual switch hardware.
+function cabinLip(x,y,z,w,h,r,d,c,m=plastic){
+ function corner(j,k){
+  let t=floor(j/6)%4,a=t*PI/2+(j%6)*PI/10
+  return [x+(t===0||t===3?1:-1)*(w/2-r)+(r-k)*cos(a),
+          y+(t<2?1:-1)*(h/2-r)+(r-k)*sin(a),z-k*.46]
+ }
+ for(let j=0;j<24;j++){
+  let k=(j+1)%24
+  quad(corner(j,0),corner(k,0),corner(k,d),corner(j,d),shadeColor(c,.68+.26*sin(j*PI/12)+.16*sin(j*PI/3)),m)
+ }
+}
 // One live 512 px instrument texture split into the binnacle and nav display.
 const panelTex=texture(9,(b,n)=>{b.fillStyle='#111722';b.fillRect(0,0,n,n)})
 let panelStamp=-9,panelSerial=0
@@ -432,6 +480,94 @@ function panel(x,y,z,w,h,t,b){
  let a=[x-w/2,y+h,z],c=[x+w/2,y,z],M=panelTex|plastic|2097152
  tri(a,[x+w/2,y+h,z],c,W,M,.002,t,.998,t,.998,b)
  tri(a,c,[x-w/2,y,z],W,M,.002,t,.998,b,.002,b)
+}
+// The upper half of the live atlas is the instrument cluster. Use a real
+// needle angle, individual graduations and a dimmable glass layer.
+function clusterFace(b,mph,gear,load,accent,ev){
+ let v=models[vehicle],classic=v.style==='classic',track=v.style==='hyper'||v.style==='track'
+ let dark=climate>=5||interiorZone(x,z)
+ let muted=dark?'#8b9aa9':'#acbcc7',white=dark?'#e0e8f4':'#f5fbff'
+ const text=(str,x,y,color,size,maxWidth=500)=>{
+  b.font='bold '+size+'px Arial';b.textAlign='center';b.fillStyle=color;b.fillText(str,x,y,maxWidth)
+ }
+ const arc=(x,y,r,a,d,c,w)=>{
+  b.strokeStyle=c;b.lineWidth=w;b.beginPath();b.arc(x,y,r,a,d);b.stroke()
+ }
+ const gauge=(x,y,r,fill,units,span,divisions,hand)=>{
+  let start=.776*PI,sweep=1.448*PI
+  let face=b.createRadialGradient(x,y,r*.15,x,y,r)
+  face.addColorStop(0,'#17222b');face.addColorStop(.77,'#090e14');face.addColorStop(1,'#253443')
+  b.fillStyle=face;b.beginPath();b.arc(x,y,r,0,tau);b.fill()
+  arc(x,y,r+4,0,tau,'#0b0d10',7)
+  arc(x,y,r+3,0,tau,classic?'#a29c8f':'#53616e',3)
+  arc(x,y,r+3,3.23,5.4,'#dfdfdb',2)
+  arc(x,y,r-5,start,start+sweep,'#404b54',5)
+  arc(x,y,r-5,start,start+sweep*fill,accent,5)
+  if(units==='RPM')arc(x,y,r-5,start+sweep*.825,start+sweep,'#fa5242',5)
+  for(let j=0;j<=divisions*5;j++){
+   let a=start+sweep*j/(divisions*5),main=j%5===0
+   arc(x,y,r-(main?16:13),a-.012,a+.012,white,main?13:6)
+   if(main)text(round(j*span/(divisions*5)),x+cos(a)*(r-32),y+sin(a)*(r-32)+5,muted,14)
+  }
+  if(hand){
+   b.save();b.translate(x,y);b.rotate(start+fill*sweep)
+   b.beginPath();b.moveTo(-13,-3.1);b.lineTo(r-9,0);b.lineTo(-13,3.1);b.fillStyle='#ff614e';b.fill();b.restore()
+   arc(x,y,6,0,tau,'#807c73',4)
+  }
+  text(units,x,y+r*.68,muted,14)
+ }
+ let vel=km?round(abs(speed)*3.6):mph,unit=km?'KM/H':'MPH'
+ let bg=b.createLinearGradient(0,0,0,222)
+ bg.addColorStop(0,'#040608');bg.addColorStop(.44,dark?'#0a151e':'#1a2631');bg.addColorStop(1,'#04070b')
+ b.fillStyle=bg;b.fillRect(0,0,512,225)
+ if(classic){
+  gauge(121,113,91,load,'RPM',8,8,true)
+  gauge(391,113,91,min(1,vel/(km?300:180)),unit,km?300:180,6,true)
+  text(gear,256,84,accent,30)
+  text(vel,256,133,white,40)
+  text(unit,256,159,muted,15)
+ }else{
+  if(ev||track){
+   let gas=keys.w?1:pad.acc
+   let power=ev?launch?1:clamp(gas*(.95-.28*min(1,abs(speed)/105)),0,1):load
+   let regen=ev?min(1,brakePressure+.09*(1-gas)*min(1,mph/20)):0
+   let first=ev?7:0
+   for(let i=0;i<40;i++){
+    let y=27+14*((i-20)/20)**2
+    b.fillStyle=i<first?i>=first-round(first*regen)?'#68f0a3':'#304344':
+     i-first<(40-first)*power?i>34&&!ev?'#ff6041':accent:'#374349'
+    b.fillRect(56+i*10,y,8,13)
+   }
+   text(ev?'REGEN':'RPM',86,23,muted,14)
+   text(ev?'POWER':'× 1000',414,23,muted,14)
+   text(vel,256,133,white,83)
+   text(unit,256,162,muted,19)
+  }else{
+   gauge(256,113,99,load,'RPM',8,8,false)
+   text(vel,256,133,white,59)
+   text(unit,256,153,muted,15)
+  }
+  text(gear,104,125,accent,46)
+  text(manual&&!ev?'MANUAL':ev?'DRIVE':'AUTO',104,149,muted,14)
+  text(['STREET','SPORT','DRIFT'][handling],407,108,accent,19,107)
+  text(launch?'BOOST':brakeCycle?'ABS':gasBrake?'BRAKE':rain&&!interiorZone(x,z)?'WET':'READY',407,134,brakeCycle?'#ffbe69':muted,16)
+  // Real tire utilization and remaining gas pressure.
+  for(let j=0;j<10;j++){
+   b.fillStyle=j<wheelUse*10?(j>7?'#ff9463':accent):'#2b3640'
+   b.fillRect(365+8.75*j,151,7,4)
+  }
+  if(boostMode)text('GAS  '+round(pressure*100)+'%',106,194,gasBrake?'#ff9867':muted,15)
+  if(damage>.01)text('BODY  '+round(100*(1-damage))+'%',405,194,'#efa36e',15)
+  else if(headlight()){
+   arc(402,188,7,-PI/2,PI/2,'#83ecaf',2)
+   b.fillStyle='#83ecaf';b.fillRect(401,181,2,14)
+   for(let j=-1;j<=1;j++)b.fillRect(389,187+j*4,9,1.6)
+  }
+ }
+ if(turnSwitch&&clock%.72<.36)text(turnSwitch===1?'▶':'◀',turnSwitch===1?478:34,115,'#72ff9f',21)
+ let sheen=b.createLinearGradient(0,0,212,191)
+ sheen.addColorStop(0,'#dbedf11c');sheen.addColorStop(.56,'#bfdfea05');sheen.addColorStop(.57,'#b3d0ef00')
+ b.fillStyle=sheen;b.fillRect(0,0,512,224)
 }
 function dashUpdate(){
  if(cam!==2||!dirty&&clock-panelStamp<.032)return
@@ -441,23 +577,8 @@ function dashUpdate(){
  let load=ev?min(1,abs(speed)/95+(launch?.55:.04)):mph===0?.09:gear==='R'?.15+mph/29:gearRPM(abs(speed))
  let accent=ev?'#66ecff':handling===2?'#ff7051':'#ffc16d'
  b.setTransform(1,0,0,1,0,0)
- let g=b.createLinearGradient(0,0,0,213);g.addColorStop(0,'#172535');g.addColorStop(.74,'#080d18');g.addColorStop(1,'#18212c')
- b.fillStyle=g;b.fillRect(0,0,512,512)
- const text=(str,x,y,color,size)=>{b.font='bold '+size+'px Arial';b.textAlign='center';b.fillStyle=color;b.fillText(str,x,y)}
- b.save();b.translate(256,202);b.scale(1,.826)
- const arco=(a,d,r,c,w)=>{b.strokeStyle=c;b.lineWidth=w;b.beginPath();b.arc(0,0,r,PI+.204+2.734*a,PI+.204+2.734*d);b.stroke()}
- arco(0,1,202,'#40515f',9);arco(.82,1,202,'#e7433e',9);arco(0,load,202,accent,10)
- for(let i=0;i<=64;i++){
-  let a=i/64,u=PI+.204+2.734*a
-  arco(a,a+.005,184,i>=54?'#ff7361':'#f0f6ff',i%8===0?20:8)
-  if(i%8===0&&(!ev||i%16===0))text(ev?round(100*a):i/8,155*cos(u),155*sin(u)+9,'#dde8ed',21)
- }
- b.restore()
- text(km?round(abs(speed)*3.6):mph,256,139,'#fff',69);text(km?'KM/H':'MPH',256,165,'#c3cedf',18)
- text(gear,154,153,accent,29)
- text(['STREET','SPORT','DRIFT'][handling],371,155,accent,17)
- text(boostMode?'GAS '+round(pressure*100)+'%':'ABS',98,209,gasBrake?'#ff9252':'#bbdcee',16)
- text(damage>0?'BODY '+round((1-damage)*100)+'%':'READY',411,209,'#80f2cf',16)
+ clusterFace(b,mph,gear,load,accent,ev)
+ const text=(str,x,y,color,size,width=500)=>{b.font='bold '+size+'px Arial';b.textAlign='center';b.fillStyle=color;b.fillText(str,x,y,width)}
  b.save();b.beginPath();b.rect(0,225,512,287);b.clip()
  b.fillStyle='#142737';b.fillRect(0,220,512,292)
  b.translate(262,390);b.rotate(-yaw);b.scale(.96,-.96);b.translate(-x,-z)
@@ -469,12 +590,29 @@ function dashUpdate(){
   if(abs(x-X)>265||abs(z-Z)>265)continue
   b.moveTo(X-(H?42:0),Z-(H?0:42));b.lineTo(X+(H?42:0),Z+(H?0:42))
  }
- b.stroke();pathMap(b,.56)
+ b.stroke()
+ // Draw real building footprints around the current block.
+ if(!endless&&z<178&&z> -598&&abs(x)<514){
+  b.fillStyle='#35404b'
+  for(let i=-6;i<6;i++)for(let j=-7;j<2;j++){
+   let u=84*i+42,r=84*j+42
+   if(abs(x-u)>297||abs(z-r)>235)continue
+   if(parks.some(k=>k[0]===u&&k[1]===r)){
+    b.fillStyle='#375b52';b.fillRect(u-31,r-31,62,62);b.fillStyle='#35404b';continue
+   }
+   for(let f of [-1,1])for(let l of [-1,1])b.fillRect(u+f*15-13,r+l*15-13,26,26)
+  }
+ }
+ pathMap(b,.56)
  b.restore()
  b.fillStyle='#0e151eee';b.fillRect(0,225,512,48);b.fillRect(0,470,512,42)
- text((onHighway(x,z)?district(x,z):$('district').textContent).toUpperCase(),139,257,'#f4f5ff',22)
- text(destination?$('remaining').textContent:conditions[climate].toUpperCase(),407,257,accent,22)
- text('22.0°      /      AUTO       •       A/C       /       22.0°',256,499,'#cef5ff',21)
+ text((onHighway(x,z)?district(x,z):$('district').textContent).toUpperCase(),142,257,'#f4f5ff',21,248)
+ text(destination?$('remaining').textContent:conditions[climate].toUpperCase(),401,257,accent,21,190)
+ text('22.0°',61,499,'#dae1ec',20)
+ text('AUTO    •    A/C',256,499,'#a5bfcd',17)
+ text('22.0°',449,499,'#dae1ec',20)
+ b.fillStyle='#111a24db';b.beginPath();b.arc(466,310,24,0,tau);b.fill()
+ text(['N','NE','E','SE','S','SW','W','NW'][(round(yaw*4/PI)%8+8)%8],466,317,'#f0f9ff',18)
  b.beginPath();b.moveTo(262,359);b.lineTo(282,402);b.lineTo(262,394);b.lineTo(242,402);b.closePath()
  b.lineWidth=4;b.strokeStyle='white';b.stroke();b.fillStyle='#ff9225';b.fill()
  if(!hardware){new Uint8Array(E.memory.buffer,E.surface(panelTex),512*512*4).set(b.getImageData(0,0,512,512).data);E.mip(panelTex)}
@@ -491,11 +629,14 @@ function rearview(){
  front(X,Y-.0186,Z,.139,.0372,W,plastic|524288)
 }
 const buttons=texture(8,(b,n)=>{
- b.fillStyle='#14171e';b.fillRect(0,0,n,n)
- b.fillStyle='#bcbfc3';b.font='bold 49px Arial';b.textAlign='center'
- b.fillText('−     +',128,66);b.fillText('◀   ▶',128,211)
- b.fillStyle='#414550';b.fillRect(2,92,252,42)
- for(let i=0;i<33;i++){b.fillStyle='#a9aba7';b.fillRect(3+i*8,91,2,41)}
+ let g=b.createLinearGradient(0,0,0,n)
+ g.addColorStop(0,'#252932');g.addColorStop(.35,'#090a0d');g.addColorStop(.57,'#191c20');g.addColorStop(1,'#08090c')
+ b.fillStyle=g;b.fillRect(0,0,n,n)
+ b.fillStyle='#d6d7d4';b.font='bold 37px Arial';b.textAlign='center'
+ b.fillText('−      +',128,58);b.font='bold 31px Arial';b.fillText('◀     ▶',128,222)
+ b.fillStyle='#040508';b.fillRect(5,82,246,87)
+ b.fillStyle='#66686d';b.fillRect(5,82,246,3)
+ b.fillStyle='#e2dfd6';b.fillRect(52,120,15,6);b.fillRect(187,120,15,6)
 })
 const weave=texture(8,(b,n)=>{
  const R=randomStream(268)
@@ -519,6 +660,9 @@ const hub=texture(9,(b,n)=>{
 function cockpit(x,skin,ev){
  skin=0x393942
  const spinMat=plastic|8388608
+ const classic=buildID===6,performanceCar=[8,11,12,13,14,15].includes(buildID)
+ const fasciaTex=classic||upholstery===4?dashWalnut:weave
+ const bright=classic?0xc4b395:0xb6bdc2
  const strip=upholstery?shadeColor(hides[upholstery],.54):0x242832,accent=upholstery?inlays[upholstery]:ev?0x64d9fa:0xffb34f
  const badge=buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
  // Curved, double-stitched dash and stitched steering wheel.
@@ -535,8 +679,9 @@ function cockpit(x,skin,ev){
   ribbon(-.003,-.014,.496,.486,0x191a21)
   ribbon(-.014,-.15,.486,.498,0x0a0b10)
   ribbon(-.15,-.157,.498,.497,seams[upholstery])
-  ribbon(-.157,-.19,.497,.522,0x474955,plastic|weave)
+  ribbon(-.157,-.19,.497,.522,fasciaTex===dashWalnut?0xeeeeee:0x474955,plastic|fasciaTex)
   ribbon(-.149,-.146,.495,.496,accent)
+  ribbon(-.142,-.139,.495,.495,shadeColor(accent,.29))
   let [u,H]=row[i-1],[v,J]=row[i]
   if(i%2)line([u,H-.001,.514],[v,J-.001,.514],.00089,seams[upholstery],plastic)
   ribbon(-.004,-.005,.502,.502,seams[upholstery])
@@ -546,6 +691,16 @@ function cockpit(x,skin,ev){
  front(x,.84,.463,.343,.159,0x626976,plastic)
  front(x,.842,.461,.34,.155,0x05080c,plastic)
  panel(x,.845,.459,.334,.149,.002,.43)
+ cabinLip(x,.9195,.458,.35,.166,.017,.005,bright)
+ cabinLip(x,.9195,.455,.34,.156,.013,.003,0x343b42)
+ // Small hood, line of stitching and deep overhang above the instruments.
+ for(let i=0;i<36;i++){
+  let q=j=>[x+(j-18)*.0098,.999+.011*(1-((j-18)/18)**4),.448-.021*sin(j*PI/36)]
+  let l=q(i),r=q(i+1)
+  quad(l,r,[r[0],r[1]-.009,r[2]+.002],[l[0],l[1]-.009,l[2]+.002],0x141820,plastic)
+  quad(l,r,[r[0],r[1]+.003,.52],[l[0],l[1]+.003,.52],0x262934,plastic|hideGrain)
+  if(i%2)line(l,r,.00064,seams[upholstery],plastic)
+ }
  for(let s of [-1,1]){
   let a=x+s*.211
   front(a,.805,.446,.068,.113,0x4a505a,plastic)
@@ -555,6 +710,7 @@ function cockpit(x,skin,ev){
    front(a,.823+i*.013,.436,.056,.001,0x828794,plastic)
   }
   front(a,.862,.43,.023,.006,0xb8aa91,plastic)
+  cabinLip(a,.861,.433,.071,.116,.009,.003,bright)
   let edge=x+s*.173
   rod([edge,.843,.47],[edge,.989,.47],.003,.003,0xb0b4b9,12,plastic)
 
@@ -565,11 +721,16 @@ function cockpit(x,skin,ev){
   front(.018,y1,.442+.1*(x1-.307),x1,y2,c,plastic)
  }
  panel(.018,.814,.44,.295,.18,.442,.998)
+ cabinLip(.018,.895,.439,.316,.222,.013,.0039,bright)
+ cabinLip(.018,.904,.439,.302,.187,.009,.003,0x1f252e)
  for(let j=0;j<7;j++){
   let u=-.082+j*.033
   front(u,.791,.437,.031,.018,0x303640,plastic)
   front(u,.792,.436,.03,.014,0x161b22,plastic)
-  front(u,.8,.435,.012,.0019,j===3?0xff5547:0xd2d5db,plastic)
+  if(j===3){
+   let t=[u,.805,.435],a=[u-.006,.795,.435],c=[u+.006,.795,.435]
+   line(t,a,.0009,0xff5239,plastic);line(a,c,.0009,0xff5239,plastic);line(c,t,.0009,0xff5239,plastic)
+  }else front(u,.8,.435,.012,.0019,0xd2d5db,plastic)
  }
  for(let j of [-1,1]){
   let a=.018+.134*j
@@ -600,7 +761,21 @@ function cockpit(x,skin,ev){
   rod([u,.733,.364],[u,.733,.358],.024,.023,0x10121a,28,plastic)
   front(u,.745,.355,.002,.009,accent,plastic)
  }
- front(0,.76,.426,1.661,.024,0x292934,plastic|weave,7,1)
+ front(0,.76,.426,1.661,.024,fasciaTex===dashWalnut?W:0x292934,plastic|fasciaTex,7,1)
+ for(let s of [-1,1]){
+  let p=s*.753
+  // Door pockets, window seal, inset pulls, brushed upper edge and armrest.
+  side(p,.599,.194,.706,.262,strip,plastic|hideGrain,3.4,1)
+  side(p-s*.002,.79,.216,.659,.042,classic?W:0x565d68,plastic|fasciaTex,5,1)
+  side(p-s*.004,.831,.217,.66,.004,bright,plastic)
+  side(p-s*.005,.783,.215,.66,.003,accent,plastic)
+  box(p-s*.017,.697,.247,.034,.061,.171,0x10131c,plastic)
+  rod([p-.034*s,.715,.173],[p-.055*s,.748,.294],.009,.012,bright,12,plastic)
+  rod([p-.055*s,.748,.294],[p-.013*s,.75,.331],.012,.013,bright,12,plastic)
+  oval(p-.031*s,.614,.155,.068,.044,.295,strip,14,7,plastic|hideGrain)
+  box(p-.039*s,.646,.24,.056,.014,.143,0x171921,plastic)
+  for(let i of [-1,1])front(p-s*.039,.654,.24+i*.024,.042,.006,bright,plastic)
+ }
  front(-.43,.786,.425,.539,.002,accent,plastic)
  for(let s of [-1,1]){
   box(.833*s,.559,.265,.13,.341,.493,strip||0x1b1d27,plastic|hideGrain)
@@ -611,22 +786,34 @@ function cockpit(x,skin,ev){
   let a=x+s*.146
   oval(a,.922,.437,.027,.068,.011,0x9f9c93,15,9,plastic)
   rod([x+s*.041,.917,.382],[a,.914,.391],.033,.019,0x37383c,12,spinMat)
-  front(x+s*.094,.89,.359,.066,.053,W,buttons|spinMat)
+  let k=x+s*.094
+  front(k,.89,.359,.066,.053,W,buttons|spinMat)
+  cabinLip(k,.9165,.357,.073,.059,.008,.0038,bright,spinMat)
+  rod([k-.014,.917,.357],[k+.014,.917,.357],.006,.006,0xa4a6ad,14,spinMat)
+  for(let i=-6;i<=6;i++)front(k+i*.002,.913,.3506,.0008,.008,0x494a50,spinMat)
+  let rear=x+s*.126
+  front(rear,.949,.424,.017,.021,0x32363c,plastic)
+  front(rear,.959,.423,.01,.0015,0xdbdbdc,plastic)
+  if(s>0)front(rear,.955,.423,.0015,.01,0xdbdbdc,plastic)
  }
  let tube=(a,q)=>{
   let v=sin(a),u=cos(a),rr=.018+.004*(abs(u)**6),r=.166+rr*cos(q)
-  let y=r*v*(1-.116*max(0,-v)**7)
+  let y=r*v*(1-(classic?0:performanceCar?.179:.104)*max(0,-v)**7)
   return [x+r*u,.919+y,.382+.26*y+rr*sin(q)]
  }
  for(let j=0;j<160;j++){
   let a=j*tau/160,b=(j+1)*tau/160
   for(let k=0;k<22;k++){
    let u=k*tau/22,v=(k+1)*tau/22
-   let c=j>=39&&j<42?(ev?0x69dfed:0xf29b44):0x34363c
+   let c=j>=39&&j<42&&!classic?(ev?0x69dfed:accent):classic&&abs(sin(a))>.62?0x995932:0x303239
    let bright=.64+.34*cos(u)*sin(a)-.28*sin(u)+.16*sin(2*u)+.54*max(0,cos(u+1.1))**16*(.6+.4*sin(a))
    quad(tube(a,u),tube(b,u),tube(b,v),tube(a,v),shadeColor(c,bright),spinMat|hideGrain,.236,.152)
   }
-  if(j%2===0)line(tube(a,4.16),tube(b,4.16),.00096,0xd19368,spinMat)
+  if(j%2===0){
+   let st=classic?0xd6b992:seams[upholstery]
+   line(tube(a,4.05),tube(b,4.24),.00071,st,spinMat)
+   line(tube(a,3.88),tube(b,3.74),.0006,st,spinMat)
+  }
  }
  oval(x,.911,.359,.073,.063,.032,0x28292d,44,22,spinMat)
  for(let j=0;j<96;j++){
@@ -641,6 +828,7 @@ function cockpit(x,skin,ev){
   quad([x+.011*s,.86,.351],[x+.043*s,.868,.357],[x+.07*s,.776,.338],[x+.032*s,.767,.334],0x717584,spinMat|weave)
   line([x+.042*s,.867,.348],[x+.067*s,.776,.33],.0022,silver,spinMat)
  }
+ cabinLip(x,.9135,.324,.075,.018,.004,.0015,bright,spinMat)
  front(x,.907,.324,.07,.013,W,badge|spinMat)
  // Fingers wrap the rim. Hands stay locked to it during turn-in.
  for(let s of [-1,1]){

@@ -16,7 +16,7 @@ function closestRoad(X,Z,all=false){
 }
 function paved(X,Z){
  if(!onHighway(X,Z))return true
- if(poiPaved(X,Z)||inAlley(X,Z)||abs(X)>=1492&&abs(X)<1598&&pierStops.some(t=>abs(Z-t)<7))return true
+ if(abs(X-940)<27&&abs(Z-2099)<18.5||poiPaved(X,Z)||inAlley(X,Z)||abs(X)>=1492&&abs(X)<1598&&pierStops.some(t=>abs(Z-t)<7))return true
  if(depots.some(b=>abs(X-b.x)<25&&abs(Z-b.z)<24||abs(X-b.x)<8&&abs(Z-b.z+24)<6.1))return true
  const {s,d}=closestRoad(X,Z)
  return s&&d<s.half+.2
@@ -71,6 +71,7 @@ function layout(){
  highway('Summit Road',5.3,[[-887,3240],[-733,3060],[-510,3120],[-228,3030],[0,3220],[294,3120],[500,2810]],true)
  highway('Park Loop',5.6,[[760,2140],[790,2350],[925,2430],[1120,2390],[1250,2400]],true)
  highway('Sequoia Road',5.5,[[-1230,1590],[-1060,1680],[-878,1650],[-756,1560],[-555,1660]],true)
+ highway('Heron Falls',4.9,[[940,2140],[940,2099]])
  // Main street, the station and short village blocks.
  for(let z of [1980,2360])highway('Willow Street',6,[[420,z],[600,z],[760,z]])
  highway('Market Street',5.7,[[600,1980],[600,2140],[600,2360]])
@@ -153,7 +154,7 @@ function causeway(){
  }
 }
 const wayBoards=new Map()
-function guide(x,z,angle,text,sub,code='01'){
+function highwayPanel(text,sub,code){
  let key=text+sub
  if(!wayBoards.has(key))wayBoards.set(key,texture(9,(b,n)=>{
   b.fillStyle='#0c4b40';b.fillRect(0,0,n,n)
@@ -164,7 +165,16 @@ function guide(x,z,angle,text,sub,code='01'){
   b.fillStyle='#fff';b.font='bold 41px Arial';b.fillText(code,420,83,55);b.restore()
   b.fillStyle='#ffd073';b.fillRect(28,435,180,20)
  }))
- let id=wayBoards.get(key),w=11
+ return wayBoards.get(key)
+}
+function guide(x,z,angle,text,sub,code='01'){
+ let back=angle===PI?[z<0?'Lumen City':'High Country','↑  Downtown',z<0?'03':'09']:
+  angle===-PI/2?['Valley Pkwy','↑  Willow','04']:
+  x===420?['Ocean Drive',z>509?'↑  Causeway':'↑  South Beach','02']:
+  z>3370?['Summit','↑  North Freeway','09']:
+  z>1900?['North Pass','↑  Oakwood','01']:['Oakwood','↑  Bay Bridge','01']
+ if(z===1902)back[1]='↑  Summit'
+ let id=highwayPanel(text,sub,code),reverse=highwayPanel(...back),w=11
  group(x,4,z,16,760,()=>orient(x,z,angle,()=>{
   for(let s of [-1,1]){
    rod([s*w,0,0],[s*w,7.26,0],.112,.096,0x858989,10)
@@ -175,6 +185,10 @@ function guide(x,z,angle,text,sub,code='01'){
   for(let j=-w;j<w;j+=2)line([j,5.8,0],[j+1.99,6.83,0],.044,0xb9bfc3)
   box(3.6,5.025,0,9.56,3.14,.18,0x555960)
   front(3.6,5.04,-.105,9.49,3.12,W,id|solid)
+  // The southbound face reads left-to-right from the opposite approach.
+  front(3.6,5.04,.105,-9.49,3.12,W,reverse|solid)
+  for(let side of [-1,1])box(3.6,side<0?5.02:8.106,0,9.63,.058,.24,0xd2d5d0)
+  for(let u of [-1.17,8.37])box(u,5.03,0,.06,3.15,.25,0xc6cccc)
   for(let a=0;a<3;a++){box(.57+a*3,4.89,-.52,.097,.09,1.12,metal);box(.57+3*a,4.92,-1.08,.896,.101,.214,bulb,solid)}
  }))
 }
@@ -405,18 +419,19 @@ function countryside(){
  guide(420,1120,0,'Sea Cliffs','←  North Pass    Coast  ↑','02')
  for(let j of [1210,1250,1290,1330,1370,1408,1816,1856,1896,1936,1976,2016,2056,2096])for(let s of [-1,1])lamp(11.5*s,j,-s)
  for(let s of [-1,1])for(let [a,b] of [[1200,1410],[1814,2119],[2160,2680],[2720,3200],[3240,3435]])fence(s*10.32,a,s*10.32,b,true)
- ruralLife();verges();islandLife();E.raiseSurface(start,1)
+ ruralLife();heronFalls();verges();islandLife();E.raiseSurface(start,1)
 }
-function conifer(model){
+function conifer(model,distant=false){
  let R=randomStream(314+model*278),col=[0x376446,0x3e6c60,0x507246][model]
  trunk([[0,0,0,.022],[.006,.04,0,.018],[.004,.31,0,.013],[-.005,.6,0,.008],[0,1,0,.001]],7,bark,0xb9866c)
  for(let j=0;j<78;j++){
   let t=j/78,a=2.4*j+R()*.3,y=.153+t*.877,r=(.16+R()*.081)*(1-t)**.72+.009
   let p=[0,y,0],tip=polar(p,a,r,r*(.36*t-.29))
   let c=shadeColor(col,.7+.44*t+R()*.44)
-  if(j%3===0)line(p,tip,.003,0x5d4e37)
+  if(distant&&j%2)continue
+  if(!distant&&j%3===0)line(p,tip,.003,0x5d4e37)
   for(let s of [-1,1]){
-   let end=polar(tip,a+PI/2,.22*r*s,.11*r),side=polar(p,a+.63*s,r*.77,-.58*r)
+   let end=polar(tip,a+PI/2,(distant?.38:.22)*r*s,.11*r),side=polar(p,a+.63*s,r*.77,-.58*r)
    quad(end,side,polar(p,a+1.26*s,r*.34,-r*.15),polar(p,a,.019,r*.33),c,sprays[1]|cut)
   }
  }
@@ -500,7 +515,7 @@ function grovePark(x,z){
 }
 function ruralLife(){
  grovePark(685,2064);grovePark(-635,2650)
- for(let [x,z,r,h] of [[-890,1900,155,99],[-886,2380,139,90],[-254,1628,133,81],[140,1844,88,54],[905,1780,173,155],[1080,1910,81,72],[-227,2480,162,106],[256,2930,82,61],[-1040,2962,122,155],[-880,3020,55,68],[730,2820,144,103],[880,2900,92,80],[-123,1422,55,44],[-149,1800,65,49],[146,1560,93,61],[-696,1780,89,43],[-1120,1812,63,61],[-290,3230,85,74],[-657,2982,46,46],[1165,2545,73,49]])ridge(x,z,r,h)
+ for(let [x,z,r,h] of [[-890,1900,155,99],[-886,2380,139,90],[-254,1628,133,81],[140,1844,88,54],[905,1770,145,146],[1096,1898,78,72],[-227,2480,162,106],[256,2930,82,61],[-1040,2962,122,155],[-880,3020,55,68],[730,2820,144,103],[880,2900,92,80],[-123,1422,55,44],[-149,1800,65,49],[146,1560,93,61],[-696,1780,89,43],[-1120,1812,63,61],[-290,3230,85,74],[-657,2982,46,46],[1165,2545,73,49]])ridge(x,z,r,h)
  for(let [X,Z,s,num] of [[465,2001,-1,5],[454,1958,1,5],[453,2117,1,5],[632,2164,-1,5],[470,2339,1,5],[630,2339,1,5],[-816,2548,1,9],[-794,2903,-1,5],[-665,2858,1,3],[-672,2594,-1,4]]){
   for(let j=0;j<num;j++){
    let x=X+j*25
@@ -527,6 +542,7 @@ function ruralLife(){
  }
  for(let j=0;j<4300;j++){
   let x=rnd()*2960-1480,z=1048+rnd()*2560
+  if(inReserve(x,z))continue
   if(z>=3440&&abs(x)<27)continue
   if(abs(x)<66&&z>1398&&z<1826||abs(z-2140)<60&&x> -1070&&x< -690)continue
   if(rockSites.some(([a,b,r])=>(x-a)**2+(z-b)**2<r*r*.94))continue
@@ -552,6 +568,7 @@ function turbines(){
  }
 }
 function district(x,z){
+ if(inReserve(x,z))return "Heron Falls"
  if(z>8000)return trailName(z)
  if(z>=3509||z<1027)return islandDistrict(x,z)
  if(interiorZone(x,z))return x< -600?'West Ridge':'North Pass'
@@ -567,6 +584,7 @@ const vergeBeds=[],boulders=[],meadow=[],yieldBoards=[]
 function verges(){
  let R=randomStream(207)
  function allowed(x,z,dist){
+  if(inReserve(x,z))return false
   if(z>=3440&&abs(x)<27)return false
   if(z<1044||z>3610||abs(x)>1490)return false
   let {s,d}=closestRoad(x,z)
@@ -584,7 +602,15 @@ function verges(){
     if(allowed(x,z,2.3))meadow.push([x,z,a,.7+R()*.64])
     let [u,v]=roadSample(road,d,dir*(road.half+6+R()*14))
     if(!allowed(u,v,5))continue
-    if(R()<.31||abs(X)<160&&Z<1900){
+    if((Z>3050&&abs(X)<90||road.name==='Mill Road'||road.name==='Orchard Lane')&&R()<.74){
+     let h=5+R()*10
+     tree(u,v,h,R()<.52?5:floor(R()*4))
+     for(let q=0;q<3;q++){
+      let k=u+R()*6-3,l=v+R()*7-3
+      if(allowed(k,l,3))vergeBeds.push([k,l,R()*tau,.71+R()*1.1])
+     }
+     boulders.push([u+.6,v+1.34,a,.39+R()*.99])
+    }else if(R()<.31||abs(X)<160&&Z<1900){
      tree(u,v,6+R()*13,R()<.55?5:floor(R()*4))
      if(R()<.49)vergeBeds.push([u+R()-.5,v+2,R()*tau,.62+R()])
     }else if(R()<.48)vergeBeds.push([u,v,R()*tau,.63+R()*1.28])
@@ -859,4 +885,182 @@ function pocketPark(x,z){
   }
  })
  for(let a of [-26,26])for(let b of [-24,24])lamp(x+a,z+b,-Math.sign(a))
+}
+
+// Broad, shallow tidal flats under the northern face of the escarpment.
+// The last 90 metres of the creek follow the flat part of the valley floor.
+const reserveSign=label('HERON   FALLS','#263f36','#f5e8bc','bold',69)
+const fallingWater=texture(8,(b,n)=>{
+ const [coarse,mid,fine]=grainFields(n,529,[8,24,57])
+ noise(b,n,(x,y)=>{
+  let s=coarse(x,y*.16),v=mid(x,y*.28),k=fine(x,y*.15)
+  let l=clamp((v-.5)*62+(k-.5)*99+117+s*127,112,245)
+  return [l*.83,l*.961,l]
+ })
+})
+const reedLake=texture(8,(b,n)=>{
+ const [lo,hi]=grainFields(n,33,[6,37])
+ noise(b,n,(x,y)=>{
+  let v=lo(x,y)*27+hi(x,y)*15
+  return [14+v*.42,77+v,81+v]
+ })
+})
+E.freshwater(reedLake,fallingWater)
+const inReserve=(x,z)=>x>822&&x<1072&&z>1929&&z<2115
+const shallows=(x,z)=>inReserve(x,z)&&((x-940)/92)**2+((z-2017)/55)**2<.97
+function heronFalls(){
+ let R=randomStream(843)
+ const c=0xa79d87,slate=0x817c73
+ // irregular concentric rings connect the water to a muddy bank
+ let boundary=[]
+ for(let i=0;i<84;i++){
+  let a=i*tau/84,L=1+.08*sin(4*a)+.048*sin(7*a)+R()*.026
+  boundary.push([cos(a)*L*94,sin(a)*L*58])
+ }
+ group(940,0,2017,123,1350,()=>{
+  let center=[940,-.051,2017]
+  for(let k=0;k<84;k++){
+   let pt=(j,r,y)=>[center[0]+boundary[j][0]*r,y,center[2]+boundary[j][1]*r]
+   let n=(k+1)%84
+   let a=pt(k,1,center[1]),b=pt(n,1,center[1])
+   tri(center,a,b,W,reedLake|256,0,0,...boundary[k].map(q=>q/16),...boundary[n].map(q=>q/16))
+   quad(a,b,pt(n,1.063,.074),pt(k,1.063,.074),c,rockTex|256,1,.53)
+   quad(pt(n,1.063,.074),pt(k,1.063,.074),pt(k,1.172,-.13),pt(n,1.172,-.13),0x73674c,fieldTex|256)
+  }
+ })
+ // A fractured bedrock face and a stepped cataract with a faster plunge.
+ for(let j=0;j<18;j++){
+  let X=861+j*7.9,Z=1940+sin(j*.78)*5,H=18+R()*20+13*sin(j*.28)
+  if(j>=8&&j<=10){H=28;Z=1938}
+  wall(X,Z,8.8,17)
+  group(X,H*.5,Z,H+12,1360,()=>{
+   let sides=[]
+   for(let i=0;i<11;i++)sides.push((.87+R()*.31))
+   function edge(i,h){
+    let t=tau*i/11,r=sides[i%11]*(1.23-.34*h/H)
+    return [X+cos(t)*7.6*r+.8*sin(h),h,Z+sin(t)*10*r-5*h/H]
+   }
+   for(let q=0;q<6;q++){
+    let a=q*H/6-.8,b=(q+1)*H/6-.8
+    for(let i=0;i<11;i++){
+     quad(edge(i,a),edge(i+1,a),edge(i+1,b),edge(i,b),shadeColor(slate,.72+R()*.43),rockTex,.82,1)
+     if(q===5)tri(edge(i,b),edge(i+1,b),[X,H+.42,Z-5],0x778655,fieldTex)
+    }
+   }
+  })
+ }
+ // Broken lip. Separate channels have different sill heights and launch
+ // speeds. Their arcs accelerate downward and break up around the outcrops.
+ const dropR=randomStream(9551)
+ for(let j=0;j<31;j++){
+  let bank=j<7?0:j<18?1:j<22?2:3
+  let X=918+j*.89+[0,1.4,2,3.31][bank],Z=1941+dropR()*2
+  let h=[19.31,27.11,26.2,15.47][bank]+dropR()*.83
+  let span=[.32,.71,.38,.28][bank]*(.58+dropR()*.65)
+  let run=14.3+dropR()*4.2,tone=shadeColor(0xe8fbff,.79+.32*dropR())
+  group(X,h*.5,1955,32,1260,()=>{
+   function pt(t,s){
+    let spread=span*(1+.68*t*t+.14*sin(t*17+j))
+    let lean=(X-933)*.226*t*t
+    return [X+s*spread+lean+.16*sin(t*8+j),h*(1-t*t)-.078,Z+run*t+2.3*sin(1.98*t)]
+   }
+   for(let i=0;i<17;i++){
+    let a=i/17,b=(i+1)/17,v=h*a*a/7,u=h*b*b/7,l=j*.47,r=(j+1)*.47
+    tri(pt(a,-1),pt(a,1),pt(b,1),tone,fallingWater,l,v,r,v,r,u)
+    tri(pt(a,-1),pt(b,1),pt(b,-1),tone,fallingWater,l,v,r,u,l,u)
+   }
+   let [U,,V]=pt(1,0),R=.77+dropR(),end=V+5+dropR()*8
+   quad(pt(.99,-1),pt(.99,1),[U+R,.002,end],[U-R,.002,end],0x94babb,fallingWater|256,.38,2)
+  })
+ }
+ for(let i=0;i<24;i++){
+  let X=918+dropR()*34
+  if(abs(X-933)<4&&i%5)continue
+  let Z=1951+dropR()*7,r=.74+dropR()*4.35
+  boulders.push([X,Z,dropR()*tau,r])
+ }
+ // Grown-over talus breaks up the exposed column faces.
+ for(let j=0;j<125;j++){
+  let X=856+R()*155,Z=1947+R()*18,d=abs(X-934)
+  if(d<9)continue
+  boulders.push([X,Z,R()*tau,.8+R()*min(8,d*.33)])
+  if(j%2)vergeBeds.push([X+R()*3,Z+3,R()*tau,1.4+R()*2.1])
+  if(j%6===0&&d>19)tree(X,Z+3,8+R()*15,j%4?5:1)
+ }
+ for(let j=0;j<43;j++){
+  let X=852+R()*162
+  if(abs(X-935)>12)tree(X,1938+R()*7,14+R()*23,j%4?5:1)
+ }
+ // Sedges, gravel, coppices and a lookout backed by the access lane.
+ for(let [a,b] of boundary){
+  let X=940+a,Z=2017+b
+  if(abs(X-940)<19)continue
+  if(R()>.4)boulders.push([X,Z,R()*tau,.6+R()*2])
+  if(R()>.36)vergeBeds.push([940+a*1.077,2017+b*1.077,R()*tau,.9+R()])
+  if(R()>.62&&Z>1960)tree(940+a*1.18,2017+b*1.18,6+R()*10,R()<.5?4:1)
+  group(X,1,Z,8,288,()=>{
+   for(let j=0;j<22;j++){
+    let dx=R()*5-2.5,dz=R()*4-2,h=.51+R()*1.07
+    let p=[X+dx,-.101,Z+dz],q=[X+dx+.11,h,Z+dz]
+    let tone=shadeColor(j%4?0x567330:0xc0af69,.55+R()*.58)
+    for(let s of [-1,1])tri(p,[p[0]+.097*s,.37*h,p[2]+.078],q,tone)
+    if(j%7===0)rod(q,[q[0]+.029,h+.28,q[2]],.045,.032,0x6c4927,5)
+   }
+  })
+ }
+ group(940,0,2095,46,700,()=>{
+  rect(940,2099,54,37,.006,0xd3b389,fieldTex|256,7,5)
+  for(let s of [-1,1])for(let j=0;j<5;j++)rect(940+s*(8+j*3.8),2092,.09,8,.024,0xfff4cf,striping|256)
+  for(let i=-31;i<=31;i++)box(940,-.32,2072+i*.302,5,.48,.29,i%3?0x926645:0xad8661,bark,2.5,.22)
+  for(let s of [-1,1]){
+   for(let j=-3;j<=3;j++){
+    box(940+2.41*s,-.29,2072+j*3,.155,1.53,.155,0x5a4934,bark)
+   }
+   box(940+2.41*s,1.19,2072,.144,.12,18.24,0x926549,bark)
+   wallContact(940+s*2.41,2072,.16,18.24)
+   box(949+s*3.31,-.18,2113,.26,3.71,.26,0x422f23,bark)
+  }
+  wallContact(949,2113,7.1,.32)
+  box(949,1.57,2113,7.45,1.68,.26,0x172f28)
+  front(949,1.61,2113.146,-7.3,1.59,W,reserveSign|solid)
+ })
+}
+// White egrets dip for food then sweep across the pond. Phase offset avoids
+// a synchronized flock, with folded necks and trailing feet during flight.
+function egrets(){
+ if(endless||abs(x-940)>354||abs(z-2017)>354)return
+ // Broad fans of airborne spray and aerated water at the base.
+ if(abs(x-933)<222&&abs(z-1962)<215){
+  for(let k=0;k<(low?56:181);k++){
+   let seed=sin(k*144.6),t=(clock*(1.14+.31*seed)+k*.618034)%1
+   let X=933+16*sin(k*78.7)+t*seed*3,Z=1961+sin(k*4.43)*3+t*(4+seed)
+   let Y=4*t*(1-t)*(1.82+1.57*cos(k*.141)),r=.038+.103*(1-t)
+   tri([X-r,Y,Z],[X+r,Y,Z],[X,Y+2*r,Z+.06],k%4?0xe2f4f7:0x7eb1b7,fallingWater)
+  }
+  for(let k=0;k<47;k++){
+   let X=933+15.5*sin(k*4.6),Z=1960+3.2*cos(k*3.73)
+   let radius=.82+sin(k*63+clock*3)*.39
+   oval(X,.03,Z,radius*1.4,radius*.61,1.24,0xedffff,6,3,fallingWater)
+  }
+ }
+ for(let i=0;i<7;i++){
+  let p=(clock*.033+i*.23)%1,u=clamp((p-.48)/.52,0,1),a=u*tau
+  let h=sin(u*PI),X=935+(30+i*2.36)*cos(a+i*.91),Z=2013+38*sin(a+i*.91)
+  let fly=min(1,h*4)
+  let Y=.36+5*h,neck=.11+.19*(.5+.5*sin(clock*1.26+i))*(1-fly)
+  orient(X,Z,-a-i*.91,()=>{
+   oval(0,Y,0,.128,.126,.237,0xf1ede1,7,4)
+   let base=[0,Y,.128],bend=[0,Y+neck,.23],head=[0,Y+neck+.05,.324]
+   line(base,bend,.071,0xe2dfd4);line(bend,head,.071,0xe2dfd4)
+   oval(...head,.076,.069,.1,0xfff4ec,6,3)
+   rod(head,[0,head[1]-.04,.548],.04,.002,0xe7a041,5)
+   for(let s of [-1,1]){
+    line([s*.064,Y-.03,-.05],[s*.07,Y-.51+.48*fly,-.1-.55*fly],.022,0x504632)
+    if(fly<.015)continue
+    let flap=sin(clock*9+i),arm=[s*.36*fly,Y+.24*flap,.116],tip=[s*.71*fly,Y+.34*flap-.115,-.13]
+    quad([0,Y,.17],arm,[s*.37*fly,Y+.22*flap,-.198],[0,Y,-.19],0xf1ede2)
+    tri(arm,[s*.37*fly,Y+.22*flap,-.198],tip,0xcecbc8)
+   }
+  })
+ }
 }

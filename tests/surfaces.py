@@ -49,7 +49,7 @@ fb=I();G.glGenFramebuffers(1,c.byref(fb));G.glBindFramebuffer(36160,fb)
 G.glFramebufferTexture2D(36160,36064,3553,target,0)
 assert G.glCheckFramebufferStatus(36160)==36053
 check()
-for i,name in enumerate('maps shadows boxes env street ocean beams alpine coast drainage asphaltMirror wakeMap'.split()):
+for i,name in enumerate('maps shadows boxes env street ocean beams alpine coast drainage asphaltMirror wakeMap sunlightDepth'.split()):
  G.glActiveTexture(33984+i);uni(name,i)
  t=35866 if i in (0,7) else 3553
  bind(t)
@@ -62,7 +62,7 @@ for i,name in enumerate('maps shadows boxes env street ocean beams alpine coast 
  else:G.glTexImage3D(t,0,fmt[0],4,4,4,0,*fmt[1:],data)
  check()
 G.glViewport(0,0,W,H)
-vec('eye',0,2,0);vec('view',0,1,.198669,.9800666);vec('heading',0,1)
+vec('moisture',1,1);vec('eye',0,2,0);vec('view',0,1,.198669,.9800666);vec('heading',0,1)
 vec('lens',W,H,175);uni('poolMap',99);uni('pavingID',4);uni('mirrorOn',1)
 buf=I();G.glGenBuffers(1,c.byref(buf));G.glBindBuffer(34962,buf)
 V=(F*18)(-110,0,.5,110,0,.5,110,0,120,-110,0,.5,110,0,120,-110,0,120)
@@ -99,3 +99,46 @@ vec('bodyFrame',.07,0,-.05)
 pitched=render(0,60,0)
 print('paint tilt',delta(flat,pitched))
 assert flat!=pitched
+
+# Cast a raised canopy onto the same road using the production shadow pass.
+# The two scales use one depth texture as in Ultra. Compare the resulting
+# pixels with an empty depth target, then move the sun across the canopy.
+uni('mode',0)
+vec('bodyFrame',0,0,0)
+G.glVertexAttrib1f(3,F(256|131072))
+G.glActiveTexture(33996)
+size=256
+depth=bind()
+G.glTexImage2D(3553,0,0x81a6,size,2*size,0,0x1902,5125,None)
+shadow=I()
+G.glGenFramebuffers(1,c.byref(shadow))
+G.glBindFramebuffer(36160,shadow)
+G.glFramebufferTexture2D(36160,36096,3553,depth,0)
+G.glDrawBuffers(1,c.byref(I(0)))
+G.glReadBuffer(0)
+assert G.glCheckFramebufferStatus(36160)==36053
+check()
+canopy=(F*18)(-2.4,3,2,2.4,3,2,2.4,3,21,-2.4,3,2,2.4,3,21,-2.4,3,21)
+def shadeTest(slope,cast=True):
+ G.glActiveTexture(33996);G.glBindTexture(3553,0)
+ G.glBindFramebuffer(36160,shadow)
+ G.glBufferData(34962,c.c_ssize_t(c.sizeof(canopy)),canopy,35044)
+ G.glEnable(2929);G.glClear(256)
+ uni('lightPass',1);vec('sunSlope',slope,0)
+ for k,extent in enumerate([8,37]):
+  G.glViewport(0,k*size,size,size)
+  vec('shadowBox',0,7,extent)
+  vec(['closeBox','outerBox'][k],0,7,extent)
+  if cast:G.glDrawArrays(4,0,6)
+  check()
+ G.glDisable(2929)
+ G.glBindFramebuffer(36160,fb)
+ G.glBindTexture(3553,depth)
+ G.glViewport(0,0,W,H)
+ uni('lightPass',0);vec('shadowSize',size)
+ G.glBufferData(34962,c.c_ssize_t(c.sizeof(V)),V,35044)
+ return render(0,0,0)
+clear=shadeTest(0,False);left=shadeTest(-.78);right=shadeTest(.78)
+print('occlusion and moving cascade',delta(clear,left),delta(left,right))
+assert delta(clear,left)>1600 and delta(left,right)>2700
+assert sum(clear)>sum(left) and sum(clear)>sum(right)

@@ -20,7 +20,18 @@ let seen=new Set([nodes[0]])
 for(let n of seen)for(let a of n.next)seen.add(a)
 console.log('Orphaned',nodes.length-seen.size)
 assert(seen.size===nodes.length)
-for(let v of [[-2,-2771],[842,-1448],[0,6310],[-634,5290],[0,3444],[1210,2138],[-1090,2140],[-750,2570]]){
+assert(paved(940,2094)&&!collision(940,2094,1.24))
+assert(shallows(940,2017)&&!shallows(940,2094))
+for(let Z=-2934;Z< -2821;Z++)assert(abs(E.ground(Z+1)-E.ground(Z))<.14)
+for(let X=-1450;X<=1450;X+=2)assert(!collision(X,-2893,1.3),'closed beach at '+X)
+for(let X of [-1176,-840,-504,-168,168,504,840,1176]){
+ for(let Z=-2772;Z>=-2893;Z--)for(let lane of [-2.1,0,2.1])assert(!collision(X+lane,Z,1.36),'Beach road '+X+','+Z)
+}
+for(let X=433;X<1027;X+=1)for(let offset of [-8,0,8]){
+ assert(paved(X,3964+offset)&&!collision(X,3964+offset,1.2),'Airstrip blocked at '+X)
+}
+for(let Z=3730;Z<=3900;Z++)assert(paved(719,Z)&&!collision(719,Z,1.18))
+for(let v of [[168,-2849],[940,2099],[717,3900],[-2,-2771],[842,-1448],[0,6310],[-634,5290],[0,3444],[1210,2138],[-1090,2140],[-750,2570]]){
  destination=snap(...v);navigation(true);assert(routeLength>2000&&routeLength<7200)
  console.log('GPS test',v,routeLength)
 }
@@ -160,6 +171,9 @@ for(let [tx,tz] of [[2.57,31],[2.57,537],[0,896],[-452,-560]]){
  for(let j=0;j<4;j++)E.capture(j,x,z,dynamicStart,E.size(),1)
  let view=E.render(480,330,310,x,2,z-6,0,1,.1,.995,x,z,0,1,paint,...carRanges[3],dynamicStart,0,0,glEnd)
  let n=E.collect(tx,tz)
+ let faces=[0,1,2,3].map(k=>E.faceElements(tx,tz,k))
+ assert(faces.every(m=>m>0&&m<=n&&m%3===0)&&faces.reduce((a,b)=>a+b)<n*4)
+ console.log('Probe triangles',n*4/3,'to',Math.round(faces.reduce((a,b)=>a+b)/3))
  let c=E.visibleCity(tx,tz,0,1,1,.2);assert(c>0&&c<worldEnd*3&&c%3===0);assert(E.size()<1730000)
  assert(n>0&&n<=worldEnd*3)
  console.log('Ultra at',x,z,E.size(),n/3)
@@ -177,7 +191,14 @@ for(let mode=0;mode<9;mode++){
  console.log("Super Ultra scene",mode,n)
 }
 assert(previews.size===9)
-traffic=true;for(let i=0;i<1200;i++){clock+=1/30;animateTraffic(1/30)}
+traffic=true
+assert(trafficShare(8)>trafficShare(12)&&trafficShare(12)>trafficShare(1))
+climate=7;animateTraffic(1/30)
+assert(movers.some(b=>b.offShift)&&localTraffic.every(b=>!b.offShift))
+let sleeping=movers.find(b=>b.offShift),pos=sleeping.p
+animateTraffic(.03);assert.strictEqual(pos,sleeping.p)
+climate=1;rain=false;animateTraffic(.03);assert(!movers.some(b=>b.offShift))
+for(let i=0;i<1200;i++){clock+=1/30;animateTraffic(1/30)}
 console.log('movers',movers.filter(b=>b.v>0).length)
 assert(movers.every(b=>b.rolls?.every(Number.isFinite)))
 {
@@ -323,6 +344,22 @@ for(let c of courses){
   advanceRace(r,1/60)
  }
  assert(r.finished&&r.bots.every(b=>Number.isFinite(b.x)))
+ for(let mode of [1,2,3]){
+  let solo=raceGrid(c,mode)
+  assert(!solo.bots.length)
+  speed=29;drift=.51;lat=5;hitTimer=0
+  ;[x,z,yaw]=racePoint(solo,0)
+  for(let j=0;j<120;j++)advanceRace(solo,1/60)
+  assert(!solo.points&&!solo.gate&&!solo.peak)
+  for(let j=0;j<4800&&!solo.finished;j++){
+   ;[x,z,yaw]=racePoint(solo,max(0,solo.time)*speed,0)
+   advanceRace(solo,1/60)
+  }
+  assert(solo.finished&&solo.gate===solo.gates.length&&solo.split>0&&solo.place===1)
+  if(mode===2)assert(solo.points>1000&&solo.chain>0)
+  if(mode===3)assert(abs(solo.peak-speed)<.01)
+  console.log(c.name,challengeNames[mode],round(solo.time*100)/100,'s',round(solo.points),solo.peak)
+ }
  console.log('finish',r.place,r.time,r.bots.map(b=>round(b.d)))
 }
 `)(E,assert,fs)

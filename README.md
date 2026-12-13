@@ -4,6 +4,17 @@ Open dist/index.html directly for offline play in a desktop browser. It includes
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
+[Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [All 16 cars](docs/Sundrive-Cars.jpg) · [Test notes](docs/Checks.md)
+
+## Island update
+
+Press J to open Explore. Start at Sunset for a free drive or set a 12 or 30 minute day. The Local time slider moves the sun and starts a cycle. Choosing a weather preset freezes time again. Rain leaves water on the surface as it clears. Drivers join and leave traffic outside the visible area as the day progresses.
+
+- Coastal run starts on a continuous east–west strip of sand. Eight cross streets connect it to South Beach. Watch for groynes near the buoy line and look for runners, bicycles and carts along the Cycleway.
+- Drive down to the pier at Heron Falls, follow the coast to the freight docks, or head north to the airfield. Runway is a straight strip for testing launches and brakes.
+- For more steering grip at high speeds, try Sport. Street models the tradeoff between braking and cornering. Drift lets the rear break loose under power. In Driving you can change tire grip, power, driven wheels, anti-lock braking and traction control independently.
+- On a new profile the game starts in Street with ABS on and gas assist off. A returning player keeps saved preferences. With Brake hold enabled, release the brake and press it again to reverse.
+
 ## Drive
 
 - WASD or arrows to drive. Brake to a stop, release, then brake again to reverse when Brake hold is on.
@@ -35,11 +46,12 @@ Open Garage and choose Ion E-X for electric acceleration, Flux EV for nimble all
 
 ## Build and test
 
-Use Bash, Python 3, Node.js, Clang 19 with the wasm32 target and LLD 19. The prebuilt dist folder is ready to use without these tools. The build optionally looks for a local LLVM toolchain in /tmp/toolchain and also searches PATH. Without LLVM the build uses vendor/engine.wasm from the previous release. Install the compiler and linker when changing src/engine.cpp.
+Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with the wasm32 target and LLD 19 or set ZIG to a Zig executable. The prebuilt dist folder is ready to use without these tools. The build optionally looks for a local LLVM toolchain in /tmp/toolchain and also searches PATH. Without either compiler, the build uses the included vendor/engine.wasm. Install the compiler and linker when changing src/engine.cpp.
 
     bash build.sh
     node tests/handling.js
     node tests/weather.js
+    node tests/day.js
     node tests/drive.js
 
 On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
@@ -52,6 +64,6 @@ Under World, toggle Traffic and Walkers independently.
 
 ## Racing
 
-Press J or open Explore. Pick Bay Bridge Sprint, Downtown Circuit or Oakwood Loop. After the countdown, follow the gold markers in order and cross the checkered finish line. Each course has three opponents and its own local best time. Your traffic setting returns after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
+Press J or open Explore. Choose Race, Time trial, Drift or Speed trap. Pick Bay Bridge Sprint, Downtown Circuit, Oakwood Loop or North Freeway. After the countdown, follow the gold markers in order and cross the checkered finish line. Race adds three opponents. The other challenges run solo. Scores are stored locally. Your traffic setting returns after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
 
 Traffic tire rotation follows distance traveled. The steering model accounts for different turning radii at each front wheel, using the curvature of the car's path.

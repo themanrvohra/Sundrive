@@ -39,81 +39,147 @@ function prototypeMesh(make,height,radius,range=1600){
 function place(item,x,z,turn=0,scale=1){
  let s=sin(turn)*scale,c=cos(turn)*scale
  item.transforms.push(x,z,s,c)
- E.place(item.start,item.end,x,z,s,c,item.height*scale,item.radius*scale,item.range)
+ E.place(item.start,item.end,x,z,s,c,item.height*scale,item.radius*scale,item.range,item.farStart||0,item.farEnd||0)
 }
 function randomStream(key){
  return ()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
 }
-const bark=texture(9,(b,n)=>{
- const R=randomStream(821)
- b.fillStyle='#ac9780';b.fillRect(0,0,n,n)
- for(let i=0;i<3000;i++){
-  let x=R()*n,y=R()*n,l=6+R()*72
-  b.strokeStyle=R()<.46?'#4d352666':'#fff4cf5d';b.lineWidth=R()*4+.5;b.beginPath()
-  b.moveTo(x,y);b.lineTo(x+R()*6-3,y+l*.37);b.lineTo(x+R()*9-4,y+l);b.stroke()
- }
-})
-const ringBark=texture(9,(b,n)=>{
- let R=randomStream(34)
- for(let j=-1;j<15;j++){
-  let y=j*n/14
-  let g=b.createLinearGradient(0,y,0,y+39);g.addColorStop(0,'#483526');g.addColorStop(.15,'#dbc5a2');g.addColorStop(.28,'#98816a');g.addColorStop(1,'#755948')
-  b.fillStyle=g;b.beginPath()
-  for(let i=0;i<=51;i++)b.lineTo(i*11,y+4*sin(i*.36+j)+R()*4)
-  b.lineTo(530,y+55);b.lineTo(0,y+55);b.fill()
- }
- for(let i=0;i<9000;i++){b.fillStyle=R()<.5?'#fff3d143':'#160e0939';b.fillRect(R()*n,R()*n,1+R()*2,1+R()*9)}
-})
-// Each texture is a single twig with individually shaded leaves. Twigs are
-// mounted on real branches in three dimensions, with no camera-facing planes.
-const sprays=[0,1,2].map(i=>texture(9,(b,n)=>{
- let R=randomStream(287+i*439)
- function leaf(x,y,a,l,w,value){
-  b.save();b.translate(x,y);b.rotate(a)
-  let c=q=>'rgb('+[q*.96,q,q*.88].map(v=>min(255,round(v))).join(',')+')'
-  b.fillStyle=c(value);b.beginPath()
-  b.moveTo(0,0);b.bezierCurveTo(-w,-l*.35,-w*.75,-l*.79,0,-l)
-  b.quadraticCurveTo(w*1.36,-l*.63,0,0);b.fill()
-  b.fillStyle=c(value*.77);b.beginPath();b.moveTo(0,0);b.lineTo(0,-l);b.quadraticCurveTo(w*1.34,-l*.67,0,0);b.fill()
-  b.strokeStyle='#faefbc8f';b.lineWidth=.88;b.beginPath();b.moveTo(0,0);b.lineTo(0,-l*.89);b.stroke();b.restore()
- }
- function branch(x,y,X,Y,l){
-  b.strokeStyle='#837453';b.lineWidth=l;b.beginPath();b.moveTo(x,y);b.lineTo(X,Y);b.stroke()
- }
- let pts=[]
- for(let k=0;k<18;k++){
-  let t=k/18,a=sin(k*17+i)*.28,side=k%2?-1:1
-  let u=256+sin(t*6+i)*15,v=511-t*395,r=sin((t*.72+.17)*PI)
-  let X=u+side*(96+R()*72)*r,Y=v-59-R()*57
-  branch(256,512,u,v,4);branch(u,v,X,Y,3)
-  for(let j=1;j<=8;j++){
-   let f=j/8,x=u+(X-u)*f,y=v+(Y-v)*f
-   let angle=side*.84+(j%2?1.05:-.9)+a+R()*.5
-   let qx=x+35*sin(angle),qy=y-35*cos(angle)
-   branch(x,y,qx,qy,1.8)
-   for(let g=0;g<4;g++){
-    let t=g/3,p=x+(qx-x)*t,z=y+(qy-y)*t
-    pts.push([p,z,angle+(g%2?.82:-.7)+R()*.65,19+R()*31,10+R()*15,105+R()*137])
+// Bark and foliage are baked once. Keep the same texture slots for the
+// software rasterizer, instance batches and precomputed canopy shadows.
+function trunkSurface(palm){
+ return texture(9,(b,n)=>{
+  let R=randomStream(palm?34:821),image=b.createImageData(n,n),data=image.data
+  // The trunk UVs wrap around the girth and repeat along the branch.
+  function field(w,h){
+   let a=Float32Array.from({length:w*h},()=>R()-.5)
+   return (u,v)=>{
+    let x=u*w,y=v*h,i=floor(x),j=floor(y),s=x-i,t=y-j
+    let l=i&(w-1),r=(i+1)&(w-1),p=(j&(h-1))*w,q=((j+1)&(h-1))*w
+    s=s*s*(3-2*s);t=t*t*(3-2*t)
+    return (1-t)*(a[p+l]*(1-s)+a[p+r]*s)+t*(a[q+l]*(1-s)+a[q+r]*s)
    }
   }
- }
- pts.sort((a,b)=>a[5]-b[5]+0)
- for(let p of pts)leaf(...p)
-}))
-const plume=texture(9,(b,n)=>{
- let R=randomStream(557)
- for(let i=0;i<86;i++){
-  let y=482-5.45*i,t=i/86,r=(.44+.56*sin(t*PI))*(1-.31*t)
-  let x=27+441*r*(.72+R()*.29),end=max(2,y-(54+116*t)*r*(.7+R()*.46))
-  let v=round(114+R()*135)
-  b.fillStyle='rgb('+v+','+v+','+round(v*.88)+')'
-  b.beginPath();b.moveTo(1,y)
-  b.quadraticCurveTo(.61*x,y+5,x,end)
-  b.quadraticCurveTo(.58*x,y-9-R()*8,0,y-7);b.fill()
-  b.strokeStyle='#ffffdd69';b.lineWidth=1.3;b.stroke()
- }
- b.fillStyle='#ead587';b.beginPath();b.moveTo(0,512);b.lineTo(18,512);b.lineTo(2,6);b.lineTo(0,6);b.fill()
-})
+  let wash=field(8,4),knot=field(32,8),fissure=field(64,16),fiber=field(256,32)
+  for(let j=0,m=0;j<n;j++){
+   let prev=0
+   for(let i=0;i<n;i++,m+=4){
+    let x=i/n,y=j/n,a=wash(x,y),d=knot(x,y)
+    let u=x+.042*a+.007*d,v=y+.008*d+.003*fiber(x,y)
+    let f=fissure(u,y),g=fiber(u,y),base=156+37*a+31*d+24*g+22*(R()-.5)
+    if(palm){
+     let t=13*(v+.028*a+.011*d)+sin(y*tau*3)*.19,r=t-floor(t)
+     base+=39*f+21*g+35*r-89*max(0,1-8*r)+46*max(0,1-12*abs(r-.15))
+    }else{
+     let crevice=clamp((f+.42*g-.03)*3.9,0,1)
+     base+=5*f+18*g-44*crevice+(i?50*(crevice-prev):0)
+     prev=crevice
+    }
+    data[m]=base+17;data[m+1]=base+3;data[m+2]=base*.89+12*a;data[m+3]=255
+   }
+  }
+  b.putImageData(image,0,0)
+ })
+}
+const bark=trunkSurface(false),ringBark=trunkSurface(true)
+
+// Fine lobed leaves, evergreen needles, serrated leaves and palm pinnae.
+// All four share a tapered, curved blade rasterizer with folded halves.
+function foliageSurface(kind){
+ return texture(9,(b,n)=>{
+  let R=randomStream(287+kind*439),image=b.createImageData(n,n),data=image.data
+  // A faint colored gutter stays below every alpha cutoff. It prevents
+  // opaque leaves from picking up black fringes in lower-resolution mips.
+  for(let i=0;i<data.length;i+=4){
+   data[i]=159;data[i+1]=159;data[i+2]=128;data[i+3]=8
+  }
+  function blade(x,y,X,Y,w,light,curve,style){
+   let length=hypot(X-x,Y-y)
+   if(length<.4)return
+   let u=(X-x)/length,v=(Y-y)/length
+   let fold=R()<.5?-1:1,green=.81+.13*R(),warm=.9+.14*R()
+   let steps=ceil(length)
+   for(let j=0;j<=steps;j++){
+    let t=j/steps,k=4*t*(1-t),bend=curve*k
+    let cx=x+(X-x)*t-v*bend,cy=y+(Y-y)*t+u*bend
+    let width=w,lum=light
+    if(style<0)width*=1-.64*t
+    else{
+     lum*=.78+.29*t+.058*sin(t*7+fold)
+     if(style===1)width*=1-.91*t*t*t
+     else if(style===3)width*=(.43+.69*k)*(1-t*t*t)
+     else{
+      width*=sqrt(k)*(style===0?(.75+.19*sin(25*t)+.29*t):1-.29*t)
+      if(style===2&&j%3===0)width*=.89
+     }
+    }
+    if(width<=0)continue
+    let h=ceil(width)
+    for(let p=-h;p<=h;p++){
+     let r=p*width/h,ix=(cx-v*r+.5)|0,iy=(cy+u*r+.5)|0
+     if(ix<1||ix>=n-1||iy<1||iy>=n)continue
+     let idx=(iy*n+ix)*4
+     let q=lum*(p*fold>0?.83:1.05)
+     if(p===0&&w>2.6)q*=1.21
+     else if(style===3)q*=1+.11*sin(r*3.2)
+     else if((style===0||style===2)&&(j-floor(abs(r)*.61))%6===0)q*=1.12
+     data[idx]=q*warm;data[idx+1]=q;data[idx+2]=q*green;data[idx+3]=255
+    }
+   }
+  }
+  if(kind===3){
+   // One side of a palm frond. Old and new blades fold at different angles.
+   for(let j=0;j<68;j++){
+    let t=(j+R()*.5)/68,y=486-t*455,span=(.47+.51*sin(PI*t))*(1-.38*t)
+    let x=(394+R()*108)*span,tip=max(2,y-(69+t*142)*span*(.61+R()*.46))
+    let curl=(.054+.056*R())*x
+    blade(2,y,x,tip,4.6+R()*3.1,118+R()*123,curl,3)
+    if(j%4===0)blade(2,y,x*.93,tip+13,2.9,120+R()*85,curl,3)
+   }
+   blade(6,511,2,4,6,190,1,-1)
+  }else{
+   let tips=[],pine=kind===1,count=pine?22:16
+   let px=256,py=511
+   for(let j=0;j<count;j++){
+    let t=(j+.2*R())/count,s=j%2?-1:1
+    let x=256+17*sin(t*5+kind)*t,y=497-414*t
+    blade(px,py,x,y,4.9-3.5*t,121+53*t,0,-1)
+    px=x;py=y
+    let reach=(110+85*R())*(.68+.44*sin(t*PI))*(1-.58*t*t)
+    let X=x+s*reach,Y=max(93,y-47-R()*69),curve=s*(R()-.46)*34
+    let lum=142+32*t+51*R(),L=hypot(X-x,Y-y)
+    blade(x,y,X,Y,2.46,124,curve,-1)
+    for(let k=1;k<=9;k++){
+     let a=(k+R()*.36)/9.4,bend=curve*4*a*(1-a)
+     let U=x+(X-x)*a-(Y-y)*bend/L,V=y+(Y-y)*a+(X-x)*bend/L
+     let angle=s*(.91+(k%2?-.79:.81)+R()*.36)
+     let len=22+27*R(),dx=len*sin(angle),dy=-len*cos(angle)
+     blade(U,V,U+dx,V+dy,1.2,139,0,-1)
+     let m=pine?13:4
+     for(let g=0;g<m;g++){
+      let t=g/m,theta=angle+(g%2?1:-1)*(.47+.79*R())
+      let l=pine?14+R()*16:20+R()*22,w=pine?.66+R()*.81:l*(.162+R()*.14)
+      let u=U+dx*t,v=V+dy*t
+      let brightness=lum*(.77+.18*a+.1*t+.18*R())
+      tips.push([u,v,u+l*sin(theta),v-l*cos(theta),w,brightness,(R()-.5)*w,kind])
+     }
+    }
+   }
+   // Draw shadowed innermost shoots first. The open perimeter catches light.
+   tips.sort((a,b)=>a[5]-b[5])
+   for(let p of tips)blade(...p)
+  }
+  // Close isolated subpixel cracks at oblique blade angles before baking
+  // the mip chain. Keep the open gaps between separate shoots.
+  let stride=4*n
+  for(let i=stride+4;i<data.length-stride-4;i+=4){
+   if(data[i+3]>8||data[i-1]<255||data[i+7]<255||data[i+3-stride]<255||data[i+3+stride]<255)continue
+   for(let j=i;j<i+3;j++)data[j]=(data[j-4]+data[j+4])*.5
+   data[i+3]=255
+  }
+  b.putImageData(image,0,0)
+ })
+}
+const sprays=[0,1,2].map(foliageSurface),plume=foliageSurface(3)
 function polar(p,a,r,h){
  return [p[0]+r*sin(a),p[1]+h,p[2]+r*cos(a)]
 }
@@ -128,10 +194,10 @@ function trunk(curve,n,mat,light){
   }
  }
 }
-function fan(kind){
+function fan(kind,distant=false){
  let R=randomStream(731+kind*159),h=.88+R()*.11,lean=R()*.12-.035
  let curve=[[0,0,0,.023],[0,.047,0,.018],[lean*.24,.389,0,.014],[lean*.77,.74,.01,.012],[lean,h,.017,.014],[lean,h+.047,.017,.018]]
- trunk(curve,10,ringBark,0xffedde)
+ trunk(curve,distant?5:10,ringBark,0xffedde)
  let top=curve.at(-1)
  for(let j=0;j<27;j++){
   let a=j*2.399+R()*.2,reach=.268+R()*.108-.00021*j*j,rise=.071+.015*j,fall=.416-.009*j+R()*.125
@@ -140,8 +206,8 @@ function fan(kind){
    return polar(x,a+PI/2,.071*d,0)
   }
   let c=j<5?0x84602a:j<13?0x63742c:j%2?0x839634:0x516d2f
-  for(let i=0;i<6;i++){
-   let u=i/6,v=(i+1)/6
+  for(let i=0,n=distant?2:6;i<n;i++){
+   let u=i/n,v=(i+1)/n
    for(let dir of [-1,1]){
     let A=point(v,0),B=point(v,dir),C=point(u,dir),D=point(u,0)
     let tint=shadeColor(c,1.18+.27*cos(a)+dir*.094+.036*i)
@@ -151,18 +217,20 @@ function fan(kind){
   }
  }
 }
-function oak(kind,model){
+function oak(kind,model,distant=false){
  let R=randomStream(5134+kind*114+model*2221),green=[0x809e39,0x497f3a,0xbb9739,0xb85b24][kind]
  let ext=model===0?1:model===1?.76:1.13
  let x=R()*.064-.032,z=R()*.05-.025
  const base=[[0,0,0,.039],[0,.033,0,.028],[x*.4,.154,z*.49,.021],[x,.321,z,.016],[x+.008,.493,z-.024,.012],[x-.028,.715,z,.007],[x-.016,.876,z,.003]]
- trunk(base,8,bark,0xc9a681)
+ trunk(base,distant?4:8,bark,0xc9a681)
  for(let j=0;j<15;j++){
   let t=j/15,a=j*2.399+R()*.27
   let X=base[j<6?3:j<11?4:5],length=(.221+.09*R())*(1-t*t*.77)*ext
   let b=polar(X,a-.25,length*.52,.107+R()*.026),tip=polar(b,a,length*.46,.037+.119*R())
-  rod(X,b,.012-t*.007,.008-t*.005,0x624934,4)
-  rod(b,tip,.008-t*.005,.003,0x685035,4)
+  if(!distant){
+   rod(X,b,.012-t*.007,.008-t*.005,0x624934,4)
+   rod(b,tip,.008-t*.005,.003,0x685035,4)
+  }else if(j<7)line(X,tip,.012,0x624934)
   // Curved fans follow branch tips. Their orientation never depends on the viewer.
   for(let k=0;k<13;k++){
    let az=k*2.399+a+R()*.35,el=-.74+1.96*k/12+.25*R()
@@ -170,11 +238,11 @@ function oak(kind,model){
    let tilt=.8*(R()-.5)
    function v(q,d){
     let r=q*reach,p=polar(origin,az,r*cos(el),r*sin(el)+.198*r-.039*q*q)
-    let width=reach*.56*d
+    let width=reach*(distant?.78:.56)*d
     return polar(p,az+PI/2,width*cos(tilt),width*sin(tilt))
    }
    let col=shadeColor(green,(.82+.49*t+.32*R()+.13*cos(a)+.26*sin(el)))
-   quad(v(1,-1),v(1,1),v(0,1),v(0,-1),col,sprays[k%3]|cut)
+   if(!distant||k%3===0)quad(v(1,-1),v(1,1),v(0,1),v(0,-1),col,sprays[k%3]|cut)
   }
  }
 }
@@ -182,7 +250,12 @@ function buildForest(){
  for(let kind=0;kind<6;kind++){
   specimens[kind]=[]
   for(let v=0;v<3;v++){
-   specimens[kind].push(prototypeMesh(()=>kind===5?conifer(v):kind===4?fan(v):oak(kind,v),.61,.94))
+   // Both meshes reuse the same seeds, trunk curve and leaf origins.
+   // Only subpixel twigs and overlapping leaves are thinned in the distance.
+   let draw=far=>kind===5?conifer(v,far):kind===4?fan(v,far):oak(kind,v,far)
+   let item=prototypeMesh(()=>draw(false),.61,.94)
+   item.farStart=E.size();draw(true);item.farEnd=E.size()
+   specimens[kind].push(item)
   }
  }
  for(let i=0;i<18;i++){
@@ -421,8 +494,8 @@ function crown(X,Z,h,w,d,id,trim,s,t){
   box(X,y+2.94,Z,dw+.36,.26,dd+.36,0xd1cabe)
   for(let b of [-1,1]){
    let x=X+b*w*.364
-   box(x,y+.49,Z+1.82,1.81,1.86,3.74,0xc8beba,vent)
-   box(x,y+2.35,Z+1.82,1.9,.117,3.81,0xe4e4dc)
+   box(x,h+5.09,Z+1.82,1.81,1.86,3.74,0xc8beba,vent)
+   box(x,h+6.95,Z+1.82,1.9,.117,3.81,0xe4e4dc)
    if(style===0||style===4)box(X+b*(dw*.5-.55),y+3.16,Z,1.07,3.55,dd*.96,trim)
   }
   if(h>54||style===0){
@@ -491,10 +564,10 @@ const hedging=texture(8,(b,n)=>{
   b.fillStyle='hsl('+(67+R()*26)+' 39% '+(13+R()*27)+'%)';b.beginPath();b.ellipse(R()*n,R()*n,2.47,6,R()*3,0,tau);b.fill()
  }
 })
-function porch(x,z,s,Y,h,c){
+function porch(x,z,s,Y,h,c,style){
  let r=z+s*6.63
- front(x,Y+1.17,r,1.67,.699,0xeee0c9)
- front(x,Y+1.245,r+s*.02,1.44,.524,0x514948,vent)
+ if(style>=3)front(x,Y+1.17,r,1.67,.699,0xeee0c9)
+ if(style>=3)front(x,Y+1.245,r+s*.02,1.44,.524,0x514948,vent)
  for(let k of [-1,1]){
   box(x+k*(h+.55),Y-.21,z,.257,.321,14.68,0xfff0dc)
   box(x+k*(h-.134),.19,z+s*6.434,.264,Y,.284,0xffeed6)
@@ -634,6 +707,7 @@ function markets(){
  let n=0,base=E.size()
  for(let j=-9;j<=9;j++)for(let side of [-1,1]){
   let x=j*128+side*23,z=-2794,a=0,cart=carts[n++%3]
+  if(abs(x)===1175)x-=side*13
   place(cart,x,z,a);wallContact(x,z,3.4,1.4)
   E.instance(cart.start,cart.end,x,z,0,1);E.bake(base);E.rewind(base)
  }

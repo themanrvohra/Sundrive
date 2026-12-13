@@ -154,7 +154,7 @@ function terrainMapLayer(){
  return cv
 }
 function islandMapLayer(b){
- b.fillStyle='#263442';b.fillRect(-1500,-2822,3000,3000)
+ b.fillStyle='#263442';b.fillRect(-1500,-2822,3000,3000);b.fillStyle='#826d52';b.fillRect(-1500,-2934,3000,112)
  b.fillStyle='#364d43';b.fillRect(-1500,509,3000,3000)
  b.fillStyle='#2c433e';b.fillRect(-1500,3509,3000,3000)
 }
@@ -198,10 +198,10 @@ function regionMap(b,near=false){
  }
 }
 const landmarks=[
- ['Boardwalk',0,-2772],['South Beach garage',607,-2733],['Lumen City',0,-1932],['Ocean Drive',1344,-1512],
+ ['Sandbar',168,-2849],['Boardwalk',0,-2772],['South Beach garage',607,-2733],['Lumen City',0,-1932],['Ocean Drive',1344,-1512],
  ['Downtown',0,84],['Marina',420,482],['Oakwood',0,768],['North Pass',0,1410],['Sea Cliffs',1250,2400],
  ['Willow Park',685,2140],['West Ridge',-1050,2140],['Cedar Park',-635,2724],
- ['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
+ ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacific Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
 ]
 for(let [j,[name]] of landmarks.entries())$('landmark').add(new Option(name,j))
 $('landmark').onchange=()=>{
@@ -218,7 +218,7 @@ function drawAtlas(){
  b.setTransform(s,0,0,-s,cv.width/2-mapX*s,cv.height/2+mapZ*s)
  function area(x,z,w,d,c){b.fillStyle=c;b.fillRect(x,z,w,d)}
  area(-12000,-20000,24000,64000,'#112f45');islandMapLayer(b)
- for(let [a,c,w,h] of [[-1500,-2822,3000,3000],[-1500,509,3000,6000]]){
+ for(let [a,c,w,h] of [[-1500,-2934,3000,3112],[-1500,509,3000,6000]]){
   b.strokeStyle='#53c8dc21';b.lineJoin='round'
   for(let q of [38,92,142]){b.lineWidth=q;b.strokeRect(a,c,w,h)}
  }
@@ -268,7 +268,7 @@ $('atlas').onpointerdown=e=>{
 $('atlas').onpointermove=e=>{
  if(!pan)return
  mapX=clamp(pan.X-(e.clientX-pan.x)*2/gpsScale,-1500,1500)
- mapZ=clamp(pan.Z+(e.clientY-pan.y)*2/gpsScale,endless?z-3700:-2822,endless?z+3700:6509)
+ mapZ=clamp(pan.Z+(e.clientY-pan.y)*2/gpsScale,endless?z-3700:-2934,endless?z+3700:6509)
  drawAtlas()
 }
 $('atlas').onpointercancel=()=>pan=null

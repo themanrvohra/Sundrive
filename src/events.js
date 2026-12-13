@@ -3,7 +3,8 @@ function eventNote(msg){notice=msg;noticeEnd=clock+4}
 const courses=[
  {name:'Bay Bridge Sprint',points:[[0,-252],[0,936]],pace:51},
  {name:'Downtown Circuit',points:[[0,-315],[0,84],[252,84],[252,-420],[0,-420],[0,-315]],pace:32},
- {name:'Oakwood Loop',points:[[0,588],[0,936],[-168,936],[-168,768],[-252,768],[-252,516],[0,516],[0,588]],pace:27}
+ {name:'Oakwood Loop',points:[[0,588],[0,936],[-168,936],[-168,768],[-252,768],[-252,516],[0,516],[0,588]],pace:27},
+ {name:'North Freeway',points:[[0,1080],[0,2690]],pace:62}
 ]
 function trackFor(c){
  let raw=c.points,pts=[raw[0]],total=0
@@ -29,8 +30,15 @@ function racePoint(r,d,lane=0){
  let p=r.path.find(p=>p.s+p.l>=d)||r.path.at(-1)
  return [p.x+p.A*(d-p.s)+p.B*lane,p.z+p.B*(d-p.s)-p.A*lane,Math.atan2(p.A,p.B)]
 }
-function raceGrid(c){
- let r={...trackFor(c),c,time:-3,gate:0,bots:[],place:3}
+// Event modes share the route and checkpoint validation. No score is
+// collected in free drive. Split times are per course, mode and vehicle.
+const challengeNames=['Race','Time trial','Drift','Speed trap']
+function eventKey(c,mode){
+ return mode?'pacifica.challenge.'+mode+'.'+vehicle+'.'+c.name:'pacifica.best.'+c.name
+}
+function raceGrid(c,mode=0){
+ let r={...trackFor(c),c,time:-3,gate:0,bots:[],place:mode?1:4,mode,points:0,chain:0,peak:0,split:0,previous:0}
+ if(mode)return r
  for(let i=0;i<3;i++){
   let lane=(i%2?-1:1)*(c===courses[0]?3.45:2.55),d=i<2?9:0,[x,z,a]=racePoint(r,d,lane)
   r.bots.push({rival:true,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
@@ -56,7 +64,22 @@ function advanceRace(r,dt){
  let along=(x-p[0])*sin(p[2])+(z-p[1])*cos(p[2])
  let side=abs((x-p[0])*cos(p[2])-(z-p[1])*sin(p[2]))
  let finish=r.gate===r.gates.length-1
+ if(r.mode===2){
+  let onCourse=r.path.some(p=>{
+   let u=clamp((x-p.x)*p.A+(z-p.z)*p.B,0,p.l)
+   return (p.x+u*p.A-x)**2+(p.z+u*p.B-z)**2<100
+  })
+  if(onCourse&&speed>6&&drift>.22&&abs(lat)>1.4&&hitTimer<=0&&cos(yaw-p[2])>-.3){
+   r.chain=min(4,r.chain+dt)
+   r.points+=dt*speed*min(1,abs(lat)/speed)*12*(1+.5*r.chain)
+  }else r.chain=hitTimer>0?0:max(0,r.chain-3*dt)
+ }
+ let oldGate=r.gate
  if((finish?side<9&&along>=0&&along<4:gap<12)&&cos(yaw-p[2])>.05)r.gate++
+ if(r.gate!==oldGate){
+  r.split=r.time-r.previous;r.previous=r.time
+  if(r.mode===3)r.peak=max(r.peak,max(0,speed)*cos(yaw-p[2]))
+ }
  let progress=clamp(gate-gap,r.gates[r.gate-1]||0,gate)
  r.place=1+r.bots.filter(b=>b.d>progress).length
  if(r.gate===r.gates.length){r.place=1+r.bots.filter(b=>b.done).length;r.finished=true}

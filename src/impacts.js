@@ -181,18 +181,20 @@ let rubberAnchor=null
 function rubber(dt,off){
  displaceWater(off)
  let strength=clamp(max(slip*1.9,hitTimer*5,(keys[' ']||pad.hand)?.94:0,(brakePressure-.77)*1.85),0,1)
- if(off||strength<.143||abs(speed)<3||hop>.074){rubberAnchor=null;return}
+ const sand=off&&z< -2853&&z> -2924
+ if(sand)strength=.33+.34*strength
+ if((off&&!sand)||strength<.143||abs(speed)<(sand?.82:3)||hop>.074){rubberAnchor=null;return}
  markTimer-=dt
  if(markTimer>0)return
  markTimer=min(.041,.59/abs(speed))
  let c=cos(yaw),s=sin(yaw),v=models[vehicle],axle=v.wb*.5
- let point=(side,w)=>[x+c*(side*((v.width||1)-.157)+w)-s*axle,.032,z-s*(side*((v.width||1)-.157)+w)-c*axle]
+ let point=(side,w)=>[x+c*(side*((v.width||1)-.157)+w)-s*axle,sand?-.047:.032,z-s*(side*((v.width||1)-.157)+w)-c*axle]
  let track=[point(-1,-.093),point(-1,.093),point(1,-.093),point(1,.093)]
- if(rubberAnchor&&hypot(track[0][0]-rubberAnchor[0][0],track[0][2]-rubberAnchor[0][2])<3){
-  tireMarks.push({from:rubberAnchor,to:track,strength:strength*(rain?.53:1),time:clock})
+ if(rubberAnchor&&rubberAnchor.sand===sand&&hypot(track[0][0]-rubberAnchor[0][0],track[0][2]-rubberAnchor[0][2])<3){
+  tireMarks.push({from:rubberAnchor,to:track,sand,strength:strength*(rain?.53:1),time:clock})
   if(tireMarks.length>890)tireMarks.shift()
  }
- rubberAnchor=track
+ track.sand=sand;rubberAnchor=track
 }
 function particles(dt){
  while(tireMarks.length&&clock-tireMarks[0].time>34)tireMarks.shift()
@@ -200,7 +202,14 @@ function particles(dt){
   let {from:a,to:b,strength,time}=m
   if(abs(a[0][0]-x)>147||abs(a[0][2]-z)>147)continue
   let shade=shadeColor(0xffffff,1-.696*strength*clamp((34-clock+time)/6,0,1))
-  for(let j of [0,2])quad(a[j],a[j+1],b[j+1],b[j],shade,asphalt|256,.035,.085)
+  for(let j of [0,2]){
+   if(!m.sand)quad(a[j],a[j+1],b[j+1],b[j],shade,asphalt|256,.035,.085)
+   else {
+    // Reuse the beach aggregate for the compacted tracks.
+    let start=j=>[a[j][0],a[j][1]+.006,a[j][2]],end=j=>[b[j][0],b[j][1]+.006,b[j][2]]
+    quad(start(j),start(j+1),end(j+1),end(j),shade,beachSand|256,.095,.19)
+   }
+  }
  }
  for(let i=wreckage.length-1;i>=0;i--){
   let p=wreckage[i]

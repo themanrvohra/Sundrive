@@ -137,23 +137,85 @@ const asphalt=texture(9,(b,n)=>{
 })
 const lawn=texture(8,(b,n)=>{for(let i=0;i<65536;i++)rnd();grassFinish(b,n)})
 const paving=texture(9,(b,n)=>{for(let i=0;i<65536;i++)rnd();stoneWalk(b,n)})
+// The window openings and transoms follow room() in both renderers. The
+// sandstone and brick piers on materials 9 and 12 take up more of each bay.
 const glass=[]
 for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
- let frame=['#1f2a3a','#426073','#b2aca6','#463a45','#cb8966','#707e8c','#354457','#dbc2a8','#305263'][i],nx=6,w=n/nx,h=n/6
- b.fillStyle=frame;b.fillRect(0,0,n,n)
- for(let y=0;y<6;y++)for(let x=0;x<nx;x++){
-  let o=x*w,p=y*h,d=[2,2,7,3,8,3,2,9,1][i],j=[4,2,14,6,13,8,7,13,3][i]
-  let gradient=b.createLinearGradient(0,p,0,p+h),lit=rnd()<.082,base=pick(['#38556b','#32465e','#566675','#414459','#263044','#466076','#688798'])
-  gradient.addColorStop(0,lit?'#ffc680':base);gradient.addColorStop(1,lit?'#ffe7b6':i%3===0?'#92808a':'#738195')
-  b.fillStyle=gradient;b.fillRect(o+d,p+j,w-d*2,h-j*1.6)
-  b.fillStyle='#15172c77';b.fillRect(o+d,p+j,w-d*2,5+rnd()*8)
-  if(rnd()<.42){b.fillStyle='#d1b59d42';b.fillRect(o+d,p+j,w-2*d,rnd()*37)}
-  b.fillStyle='#12182777';b.fillRect(o,p+h-3,w,3);b.fillRect(o+d,p+j,2,h-j*1.6)
-  // Recessed window jambs, drainage streaks and specular sill edges.
-  b.fillStyle='#1319256b';b.fillRect(o+d,p+j,w-2*d,1.8)
-  b.fillStyle='#ebedef61';b.fillRect(o+d,p+h-1.24,w-2*d,1.16)
-  b.fillStyle='#151b2430';b.fillRect(o+d,p+h-4,1.2,4);b.fillRect(o+w-d-1,p+h-6,.9,6)
-  if(i%3==1){b.fillStyle='#fbcbac55';b.fillRect(o,p,w,3);b.fillRect(o,p,2,h)}
+ const R=randomStream(47189+997*i),bay=n/6
+ const stone=i===2||i===7,brick=i===3||i===4
+ const frame=['#394151','#788f98','#cbbda9','#704a41','#bd7250','#89909a','#39383b','#dbc6ab','#38575b'][i]
+ const filter=['#45617b','#527786','#525e70','#4e505a','#3c4c50','#546b7b','#5e5149','#4f5761','#386768'][i]
+ const jamb=bay*(i===4||i===7?.105:.043),w=bay-2*jamb,h=bay*.797
+ function tile(c,x,y,w,h){b.fillStyle=c;b.fillRect(x,y,w,h)}
+ tile(frame,0,0,n,n)
+ if(brick||stone){
+  // Stagger the mortar joints. Each course has a weathered edge.
+  let rows=brick?120:30,cols=brick?54:12,a=n/cols,c=n/rows
+  for(let j=0;j<rows;j++){
+   let y=j*c,behindPane=brick&&j%20>=3&&j%20<=17
+   tile('#33211e62',0,y,n,.81)
+   tile('#ffe7cd62',0,y+.88,n,.63)
+   for(let k=-1;k<cols;k++){
+    let x=(k+.5*(j%2))*a
+    let edge=x-bay*floor(x/bay)
+    if(behindPane&&edge>jamb&&edge+a<bay-jamb)continue
+    b.globalAlpha=R()*.17
+    tile(R()<.5?'#fff3ca':'#250f0d',x,y+.8,a,c-.8)
+    b.globalAlpha=1
+    tile('#38252362',x,y,.87,c)
+   }
+  }
+ }else{
+  for(let k=0;k<6;k++){
+   let p=k*bay
+   tile('#13192191',0,p,n,1.3)
+   tile('#f4eee15a',0,p+1.3,n,.89)
+   tile('#10152596',p,0,1.26,n)
+   tile('#eff7ff57',p+1.35,0,1.03,n)
+   if(i===1||i===6)tile('#11141854',0,p+bay-5,n,5)
+   if(i===5)for(let m=0;m<6;m++)for(let l=1;l<4;l++)tile('#181c2489',m*bay+12,p+2*l,bay-24,1.2)
+   if(i===8)tile('#e1fffa64',p+2.48,0,1.2,n)
+  }
+ }
+ for(let y=0;y<6;y++)for(let x=0;x<6;x++){
+  // These four original random choices keep the subsequent city seed stable.
+  let lit=rnd()<.082,tint=rnd(),shade=.076+.079*rnd(),blind=rnd()<.42?rnd()*.61:0
+  let u=x*bay+jamb,v=y*bay+bay*.105
+  tile('#141c2a70',u-2.2,v-1.52,w+3.73,h+3.26)
+  tile('#ffe2c25e',u+w,v,1.37,h)
+  let pane=b.createLinearGradient(u,v,u+.17*w,v+h)
+  pane.addColorStop(0,lit?'#e4a364':filter)
+  pane.addColorStop(.79,lit?'#ffe5b5':tint<.33?'#788997':tint<.66?'#70818b':'#798091')
+  pane.addColorStop(1,lit?'#ffe1a8':'#596678')
+  tile(pane,u,v,w,h)
+  b.globalAlpha=tint*.32
+  tile(filter,u,v,w,h)
+  b.globalAlpha=1
+  if(blind){
+   tile('#ddcfb74f',u,v,w,h*blind)
+   for(let j=1;j<=24*blind;j++)tile('#3e38344a',u,v+h*j/24,w,.98)
+  }
+  let glassLight=b.createLinearGradient(u,v,u+w,v)
+  glassLight.addColorStop(0,'#191d3272')
+  glassLight.addColorStop(.06,'#171f300a')
+  glassLight.addColorStop(.12+.14*R(),'#d9f3ff1c')
+  glassLight.addColorStop(.42,'#1a294611')
+  glassLight.addColorStop(.49,'#22314915')
+  glassLight.addColorStop(.57,'#c1e4f413')
+  glassLight.addColorStop(1,'#111e2d1e')
+  tile(glassLight,u,v,w,h)
+  let recess=b.createLinearGradient(u,v,u,v+h*shade)
+  recess.addColorStop(0,'#11141ea9');recess.addColorStop(1,'#11141e00')
+  tile(recess,u,v,w,h*shade)
+  tile('#1b232b',u+w*.5-.74,v,1.48,h)
+  tile('#1b232b',u,v+.218*h-.64,w,1.28)
+  tile('#f8f6e46a',u+w*.5+.74,v,.79,h)
+  tile('#f8f6e46a',u,v+.218*h+.68,w,.76)
+  // Sill, flashing and narrow streaks below each jamb.
+  tile('#fdf0dd96',u-1.6,v+h+1,w+3.2,1.25)
+  tile('#0f17205a',u-1.6,v+h+2.25,w+3.2,1.05)
+  tile('#211b1435',u,v+h+3.3,.68+R(),2.2+R()*2.6)
+  tile('#211b142b',u+w-1.3,v+h+3.3,1.07,2.2+R()*2.6)
  }
 }))
 const shop=texture(9,(b,n)=>{for(let i=0;i<72;i++)rnd();backbar(b,n)})
@@ -246,6 +308,7 @@ function avenue(x,z,horiz,sub){
  let w=sub?13:20,r=w/2
  streets.push([x,z,horiz,w])
  group(x,0,z,48,320,()=>{
+  repairPatch(x,z,horiz,sub)
   function marking(a,b,d,h,c,y=.023){rect(x+(horiz?b:a),z+(horiz?a:b),horiz?h:d,horiz?d:h,y,c,striping|256,max(1,(horiz?h:d)/4),max(1,(horiz?d:h)/4))}
   for(let s of [-1,1]){
    marking(.145*s,0,.113,span-w-6,0xffbd46)
@@ -436,8 +499,30 @@ function cityBlock(x,z){
   })
  }
 }
-const shingles=texture(7,(b,n)=>{for(let j=0;j<16;j++)for(let i=0;i<8;i++){b.fillStyle='hsl(15,18%,'+(30+12*rnd())+'%)';b.fillRect(i*16,j*8,16,8);b.fillStyle='#342732';b.fillRect(i*16,j*8,16,1)}})
-const siding=texture(7,(b,n)=>{b.fillStyle='white';b.fillRect(0,0,n,n);b.fillStyle='#c7bfbd';for(let i=0;i<16;i++)b.fillRect(0,i*8,n,1)})
+const shingles=texture(7,(b,n)=>{
+ const R=randomStream(57439),shade=Array.from({length:128},()=>86+34*rnd())
+ noise(b,n,(x,y)=>{
+  let row=y>>3,u=(x+7*(row&1))&127,lap=y&7
+  let v=shade[(row<<3)+(u>>4)]+(R()-.5)*24
+  if(lap===0)v*=.47
+  else if(lap===1)v*=.77
+  else if(lap===7)v+=13
+  if(!(u&15))v*=.68
+  return [v*1.11,v*.934,v*.86]
+ })
+})
+const siding=texture(7,(b,n)=>{
+ const R=randomStream(941850),boards=Array.from({length:16},()=>241+R()*11)
+ noise(b,n,(x,y)=>{
+  let step=y&7,v=boards[y>>3]+(R()-.5)*8
+  if(step===0)v*=.68
+  else if(step===1)v*=.87
+  else if(step===2)v*=.95
+  else if(step===7)v+=12
+  if(((x+floor(y/8)*55)&127)===0)v-=15
+  return [v,v-1,v-3]
+ })
+})
 function house(x,z,s){
  let Y=rnd()>.45?6.35:3.9,c=pick([0xffd7ad,0xffefe0,0xc2d7d9,0xd5a788,0xfae4c9,0xfcbd86]),roof=pick([0x756d78,0xcc9785,0xb59695]),w=14+3*rnd(),h=w*.5
  wall(x,z,w,13);building(x,z,w,13,Y+2,shop)
@@ -448,13 +533,18 @@ function house(x,z,s){
   else if(style===2){
    box(x,Y,z,w+1.37,.56,14.2,0x474549)
    box(x,Y+.56,z,w+1.47,.16,14.35,c)
+   for(let j of [-1,1]){
+    box(x,Y+.715,z+j*6.97,w+1.31,.24,.19,0xe4d4bf)
+    box(x+j*(h+.56),Y+.715,z,.19,.24,13.95,0xe4d4bf)
+   }
+   box(x+2,Y+.71,z+1,2.09,.88,1.57,0xacaca4,vent)
   }else for(let a of [-1,1]){
    let o=z+a*6.54
    tri([x-h,Y,o],[x,Y+3.6,o],[x+h,Y,o],c,siding,0,.52,.5,0,1,.52)
    quad([x,Y+3.6,z-7.28],[x+a*(h+.7),Y,z-7.28],[x+a*(h+.7),Y,z+7.28],[x,Y+3.6,z+7.28],roof,cedar,1.6,1.1)
    line([x,Y+3.6,z+s*7.28],[x+a*(h+.7),Y,z+s*7.28],.14,0xffead5)
   }
-  porch(x,z,s,Y,h,c);box(x-4,Y,z-3,1.26,3,1.38,0xa14d3a,stone)
+  porch(x,z,s,Y,h,c,style);box(x-4,Y,z-3,1.26,3,1.38,0xa14d3a,stone)
   box(x+3.4,.17,z+s*6,6.4,3.1,5,c)
   front(x+3.4,.22,z+s*8.55,5.3,2.71,W,rollup)
   box(x+3.4,3.24,z+s*6,7,.47,5.6,0x684f4d)
@@ -478,7 +568,7 @@ function house(x,z,s){
   // Back windows and roof trim are visible down the side streets.
   let back=z-s*6.58
   for(let k of [-1,1]){
-   line([x,Y+3.6,back-s*.7],[x+k*(h+.7),Y,back-s*.7],.131,0xffefdb)
+   if(style>=3)line([x,Y+3.6,back-s*.7],[x+k*(h+.7),Y,back-s*.7],.131,0xffefdb)
    box(x+k*(h-.071),.21,z-s*6.45,.21,Y,.29,0xf7e8d2)
    box(x+k*(h+.088),.21,z+s*5.8,.128,Y,.146,0xb9b5ac)
    for(let i=0;i<Y-2;i+=3){
@@ -493,8 +583,8 @@ function house(x,z,s){
     }
    }
   }
-  front(x,Y+1.18,back,1.82,.699,0xf6e5d0)
-  front(x,Y+1.26,back-s*.029,1.52,.54,0x5a504b,vent)
+  if(style>=3)front(x,Y+1.18,back,1.82,.699,0xf6e5d0)
+  if(style>=3)front(x,Y+1.26,back-s*.029,1.52,.54,0x5a504b,vent)
   rect(x+3.4,z+12*s,5.9,13,.191,0xcabdb1,paving|256)
   rect(x-1.5,z+12*s,1.6,12,.196,0xd0c6ba)
   box(x+7.4,.1,z+15*s,.14,1.3,.14,0x634a39);box(x+7.4,1.31,z+15*s,.56,.44,.74,0x394156)

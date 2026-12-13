@@ -29,6 +29,7 @@ function loadVehicle(i){
 }
 createMap()
 initTrail()
+let gpuFrameMs=0
 let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
 await loadStage('STARTING THE ENGINE',94)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
@@ -42,7 +43,7 @@ $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();hardware=nul
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=0x1264f5,paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
 function resize(){
- let cap=hardware?balanced?2450000:superUltra?16600000:ultra?11600000:5500000:low?470000:superUltra?3220000:ultra?2240000:1600000
+ let cap=hardware?balanced?2450000:superUltra?16600000:ultra?11600000:5500000:low?320000:balanced?720000:superUltra?3220000:ultra?2240000:1600000
  let k=min(low?.74:superUltra?max(hardware?2:1.5,min(3,devicePixelRatio)):ultra?max(hardware?1.62:1.25,min(2.5,devicePixelRatio)):max(hardware?1.12:1,min(2,devicePixelRatio)),sqrt(cap/(innerWidth*innerHeight)))
  k*=renderScale*autoRatio
  w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
@@ -65,7 +66,7 @@ $('lo').onclick=()=>quality(true);$('hi').onclick=()=>quality(false);$('ultra').
 $('super').onclick=()=>quality(false,true,true)
 choice('frameInfo',0,i=>{$('fps').hidden=!i},true)
 const conditions=['Sunset','Clear','Fog','Rain','Storm','Dusk','Night','Night rain','City lights']
-const driveNotes=['Progressive steering with extra stability. Hold Space to slide.','Fast turn-in at speed. Tap Space while steering to start a drift.','Accelerate and turn to slide. Steer the other way to regain grip.']
+const driveNotes=['Tire-limited braking and cornering with gear changes under load. Choose Off for gas assist to use the tires alone.','Fast turn-in at speed. Tap Space while steering to start a drift.','Accelerate and turn to slide. Steer the other way to regain grip.']
 function choice(id,start,set,save=false){
  let buttons=Array.from($(id).children)
  if(save)try{let k=localStorage.getItem('sundrive.'+id);if(k!==null&&buttons[+k])start=+k}catch{}
@@ -91,6 +92,7 @@ const selectAngle=choice('angles',0,i=>{
 })
 const selectView=choice('cameras',0,i=>{cam=i;orbit=tilt=0})
 let wiperSetting=0,rainDetail=1,bladePhase=0
+choice('particleMode',0,i=>{webRain=i===0},true)
 choice('wipers',0,i=>{wiperSetting=i},true)
 const selectLamp=choice('lamps',0,i=>{lightMode=i},true)
 choice('measure',0,i=>{km=!!i;$('mph').textContent=km?'KM/H':'MPH'},true)
@@ -99,12 +101,28 @@ choice('hold',0,i=>{
  $('holdNote').textContent=brakeHold?'Keep braking to stay stopped. Release and brake again to reverse.':'Hold the brake after stopping for half a second to reverse.'
 },true)
 choice('brakeData',0,i=>$('trace').hidden=!i,true)
+choice('powerKit',0,i=>{
+ engineTune=i
+ $('powerNote').textContent=['Standard power and torque.','Sport tune adds 10.5% to the torque curve.','Track tune adds 21.6% to the torque curve. Use a gentle throttle on wet roads.'][i]
+},true)
+choice('axleKit',0,i=>{
+ differential=i
+ $('axleNote').textContent=['Use the car’s original drive layout.','Rear drive sends power to the back wheels.','Front drive pulls through turns. Ease off if you run wide.','All-wheel drive shares torque equally between the axles.'][i]
+},true)
+choice('absControl',0,i=>{
+ antiLock=i===0
+ $('absNote').textContent=antiLock?'Releases each brake as its tire starts to lock.':'Brake gently to keep steering. A locked wheel slides straight ahead.'
+},true)
+choice('traction',0,i=>{
+ tractionControl=i
+ $('tractionNote').textContent=['Reduces wheelspin under acceleration.','Allows some wheelspin before reducing power.','Full power. Rear-wheel spin can start a drift.'][i]
+},true)
 choice('tires',0,i=>{tread=i;$('tiresNote').textContent=['Balanced grip for daily driving.','More grip on dry roads. Less grip in rain and on grass.','Better grip on loose ground. Slower on asphalt.'][i]},true)
 choice('shift',0,i=>{
  manual=!!i;selectedGear=gearFor(abs(speed))
  $('shiftNote').textContent=i?'Shift up with X and down with Z. Electric cars use one speed.':'Gears change with speed. Use S or ↓ to brake and reverse.'
 },true)
-for(let [name,set] of [['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
+for(let [name,set] of [['ride',v=>roadFeel=v],['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['volume',v=>volume=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
  let input=$(name+'Amt')
  try{input.value=localStorage.getItem('sundrive.'+name)??input.value}catch{}
  input.oninput=()=>{set(input.value/100);$(name+'Pct').textContent=input.value+'%';dirty=true
@@ -177,15 +195,90 @@ function controller(){
  padPrev=p.buttons.map(b=>b.pressed)
 }
 
-let drySky=0
-const changeSky=choice('skyModes',0,i=>{
+surfaceFilm=0
+// Non-real-time island clock. Each segment interpolates the sky and the rain
+// amount independently. Selecting a weather preset returns to fixed weather.
+let exposureLevel=1,dayMode=0,islandHour=17.38,clockSelect=false,skyNext=0,skyBlend=0
+let stormLight=0,thunderAt=-1,lightningAt=0,lastHour=-1,skyShow=0
+const presetHours=[17.38,12,6.9,14.28,15.02,18.63,22,1.4,21]
+const dayPlan=[[0,6],[1,7],[2,7],[2.7,6],[4.7,6],[5.42,5],[6.16,0],[6.86,2],[7.7,1],[11.5,1],[13.4,1],[14.08,3],[14.68,4],[15.46,3],[16.17,1],[17.44,0],[18.57,5],[19.64,6],[24,6]]
+function hourState(h){
+ let j=1
+ while(dayPlan[j][0]<h&&j<dayPlan.length-1)j++
+ let [t,a]=dayPlan[j-1],[end,b]=dayPlan[j]
+ let u=clamp((h-t)/(end-t),0,1)
+ u=u*u*(3-2*u)
+ return [a,b,u]
+}
+function refreshHour(){
+ let minutes=floor(islandHour*60)%1440
+ if(minutes===lastHour)return
+ lastHour=minutes
+ $('hourText').textContent=String(floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+ $('localHour').value=minutes
+}
+function setClimate(i){
  climate=i;rain=i===3||i===4||i===7
  if(i===7&&drySky!==8)drySky=6
  if(!rain)drySky=i
  $('weather').setAttribute('aria-pressed',rain)
  $('weather').title=conditions[i]+' · Toggle rain (V)'
+}
+function runWeather(dt){
+ if(dayMode){
+  islandHour=(islandHour+dt*24/(60*(dayMode===1?12:30)))%24
+  let [a,b,u]=hourState(islandHour)
+  skyShow=a;skyNext=b;skyBlend=u
+  let visible=u<.5?a:b
+  if(visible!==climate){
+   clockSelect=true;changeSky(visible);clockSelect=false
+  }
+  let intensity=k=>k===4?1:k===3||k===7?.76:0
+  downpour=intensity(a)*(1-u)+intensity(b)*u
+  rain=downpour>.045
+  $('weather').setAttribute('aria-pressed',rain)
+  refreshHour()
+ }
+ let target=rain?min(1,downpour*1.83):0
+ if(dt>0){
+  surfaceFilm=clamp(surfaceFilm+clamp(target-surfaceFilm,-dt*(climate===1?.059:.031),dt*(climate===4?.44:.29)),0,1)
+  stormLight*=Math.exp(-dt*7.4)
+  if(climate!==4){lightningAt=clock+3.6;stormLight=0;thunderAt=-1}
+  else if(clock>=lightningAt){
+   let dist=.55+.45*sin(clock*6.13)
+   stormLight=.15+.09*dist
+   thunderAt=clock+1.1+dist*3.4
+   lightningAt=clock+10+5*sin(clock*1.14)
+  }
+  if(thunderAt>=0&&clock>=thunderAt){
+   thunderAt=-1
+   if(ac&&!mute)noiseHit(87,1.85,.96,.097)
+  }
+ }
+}
+let drySky=0
+const changeSky=choice('skyModes',0,i=>{
+ setClimate(i)
+ if(clockSelect)return
+ if(dayMode)selectCycle(0)
+ skyShow=skyNext=i;skyBlend=0
+ islandHour=presetHours[i];lastHour=-1;refreshHour()
+ downpour=rain?1:0
+ if(rain)surfaceFilm=max(surfaceFilm,.22)
+ if(i===4)lightningAt=clock+2.9
+ if(!rain){stormLight=0;thunderAt=-1}
 })
-const changeDrive=choice('driveMode',1,i=>{handling=i;$('controlNote').textContent=driveNotes[i]},true)
+const selectCycle=choice('dayModes',0,i=>{
+ dayMode=i
+ if(!i){setClimate(climate);skyShow=skyNext=climate;skyBlend=0;downpour=rain?1:0}
+ else runWeather(0)
+})
+$('localHour').oninput=()=>{
+ islandHour=+$('localHour').value/60
+ if(!dayMode)selectCycle(1)
+ runWeather(0);dirty=true
+}
+const changeDrive=choice('driveMode',0,i=>{handling=i;$('controlNote').textContent=driveNotes[i]},true)
 const selectTint=choice('tint',1,i=>glassShade=i,true)
 const selectLeather=choice('leather',0,i=>{
  if(upholstery!==i){upholstery=i;loadVehicle(vehicle)}
@@ -195,21 +288,25 @@ const selectAlloy=choice('alloy',0,i=>{
  if(alloy!==i){alloy=i;loadVehicle(vehicle)}
  if(paused)selectAngle(1)
 },true)
-choice('assist',1,i=>{boostMode=i;$('touchBoost').hidden=i!==2;$('boostNote').textContent=['Standard brakes only.','Compressed gas adds braking force on pavement. The tank recharges when you release the brake.','Hold B while braking above 9 mph to use compressed gas.'][i]},true)
+choice('assist',0,i=>{boostMode=i;$('touchBoost').hidden=i!==2;$('boostNote').textContent=['Standard brakes only.','Compressed gas adds braking force on pavement. The tank recharges when you release the brake.','Hold B while braking above 9 mph to use compressed gas.'][i]},true)
 function weather(){
  changeSky(rain?drySky:climate>=6?7:3)
  if(!paused)flash(rain?'Rain • Reduced grip':conditions[climate])
 }
 $('weather').onclick=weather
 function formatRace(t){return floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+let challenge=0
+function scoreText(n,i){
+ return i===2?round(n).toLocaleString('en-US')+' pts':i===3?round(n*(km?3.6:2.237))+(km?' km/h':' mph'):formatRace(n)
+}
 function raceMenu(){
  $('races').replaceChildren()
  for(let c of courses){
   let b=document.createElement('button'),tag=document.createElement('small')
   b.textContent=c.name
   let best=0
-  try{best=Number(localStorage.getItem('pacifica.best.'+c.name))}catch{}
-  tag.textContent=best?'Best '+formatRace(best):(trackFor(c).total/1000).toFixed(2)+' km'
+  try{best=Number(localStorage.getItem(eventKey(c,challenge)))}catch{}
+  tag.textContent=best?'Best '+scoreText(best,challenge):(trackFor(c).total/1000).toFixed(2)+' km'
   b.append(tag);b.onclick=()=>beginRace(c);$('races').append(b)
  }
 }
@@ -222,24 +319,30 @@ function closeRace(finished=false){
  if(finished){
   let record=false
   try{
-   let key='pacifica.best.'+r.c.name,best=Number(localStorage.getItem(key))
-   if(!best||r.time<best){localStorage.setItem(key,r.time);record=true}
+   let key=eventKey(r.c,r.mode),best=Number(localStorage.getItem(key))
+   let result=r.mode===2?r.points:r.mode===3?r.peak:r.time
+   if(result>0&&(!best||(r.mode<2?result<best:result>best))){localStorage.setItem(key,result);record=true}
   }catch{}
-  eventNote(['','1st','2nd','3rd','4th'][r.place]+' place  ·  '+formatRace(r.time)+(record?'  ·  Personal best':''))
+  let title=r.mode?challengeNames[r.mode]:['','1st','2nd','3rd','4th'][r.place]+' place'
+  eventNote(title+' · '+scoreText(r.mode===2?r.points:r.mode===3?r.peak:r.time,r.mode)+(record?' · Best':''))
   raceMenu()
  }else eventNote('Race ended')
 }
 function beginRace(c){
  closeRace();clearNav()
- let r=raceGrid(c)
- reset(...racePoint(r,0,c===courses[0]?0:-2.55))
+ let r=raceGrid(c,challenge)
+ reset(...racePoint(r,0,challenge?2.55:c===courses[0]?0:-2.55))
  race=r;r.traffic=traffic;traffic=false;localTraffic=[];noticeEnd=0
  $('quitRace').hidden=false;$('traffic').disabled=true
  $('traffic').setAttribute('aria-pressed','false')
  $('raceTraffic').hidden=false
 }
 $('quitRace').onclick=()=>{closeRace();pause(false)}
-raceMenu()
+choice('challenge',0,i=>{
+ challenge=i
+ $('eventRule').textContent=['Race three rivals on closed roads. Cross each gold gate in order.','Run solo against the clock. Each car keeps its best time.','Slide through the course. Hold a drift to build a multiplier. Impacts break the chain.','Hit the highest forward speed at any gold gate, then finish the course.'][i]
+ raceMenu()
+})
 function eventDisplay(){
  let el=$('eventHUD'),title='',info=''
  if(race){
@@ -248,7 +351,9 @@ function eventDisplay(){
   let turn=r.path.find(p=>p.s>=r.gates[r.gate]-.1&&p.l<5)
   let ahead=turn?turn.s-r.gates[r.gate]+d:Infinity
   title=r.time<0?'Start in '+ceil(-r.time):r.time<.8?'Go!':ahead<96?(sin(racePoint(r,turn.s+20)[2]-Math.atan2(turn.A,turn.B))>0?'Right':'Left')+' in '+round(ahead)+' m':r.c.name
-  info='P'+r.place+'/4   ·   '+formatRace(max(0,r.time))+'   ·   '+(r.gate+1)+'/'+r.gates.length+'   '+dir+' '+round(d)+' m'
+  let elapsed=formatRace(max(0,r.time))
+  let result=r.mode===0?'P'+r.place+'/4  ·  '+elapsed:r.mode===1?elapsed+(r.split?'  ·  +'+r.split.toFixed(2)+' s':''):r.mode===2?scoreText(r.points,2)+'  ×'+(1+r.chain*.5).toFixed(1):'Peak  '+scoreText(r.peak,3)
+  info=result+'   ·   '+(r.gate+1)+'/'+r.gates.length+'   '+dir+' '+round(d)+' m'
  }else if(clock<noticeEnd){title=notice;info='Free drive'}
  el.hidden=!title
  $('eventTitle').textContent=title;$('eventInfo').textContent=info
@@ -291,7 +396,7 @@ function instruments(){
  if(!$('trace').hidden){
   let t=stopTrace
   $('traceFrom').textContent=t?round(t.from*(km?3.6:2.237))+(km?' KM/H':' MPH')+(t.done?' → 0':''):'BRAKE DATA'
-  $('traceMode').textContent=t?(t.jet?'GAS ASSIST':'STANDARD'):'READY'
+  $('traceMode').textContent=t?(t.jet?'GAS ASSIST':brakeCycle?'ABS ACTIVE':antiLock?'STANDARD':'ABS OFF'):'READY'
   $('tracePedal').style.width=round(100*brakePressure)+'%'
   $('traceDist').textContent=t?t.dist.toFixed(1)+' m':'—'
   $('traceG').textContent=t?t.time.toFixed(2)+' s  /  '+t.peak.toFixed(2)+' g':'Apply brake'
@@ -331,7 +436,7 @@ function instruments(){
  regionMap(m,true)
  area(-9,164,18,353,'#d4c3a8')
  if(traffic)for(let a of movers){
-  if(abs(a.x-x)>190||abs(a.z-z)>190)continue
+  if(a.offShift||abs(a.x-x)>190||abs(a.z-z)>190)continue
   area(a.x-2.3,a.z-2.3,4.6,4.6,'#cdd7e7')
  }
  if(race)raceMap();else{navigation();pathMap(m,.532)}
@@ -341,6 +446,39 @@ function instruments(){
  $('district').textContent=onHighway(x,z)?district(x,z):z>937?'The Heights':z>509?'Oakwood':z>178?'Bay Bridge':z>148?'Waterfront':z< -421?'South Quay':abs(x)>336?x<0?'Marina West':'Bayside':z<-208?'Southbank':x>150?'East End':x<-150?'West End':'Downtown'
 }
 let ac,master,rainGain,roadGain,airGain,echoGain,voices=[],bus,cabinFilter,windGain,rubberGain,rubberTone,engineTone,hornGain,passers=[]
+let hitBuffer,shoreGain,gritGain,turboGain,cityBed,wasteGate,acGear=0,acThrottle=0,acBump=0,acLast=-1
+// Short band-limited noise transients, sharing a buffer with the wind bed.
+function noiseHit(freq,duration,vol,attack=.017){
+ if(!ac||!hitBuffer||mute||paused)return
+ let n=ac.createBufferSource(),g=ac.createGain(),r=ac.createBiquadFilter(),now=ac.currentTime
+ n.buffer=hitBuffer;r.type='lowpass';r.frequency.setValueAtTime(freq*1.9,now)
+ r.frequency.exponentialRampToValueAtTime(freq*.51,now+duration);r.Q.value=1.38
+ g.gain.setValueAtTime(.0001,now)
+ g.gain.exponentialRampToValueAtTime(vol,now+attack)
+ g.gain.exponentialRampToValueAtTime(.0001,now+duration)
+ n.connect(r);r.connect(g);g.connect(bus);n.start(now);n.stop(now+duration+.04)
+}
+function drivelineSound(t,a,gas,inside,ev){
+ let rev=gearRPM(a),gear=manual?selectedGear:gearFor(a)
+ let proximity=min(abs(abs(x)-1500),abs(z-178),abs(z-509),abs(z+2927),abs(z-6509))
+ let surf=endless||inside?0:clamp((128-proximity)/105,0,1)
+ shoreGain.gain.setTargetAtTime(.195*clamp(1-hypot(x-934,z-1953)/213,0,1)**2+surf*(.057+.018*sin(clock*1.23)+.012*sin(clock*1.78)),t,.31)
+ cityBed.gain.setTargetAtTime(inside?0:((!endless&&z<178)||endless===1)?.025:.002,t,.32)
+ gritGain.gain.setTargetAtTime(roughTires?min(.28,a*.012)*(.87+.13*sin(clock*27)):0,t,.063)
+ let turbo=!ev&&[0,5,8,11,13,14].includes(vehicle)
+ let spool=turbo?gas*max(0,rev-.39):0
+ turboGain.gain.setTargetAtTime(.047*spool,t,.17)
+ wasteGate.frequency.setTargetAtTime(750+spool*1600,t,.15)
+ if(!paused&&!mute&&acLast>=0&&t-acLast<.48){
+  if(a>6&&!ev&&gear!==acGear&&gas>.2)noiseHit(183,.129,.26)
+  if(!ev&&acThrottle>.58&&gas<.18&&rev>.43&&a>7){
+   noiseHit(134,.235,.31)
+   if(turbo)noiseHit(3290,.37,.065,.043)
+  }
+  if(bumpLoad>.38&&acBump<.32)noiseHit(165,.16,.26*bumpLoad)
+ }
+ acLast=paused||mute?-1:t;acGear=gear;acThrottle=gas;acBump=bumpLoad
+}
 function soundPair(freq,parent,wave){
  let o=ac.createOscillator()
  o.type=wave;o.frequency.value=freq;o.connect(parent);o.start();return o
@@ -361,6 +499,10 @@ function audio(){
    source.buffer=noise;source.loop=true;color.type=type;color.frequency.value=freq;g.gain.value=0
    source.connect(color);color.connect(g);g.connect(bus);source.start();return g
   }
+  hitBuffer=noise
+  shoreGain=ambient(990,'lowpass');gritGain=ambient(1730,'bandpass');cityBed=ambient(375,'lowpass')
+  turboGain=ac.createGain();turboGain.gain.value=0;turboGain.connect(bus)
+  wasteGate=soundPair(780,turboGain,'sine')
   rainGain=ambient(3450,'lowpass');roadGain=ambient(760,'bandpass')
   airGain=ambient(5300,'bandpass');windGain=ambient(190,'lowpass')
   rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(bus)
@@ -391,12 +533,13 @@ function audio(){
 function sound(){
  if(!ac)return
  let t=ac.currentTime,a=abs(speed),throttle=keys.w?1:pad.acc,inside=interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
- rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:(climate===4?.126:.061)*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
+ rainGain.gain.setTargetAtTime(mute||paused||!rain||inside?0:(climate===4?.126:.061)*downpour*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
  echoGain.gain.setTargetAtTime(inside&&!mute&&!paused?.83:0,t,.15)
  airGain.gain.setTargetAtTime(mute||paused?0:gasBrake*.23+(launch?.14:0),t,.023)
  roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,(rain&&!inside?.065*min(1,a/26):0)+a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
- master.gain.setTargetAtTime(mute||paused?0:models[vehicle].ev?.034+.092*throttle:.122+.216*throttle,t,.06)
+ master.gain.setTargetAtTime(mute||paused?0:models[vehicle].ev?.034+.092*throttle:(.122+.216*throttle)*(1-.15*min(1,tractionCut))*(1-.51*min(1,torqueCut*21)),t,.06)
  let ev=models[vehicle].ev,muscle=vehicle===4||vehicle===6||vehicle===9
+ drivelineSound(t,a,throttle,inside,ev)
  bus.gain.setTargetAtTime(mute||paused?0:volume,t,.023)
  cabinFilter.frequency.setTargetAtTime(cam===2&&vehicle!==2?1510:17100,t,.1)
  engineTone.frequency.setTargetAtTime(ev?1430:265+throttle*450+gearRPM(a)*290,t,.058)
@@ -450,10 +593,10 @@ function pause(p){
  if(p){document.body.classList.remove('clean');$('clean').textContent='Hide HUD'}
  paused=p;$('pausePane').hidden=!p;resetInput();drag=null;last=performance.now();sound()
  document.body.classList.toggle('inspect',p);dirty=true
- if(p){selectTab(0);selectAngle(0);$('resume').focus({preventScroll:true})}
+ if(p){raceMenu();selectTab(0);selectAngle(0);$('resume').focus({preventScroll:true})}
  else document.activeElement.blur()
 }
-function cameraView(){selectView((cam+1)%4);dirty=true;flash(['Chase camera','High chase','Driver seat','Hood camera'][cam])}
+function cameraView(){selectView((cam+1)%5);dirty=true;flash(['Chase camera','High chase','Driver seat','Hood camera','Tracking camera'][cam])}
 $('sound').onclick=audio;$('view').onclick=cameraView;$('pause').onclick=()=>pause(true)
 $('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(2.57,31);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
 function atGarage(){return abs(speed)<2&&depots.some(p=>abs(x-p.x)<10&&z>p.z-3&&z<p.z+13)}
@@ -463,7 +606,7 @@ for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
  clearNav();reset(2.55,trailOrigin,[0,.18,.65][i],i+1,0)
  flash('Endless · '+b.textContent)
 }
-for(let [label,X,Z,A] of [['Crown Estates',942,765.5,PI/2],['Golf Club',-1010,933.5,PI/2],['Ferry Pier',1468.5,-1596,PI/2],['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
+for(let [label,X,Z,A] of [['Crown Estates',942,765.5,PI/2],['Golf Club',-1010,933.5,PI/2],['Ferry Pier',1468.5,-1596,PI/2],['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Pacific Airfield',719.35,3858,0],['Runway',450,3966,PI/2],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['Heron Falls',940,2094,PI],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['Cycleway',143,-2788.55,PI/2],['Sandbar',168,-2852,PI],['Coastal run',-706,-2893,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
  let b=document.createElement('button');b.textContent=label;b.onclick=()=>reset(X,Z,A);$('starts').append(b)
 }
 let installPrompt=null
@@ -499,8 +642,8 @@ let bookmark
 try{
  let s=JSON.parse(localStorage.getItem(tripID))
  const valid=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
- if(s&&[s.x,s.z,s.yaw].every(Number.isFinite)&&(abs(s.x)<1500||!s.mode&&abs(s.x)<1597&&pierStops.some(p=>abs(s.z-p)<7))&&((!s.mode&&s.z>=-2822&&s.z<=6509)||(s.mode&&valid(s.mode,4)&&Number.isSafeInteger(s.offset)&&s.offset%period===0&&abs(s.z-trailOrigin)<period*.56))&&
-  valid(s.vehicle,models.length)&&valid(s.paint,$('colors').children.length)&&valid(s.cam,4)&&valid(s.climate,conditions.length)&&
+ if(s&&[s.x,s.z,s.yaw].every(Number.isFinite)&&(abs(s.x)<1500||!s.mode&&abs(s.x)<1597&&pierStops.some(p=>abs(s.z-p)<7))&&((!s.mode&&s.z>=-2934&&s.z<=6509)||(s.mode&&valid(s.mode,4)&&Number.isSafeInteger(s.offset)&&s.offset%period===0&&abs(s.z-trailOrigin)<period*.56))&&
+  valid(s.vehicle,models.length)&&valid(s.paint,$('colors').children.length)&&valid(s.cam,5)&&valid(s.climate,conditions.length)&&
   valid(s.alloy,4)&&valid(s.upholstery,5)&&valid(s.glassShade,3)&&valid(s.handling,3)&&
   (!s.dest||Array.isArray(s.dest)&&s.dest.length===2&&s.dest.every(Number.isFinite)))bookmark=s
 }catch{}
@@ -577,6 +720,11 @@ addEventListener('keydown',e=>{
  if(paused)return
  if('wasdbqn '.includes(k)){e.preventDefault();press(k,e.timeStamp)}
  if(e.repeat)return
+ if(k===','||k==='.'){
+  let t=k===','?-1:1
+  turnSwitch=turnSwitch===t?0:t;turnStarted=false
+  flash(turnSwitch===1?'Right indicator':turnSwitch?'Left indicator':'Indicators off')
+ }
  if(k==='t')savePhoto()
  if(k==='n'&&mute)audio()
  if(k==='f')hideHUD()
@@ -619,7 +767,7 @@ function collision(xx,zz,r,drive=false){
  for(let b of cells.get(cellID(floor(xx/24),floor(zz/24)))||[])if(b.w>.5&&abs(xx-b.x)<b.w+r&&abs(zz-b.z)<b.d+r)return true
  return false
 }
-let curb=0,probeSerial=0,glassEnd=0,probeX=0,probeZ=0,probeTime=0,probeFlags=-1,frameDt=0
+let probeSerial=0,glassEnd=0,probeX=0,probeZ=0,probeTime=0,probeFlags=-1,frameDt=0
 function updateProbe(){
  let flags=climate*1024+2*traffic+4*walkers+64*low+128*ultra+256*superUltra+(hardware?512:0),dist=hypot(probeX-x,probeZ-z)
  let all=dist>16||probeFlags!==flags
@@ -627,7 +775,12 @@ function updateProbe(){
  if(low&&!all&&dist<.48&&clock-probeTime<.065)return
  probeFlags=flags;probeX=x;probeZ=z;probeTime=clock
  if(!hardware){
-  if(!low||all)for(let j=0;j<4;j++)E.capture(j,x,z,dynamicStart,E.size(),+rain)
+  if(balanced&&!all){
+   // The two principal directions share priority with the sides over four frames.
+   let axis=(round(yaw*2/PI)+4000)%4
+   for(let j of [0,[1,2,3][probeSerial%3]])E.capture((axis+j)%4,x,z,dynamicStart,glassEnd,+rain)
+  }
+  else if(!low||all)for(let j=0;j<4;j++)E.capture(j,x,z,dynamicStart,E.size(),+rain)
   else for(let j=0;j<2;j++)E.capture((probeSerial*2+j)%4,x,z,dynamicStart,E.size(),+rain)
  }
  probeSerial++
@@ -639,46 +792,64 @@ function draw(){
  paintScene()
  ;[cam,orbit,tilt]=saved
 }
-function nearSea(){
- return !endless&&!low&&(abs(x)>1370||z< -2690||z>6370||z>70&&z<620)
+function nearSea(A,B){
+ if(endless||low)return false
+ // A landward view cannot see an ocean reflection behind the camera.
+ // Pad the horizontal frustum to cover wide-angle and orbit views.
+ const k=min(2.3,w*.57/f),side=k*abs(B)+.14,ahead=k*abs(A)+.14
+ if(abs(x)>1370&&Math.sign(x)*A> -side)return true
+ if(z< -2690&&B<ahead||z>6370&&B> -ahead)return true
+ if(z<70||z>620)return false
+ if(z<165)return B> -ahead
+ if(z>523)return B<ahead
+ return true
 }
 function paintScene(){
  let a=cam>=2?yaw:angle+orbit,d=cam===0?6.18:cam===1?8.8:cam===2?.036:-.23,up=cam===0?1.93:cam===1?4.27:cam===2?1.19:1.18
  let pitch=(cam===0?.104:cam===1?.284:cam===2?.117:.09)+(cam>=2?0:tilt)
- if(vehicle===1||models[vehicle].cab===1){up+=cam>=2?.443:.61;if(cam<2)d+=.98}
+ if(cam===4){
+  a=angle+.5*sin(clock*.197)+.12*sin(clock*.39)+orbit
+  d=7.3+1.26*sin(clock*.328);up=1.74+.6*sin(clock*.328)+.016*abs(speed)
+  pitch=Math.atan2(up-.92,d+1.6)+tilt
+ }
+ if(vehicle===1||models[vehicle].cab===1){up+=cam===2||cam===3?.443:.61;if(cam<2||cam===4)d+=.98}
  if(vehicle===2&&cam===0)d-=.26
  if(vehicle>=4&&cam<2)d+=.95*(models[vehicle].len-2.34)
  let grade=(E.ground(z+1)-E.ground(z-1))*.5
- up+=hitTimer*.29*sin(clock*92);pitch+=dive*.21-grade*cos(a)
+ up+=hitTimer*.29*sin(clock*92);pitch-=grade*cos(a)+roadFeel*(cam>=2?.56:.135)*(dive+curbPitch+punch*.32)
  let A=sin(a),B=cos(a),C=sin(pitch),D=cos(pitch)
  if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13}
- if(cam<2){
+ if(cam<2||cam===4){
   up+=sin(tilt)*d;d*=cos(tilt)
   for(let k=.52;k<d;k+=.25)if(collision(x-A*k,z-B*k,.04)){d=max(.1,k-.24);break}
  }
  f=min(h*.977,w*.86)*(1-.0021*abs(speed))/fovScale
  let isBraking=!!(pad.hand||keys[' ']||brakePressure>.08||shiftHold>0)
- actors(A,B);furnish();glassEnd=E.size();particles(frameDt);vegetation(A,B);E.raiseSurface(dynamicStart,0)
+ actors(A,B);coastalLife();marinaScene(A,B);furnish();glassEnd=E.size();particles(frameDt);vegetation(A,B);E.raiseSurface(dynamicStart,0)
  let mode=cam===3?2:cam===2?0:d<2.85?1:0
  let X=x-A*d,Z=z-B*d
  if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(vehicle===2?-.045:0)+seatDrop[vehicle]*.61-.39*(roll+shock);f*=.598}
  // Keep tire contact on raised sidewalks and grass strips.
- let block=z>=509,roadGap=min(abs(x-84*round(x/84)),abs(z-(block?516:0)-84*round((z-(block?516:0))/84)))
- let rise=onHighway(x,z)||z>178&&z<509?0:clamp((roadGap-(block?6.6:10))*.7,0,1)*.166
- curb=smooth(curb,rise,18,frameDt);up+=curb+E.ground(Z)
- E.incline(grade,sin(yaw),cos(yaw))
+ up+=curb+E.ground(Z)+clamp(heave-curb,-.075,.075)*roadFeel*(cam===2?.82:.47)
+ if(cam===2)up-=.39*curbRoll
+ E.incline(1,grade*sin(yaw)-curbRoll,grade*cos(yaw)+curbPitch)
+ const carModelInfo=models[vehicle],liftAt=wheelRise,axle=carModelInfo.cab===1||vehicle===1
+ for(let i=0;i<4;i++)E.tireRoll(i,sin(wheelRoll[i]),cos(wheelRoll[i]))
+ E.suspensionPose(liftAt[0]-curb,liftAt[1]-curb,liftAt[2]-curb,liftAt[3]-curb,(carModelInfo.width||1.04)-.13,axle?.414:.363,curbRoll,curbPitch)
+ let sunAngle=(islandHour-6)*PI/12
+ E.conditionsNow(+(!hardware&&balanced),surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin(sunAngle),cos(sunAngle),+(speed<-.16),clock%.72<.36?turnSwitch:0)
  E.speedo(round(abs(speed)*2.237));E.elevation(hop+curb+E.ground(z));let turn=.81*Math.tanh(steering*4.8);E.helm(sin(turn),cos(turn))
- E.lamps(+headlight());E.atmosphere(renderClimate(),glassShade,cam===2?1:0);E.settings(clock,+rain,superUltra?3:ultra?2:+low,lights(0),lights(1),roll+shock,dive+punch,sin(spin),cos(spin),sin(steering),cos(steering),models[vehicle].wb,models[vehicle].cab??(vehicle>=4?0:vehicle))
+ E.lamps(+headlight());E.atmosphere(renderClimate(),glassShade,cam===2?1:0);E.settings(clock,+(surfaceFilm>.18),superUltra?3:ultra?2:+low,lights(0),lights(1),roll+shock,dive+punch,sin(spin),cos(spin),sin(steering),cos(steering),models[vehicle].wb,models[vehicle].cab??(vehicle>=4?0:vehicle))
  dashUpdate();updateProbe()
  if(hardware){
   ctx.clearRect(0,0,w,h)
   hardware(X,up,Z,A,B,C,D,mode,isBraking)
  }else{
- let sea=nearSea()?min((superUltra?940:ultra?636:420)/w,720/h):0
+ let sea=nearSea(A,B)?min((superUltra?940:ultra?636:420)/w,720/h):0
  E.planar(round(w*sea),round(h*sea),f*sea,X,up,Z,A,B,C,D,dynamicStart,glassEnd)
  let p=E.render(w,h,f,X,up,Z,A,B,C,D,x,z,sin(yaw),cos(yaw),paint,...carRanges[vehicle],dynamicStart,mode,isBraking,glassEnd)
  if(!frame)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,p,w*h*4),w,h)
- if(rain)dampPixels(frame.data,X,up,Z,A,B,C,D)
+ if(surfaceFilm>.015)dampPixels(X,Z)
  ctx.putImageData(frame,0,0)
  }
  function glow(u,v,r,color){
@@ -686,7 +857,8 @@ function paintScene(){
  }
  ctx.globalCompositeOperation='screen'
  if(!hardware&&climate<2&&E.visibleSun()){
-  let off=.9798*B-.113*A,depth=off*D-.165*C,sx=w/2+f*(-.113*B-.9798*A)/depth,sy=h/2-f*(.165*D+off*C)/depth
+  let dx=dayMode?-.187:-.113,dy=dayMode?.964*sin(sunAngle):.165,dz=dayMode?-.964*cos(sunAngle):.9798
+  let off=dz*B+dx*A,depth=off*D-dy*C,sx=w/2+f*(dx*B-dz*A)/depth,sy=h/2-f*(dy*D+off*C)/depth
   glow(sx,sy,f*.39,'rgba(255,158,52,.63)');glow(sx,sy,f*.13,'rgba(255,193,108,.78)')
  }
  if(cam<2&&d>2.85&&cos(a-yaw)>.42)for(let s of [-1,1]){
@@ -702,11 +874,15 @@ function paintScene(){
   }
   ctx.globalCompositeOperation='source-over'
  }
- if(climate>=5&&!low){
+ if(climate>=5&&!low&&(hardware||!balanced)){
   const b=bloom.getContext('2d')
   b.filter='brightness(1.24) contrast(2.1)';b.drawImage(hardware?$('gpu'):canvas,0,0,bloom.width,bloom.height)
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=climate===5?.127:.26-.036*cityExposure()
   ctx.filter='blur('+max(4,f*.009)+'px)';ctx.drawImage(bloom,0,0,w,h);ctx.restore()
+ }
+ if(stormLight>.003&&!interiorZone(x,z)){
+  ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=stormLight*(cam===2?.63:1)
+  ctx.fillStyle='#dceaff';ctx.fillRect(0,0,w,h);ctx.restore()
  }
  tireMist(X,up,Z,A,B,C,D);if(rain&&rainDetail)showRain(X,up,Z,A,B,C,D)
  instruments();sound()
@@ -718,68 +894,45 @@ function sprite(size,draw){
  draw(c.getContext('2d'),size)
  return c
 }
+const dustPuff=sprite(96,b=>{
+ let g=b.createRadialGradient(48,48,1,48,48,47)
+ g.addColorStop(0,'#e4bd81af');g.addColorStop(.42,'#eddac863');g.addColorStop(1,'#f9e1bf00')
+ b.fillStyle=g;b.fillRect(0,0,96,96)
+})
 const mistPuff=sprite(96,b=>{
  let g=b.createRadialGradient(48,48,1,48,48,47)
  g.addColorStop(0,'#e0e6ec70');g.addColorStop(.5,'#e6ecf835');g.addColorStop(1,'#f5faff00')
  b.fillStyle=g;b.fillRect(0,0,96,96)
 })
 
-// The fallback already traces wet-road reflections. Limit a second material
-// pass to visible asphalt and concrete, working in short scanline segments.
-function dampPixels(data,X,Y,Z,A,B,C,D){
+// The rain layer reuses the material and depth data from the last CPU view.
+let filmReady=false
+function dampPixels(X,Z){
  if(interiorZone(X,Z)||low)return
- buildWake()
- let height=Y-E.ground(Z)
- const at=E.materialAt
- const concrete=paving|256
- const start=max(0,floor(h*.5-f*C/max(.01,D)+height*f/66))
- for(let j=start;j<h-3;j++){
-  let v=(h*.5-j)/f,t=height/(C-v*D)
-  if(t<.15||t>69)continue
-  let q=t*(D+v*C),stepX=B*t/f,stepZ=-A*t/f
-  let px=X+A*q-stepX*w*.5,pz=Z+B*q-stepZ*w*.5
-  let range=clamp((66-t)*.032,0,1)
-  let smudge=w*4*(t<12?3:1)
-  for(let i=0;i<w;i+=8){
-   let end=min(i+8,w),m=at(i,j)
-   if(m!==concrete&&(m<0||(m&road)!==road))continue
-   if(at(end-1,j)!==m||at((i+end)>>1,j)!==m)continue
-   let water=filmAt(px+stepX*i,pz+stepZ*i)
-   let slope=(filmAt(px+stepX*end,pz+stepZ*end)-water)/(end-i)
-   let concreteSlab=m===concrete
-   let blend=!concreteSlab&&at(i,j+smudge/(4*w))===m?range*.29:0
-   for(let a=i;a<end;a++,water+=slope){
-    let depth=clamp((water-.32)*2.02+(climate===4?.16:0),0,1)
-    let gain=1+range*(concreteSlab?-.12-depth*.27:-.24+.26*depth)
-    if(!concreteSlab&&t<26&&wakeSamples.length>1){
-     let k=floor(192+(px+stepX*a-x)*12),l=floor(192+(pz+stepZ*a-z)*12)
-     if(k>=0&&l>=0&&k<384&&l<384){
-      let wake=wakePixels[l*384+k]/255*clamp((192-max(abs(k-192),abs(l-192)))/48,0,1)
-      gain*=1-.18*wake
-     }
-    }
-    let sheen=blend*(1-depth)
-    let n=4*(j*w+a)
-    for(let c=n;c<n+3;c++){
-     let original=data[c]
-     data[c]=gain*(original+sheen*(data[c+smudge]-original))
-    }
-   }
-  }
+ if(!filmReady){
+  new Uint8Array(E.memory.buffer,E.drainage(),filmTile.length).set(filmTile)
+  filmReady=true
  }
+ const hasTracks=wakeSamples.length>1
+ if(hasTracks){
+  buildWake()
+  new Uint8Array(E.memory.buffer,E.trackFilm(),wakePixels.length).set(wakePixels)
+ }
+ E.dampRoad(paving|256,+hasTracks,surfaceFilm,+(climate===4))
 }
 // Wheel spray follows each wheel's contact patch, even when the camera
 // orbits the car. The droplets trail along the velocity before dispersing.
 function tireMist(X,Y,Z,A,B,C,D){
- let wet=rain&&!interiorZone(x,z)
- if(!wet&&drift<.05&&!launch)return
+ let ford=z< -2926||typeof shallows!=="undefined"&&shallows(x,z),wet=ford||surfaceFilm>.1&&!interiorZone(x,z)
+ let dust=roughTires&&!wet&&climate<6&&z< -2852&&z> -2910
+ if(!wet&&!dust&&drift<.05&&!launch)return
  ctx.save()
  function emit(cx,cz,heading,velocity,slipSpeed,axle,halfWidth,player){
   let a=abs(velocity)
   if(a<4)return
   let h0=E.ground(cz),dir=velocity<0?-1:1,U=sin(heading),V=cos(heading)
   let film=wet?filmAt(cx,cz):0
-  let strength=clamp((wet?(climate===4?.55:.31)+film*.39:0)+(player?drift*.64+(launch?.9:0):0),0,1)*min(1,(a-4)/19)
+  let strength=clamp((ford&&player?1:wet?surfaceFilm*((climate===4?.55:.31)+film*.39):0)+(player?drift*.64+(launch?.9:0)+(dust?.47:0):0),0,1)*min(1,(a-4)/19)
   if(!strength)return
   let count=player?(low?24:56):low?6:14
   for(let i=0;i<count;i++){
@@ -795,7 +948,7 @@ function tireMist(X,Y,Z,A,B,C,D){
    if(u<0||u>w||v<0||v>h)continue
    let r=min(f*.16,k*(.076+(.6+rb*.52)*t))
    ctx.globalAlpha=strength*(player?.29:.49)*(1-t)**1.6*min(1,(q-.85)/1.55)
-   ctx.drawImage(mistPuff,u-r,v-r*.63,r*2,r*1.26)
+   ctx.drawImage(dust?dustPuff:mistPuff,u-r,v-r*.63,r*2,r*1.26)
   }
  }
  if(cam<2)emit(x,z,yaw,speed,lat,models[vehicle].wb*.5,models[vehicle].width*.86||.86,true)
@@ -819,7 +972,14 @@ function drawShower(X,Y,Z,A,B,C,D){
  const vx=(storm?3.7:1.05)+.502*cos(clock*.81)-ux,vz=.52+.174*cos(clock*.47)-uz
  const across=vx*B-vz*A,forward=vx*A+vz*B
  const area=clamp(w*h/1200000,.66,1.44)
- const amount=min(droplets.length,floor((low?1140:storm?2480:2020)*area*rainDetail))
+ const amount=min(droplets.length,floor((.27+.73*downpour)*(low?1140:storm?2480:2020)*area*rainDetail))
+ if(hardware&&!low&&webRain){
+  if(!rainStarted)prepareShower()
+  if(rainBackend){
+   try{rainBackend(X,Y,Z,A,B,C,D,windX,windZ,vx,vz,amount);return}
+   catch{rainBackend=null;rainStatus='Canvas'}
+  }
+ }
  const cameraHeight=Y-roadY
  const carDepth=(x-X)*A+(z-Z)*B,carRight=(x-X)*B-(z-Z)*A
  const rel=cos(yaw)*B+sin(yaw)*A,turn=sin(yaw)*B-cos(yaw)*A
@@ -844,7 +1004,7 @@ function drawShower(X,Y,Z,A,B,C,D){
    let px=side*f/q,py=-(height*D+depth*C)*f/q
    if(abs(px)>w*.5||abs(py)>h*.5)continue
    // Respect the body silhouette in rear, overhead and orbit views.
-   if(cam<2&&carDepth>2.3){
+   if((cam<2||cam===4)&&carDepth>2.3){
     let t=clamp(carDepth/depth,0,1),u=side*t-carRight,v=depth*t-carDepth
     let lateral=abs(u*rel-v*turn),along=abs(u*turn+v*rel)
     if(lateral<width*1.12&&along<len&&cameraHeight+height*t<roof-.45*(along/len)**2)continue
@@ -888,7 +1048,7 @@ function glassRain(base,top,storm){
  let pivot=[-.255,.318]
  const u=t=>w*.5+f*t,v=t=>h*.5+f*t
  paneCtx.drawImage(hardware?$('gpu'):canvas,0,0,448,256)
- for(let i=0,count=min(2550,(low?700:storm?1690:1270)*rainDetail);i<count;i++){
+ for(let i=0,count=min(2550,(low?700:storm?1690:1270)*rainDetail*(.24+.76*downpour));i<count;i++){
   let [a,b,c,d,e]=droplets[i],life=.88+2.22*e,t=clock/life+d,age=t%1
   let px=(a+floor(t)*.618)%1*1.94-.68,py=top+((b+.457*floor(t))%1)*(base-top)
   let mass=c**4,travel=mass*max(0,age-.29)**2
@@ -946,7 +1106,8 @@ function showRain(X,Y,Z,A,B,C,D){
  if(cam===2)glassRain(base,top,climate===4)
  ctx.restore()
 }
-let lastPaint=0,rateTime=0,rateFrames=0
+let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
+const tickLength=1/120
 function tick(t){
  controller()
  let dt=clamp((t-last)*.001,0,.195);last=t
@@ -954,7 +1115,7 @@ function tick(t){
   budgetFrames++;budgetTime+=dt
   if(budgetTime>1.65){
    let avg=budgetTime/budgetFrames,prev=autoRatio
-   if(avg>.026)autoRatio=max(.72,autoRatio-.07)
+   if(avg>.026)autoRatio=max(hardware?.72:.62,autoRatio-(avg>.072?.155:.07))
    else if(avg<.018)autoRatio=min(1,autoRatio+.035)
    if(prev!==autoRatio)resize()
    budgetFrames=budgetTime=0
@@ -963,19 +1124,25 @@ function tick(t){
  let motion=!paused&&(!!drag||speed||pad.acc||pad.dec||keys.w||keys.s||abs(angle-yaw)>.0001||abs(steer)>.001)
  if(!paused){
   if(!lastPaint)dt=0
-  clock+=dt
+  runWeather(dt)
+  let exposureTarget=interiorZone(x,z)?1.34:climate>=6?1.086:climate===4?1.04:.991
+  exposureLevel=smooth(exposureLevel,exposureTarget,exposureTarget>exposureLevel?1.8:3.66,dt)
+  accumulator+=dt
   if(rain&&rainDetail&&!interiorZone(x,z))bladePhase=(bladePhase+dt*wiperRate())%tau
   else bladePhase=0
-  let n=ceil(dt*120)
+  let n=floor(accumulator/tickLength)
+  accumulator-=n*tickLength
   if(n)presses.clear()
   for(let i=0;i<n;i++){
    if(taps.size)for(let k of taps.keys())keys[k]=true
-   if(i%4===0)animateTraffic(min(4,n-i)*dt/n)
-   if(race){advanceRace(race,dt/n);if(race.finished)closeRace(true)}
-   if(!race||race.time>=0)step(dt/n)
+   clock+=tickLength
+   if(trafficStep===0)animateTraffic(4*tickLength)
+   trafficStep=(trafficStep+1)%4
+   if(race){advanceRace(race,tickLength);if(race.finished)closeRace(true)}
+   if(!race||race.time>=0)step(tickLength)
    if(taps.size)for(let [k,time] of taps){
     keys[k]=false
-    if(time<=dt/n)taps.delete(k);else taps.set(k,time-dt/n)
+    if(time<=tickLength)taps.delete(k);else taps.set(k,time-tickLength)
    }
   }
  }
@@ -985,7 +1152,7 @@ function tick(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS   ·   '+w+' × '+h+'   ·   '+(hardware?'GPU':'CPU')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

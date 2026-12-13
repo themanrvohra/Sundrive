@@ -12,7 +12,7 @@ new Function('assert',`
 const {abs,sin,cos,max,min,floor,ceil,hypot,sqrt}=Math,tau=Math.PI*2,clamp=(n,a,b)=>min(b,max(a,n))
 let seed=15,rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 let clock=1,rain=true,x=-3,z=-16,yaw=0,models=[{wb:2.8}],vehicle=0,hop=0,lat=0,omega=0,speed=20
-let cam=0,climate=3,w=1280,h=720,f=780,low=false,hardware=false,rainDetail=1,bladePhase=0,wiperSetting=0
+let cam=0,climate=3,w=1280,h=720,f=780,low=false,hardware=false,rainDetail=1,downpour=1,bladePhase=0,wiperSetting=0
 let indoor=false,interiorZone=()=>indoor,E={ground:()=>0,materialAt:()=>0}
 let last,streaks=0,beadCount=0,measure=false,stack=0
 let ctx=new Proxy({
