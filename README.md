@@ -6,6 +6,10 @@ For the installable edition, serve all files in dist together from HTTPS or loca
 
 [Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [All 16 cars](docs/Sundrive-Cars.jpg) · [Test notes](docs/Checks.md)
 
+## Startup recovery
+
+Choose **Use safe mode** on the loading screen or append `?safe=1` to the game URL to skip WebGL and use the software renderer at reduced resolution. If the tab closes during graphics setup, a reload in the same tab can recover automatically when session storage survives. Your graphics preset stays saved.
+
 ## Island update
 
 Press J to open Explore. Start at Sunset for a free drive or set a 12 or 30 minute day. The Local time slider moves the sun and starts a cycle. Choosing a weather preset freezes time again. Rain leaves water on the surface as it clears. Drivers join and leave traffic outside the visible area as the day progresses.
@@ -30,6 +34,17 @@ Explore lists three endless drives separately from the fixed island. Choosing a 
 ## Sound
 
 Start driving or tap the speaker to enable sound. Tap it again or press M to mute. Open **Pause → Settings → Sound & volume** to preview the current engine or rain. The engine slider follows the car you pick in Garage. The master, weather, tires and wind, traffic, city and water, and effects levels apply to every car. The browser remembers your mix and mute choice on this device.
+
+**Rev car** plays a short acceleration and lift-off in the mixer. Engine pitch follows gear ratio, throttle and tire slip. Turbo cars build boost and release it on shifts. Electric cars have separate motor and regeneration tones. All sounds are synthesized.
+
+[Compare all 16 cars](docs/Sundrive-Engines.mp3) in 4.5-second clips. Each row covers 18 seconds in the demo.
+
+| Start | First | Second | Third | Fourth |
+| --- | --- | --- | --- | --- |
+| 0:00 | Aera GT | Crest SUV | Vela Spider | Tesla Roadster |
+| 0:18 | Ridge V8 | Comet RS | Falcon 68 | Arc One |
+| 0:36 | Corsa R | Terra 4x4 | Solstice S | Kyoto XR |
+| 0:54 | Ion E-X | Strada V12 | Kestrel R | Flux EV |
 
 ## Rain and handling
 
@@ -60,6 +75,8 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
     node tests/drive.js
 
 Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
+
+Run `node tests/motors.js` with `node-web-audio-api` installed for the 16-car audio check. Run `node tests/mobile.js --recover --audio` or `node tests/mobile.js --safe --pointers` to test startup recovery. `node tests/batches.js` records graphics upload checkpoints and validates draw calls.
 
 On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
 

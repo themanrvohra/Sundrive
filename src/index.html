@@ -447,6 +447,8 @@ body.analog #stick~button{display:none}
 #pages #mixer input{margin:0;height:34px;display:block}
 #mixer .wide button{font-size:12px;padding:0 4px}
 #mixer .wide button[aria-pressed=true]{background:#ffc674;color:#181320}
+#safeStart{margin:22px auto 0;padding:0 18px;height:44px;font-weight:600;font-size:14px;border-radius:24px;color:white;background:#211d28a1}
+#phase{display:block;min-height:20px}
 </style>
 </head>
 <body>
@@ -528,7 +530,7 @@ body.analog #stick~button{display:none}
 </section>
 <section hidden>
 <details id="mixer"><summary>Sound &amp; volume <span id="mixStatus"></span></summary>
-<div class="row wide"><button id="muteMix">Mute</button><button id="testMotor">Test engine</button><button id="testRain">Test rain</button></div>
+<div class="row wide"><button id="muteMix">Mute</button><button id="testMotor">Rev car</button><button id="testRain">Test rain</button></div>
 <label class="setting">Master volume <output id="volumePct"></output></label><input aria-label="Master volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
 <div id="mixTracks"></div>
 <p>Engine volume is saved separately for each car. Switch cars in Garage to adjust another one.</p>
@@ -552,11 +554,19 @@ body.analog #stick~button{display:none}
 <a download="Sundrive-Touch.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
-<div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
+<div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small><button id="safeStart">Use safe mode</button></div></div>
 <script>
 (async()=>{
 'use strict'
 const $=id=>document.getElementById(id)
+const bootKey='sundrive.gpuStart'
+let safeStart=location.search?.includes('safe=1')||false
+try{safeStart ||= sessionStorage.getItem(bootKey)==='pending'}catch{}
+function useSafeMode(){
+ safeStart=true;$('safeStart').textContent='Safe mode selected';$('safeStart').disabled=true
+}
+$('safeStart').onclick=useSafeMode
+if(safeStart)useSafeMode()
 async function loadStage(label,progress){
  $('load').style.setProperty('--progress',progress+'%')
  $('phase').textContent=label+'  ·  '+progress+'%'
@@ -572,6 +582,7 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 @actors.js
 @events.js
 @contacts.js
+@motors.js
 @gps.js
 @gpu.js
 @region.js
@@ -582,5 +593,9 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 @game.js
-})().catch(err=>{document.getElementById('load').hidden=false;document.getElementById('load').textContent=err.message;console.error(err)})
+})().catch(err=>{document.getElementById('load').hidden=false;document.getElementById('phase').textContent=err.message
+const retry=document.getElementById('safeStart')
+retry.hidden=false;retry.disabled=false;retry.textContent='Restart in safe mode'
+retry.onclick=()=>{let url=new URL(location.href);url.searchParams.set('safe','1');location.replace(url.href)}
+console.error(err)})
 </script></body></html>

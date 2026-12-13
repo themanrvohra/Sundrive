@@ -620,21 +620,30 @@ void main(){
  }
  frag=vec4(rgb,alpha);
 }`
-function graphics(){
+async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const surface=$('gpu')
- const gl=surface.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
+ const gl=surface.getContext('webgl2',{antialias:!compact,alpha:false,powerPreference:'high-performance'})
+ register(gl)
  if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<6144)return null
  // Software GL can queue multiple seconds of triangles on systems without
  // hardware acceleration. Prefer the depth-culled WebAssembly renderer there.
  const info=gl.getExtension('WEBGL_debug_renderer_info')
  if(info&&/swiftshader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))return null
+ await stage('COMPILING LIGHTING',87)
+ const parallel=gl.getExtension('KHR_parallel_shader_compile')
  let prog=gl.createProgram()
  for(let [type,source] of [[gl.VERTEX_SHADER,vertexShader],[gl.FRAGMENT_SHADER,fragmentShader]]){
   let shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader)
-  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+
   gl.attachShader(prog,shader)
  }
- gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+ gl.linkProgram(prog);gl.flush()
+ const deadline=performance.now()+9000
+ while(parallel&&!gl.getProgramParameter(prog,parallel.COMPLETION_STATUS_KHR)){
+  if(performance.now()>deadline)throw Error('Lighting shader timed out')
+  await stage('COMPILING LIGHTING',88)
+ }
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
  gl.useProgram(prog)
  let u={};for(let key of 'eye car bodyFrame view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' '))u[key]=gl.getUniformLocation(prog,key)
  function textureUnit(index,target,loc){
@@ -643,9 +652,22 @@ function graphics(){
   return t
  }
  let tex=gl.TEXTURE_2D_ARRAY;textureUnit(0,tex,u.maps)
- gl.texStorage3D(tex,10,gl.RGBA8,512,512,images.length)
- let aux=document.createElement('canvas');aux.width=aux.height=512;let b=aux.getContext('2d')
- for(let i=1;i<images.length;i++){b.clearRect(0,0,512,512);b.drawImage(images[i],0,0,512,512);gl.texSubImage3D(tex,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,aux)}
+ const side=compact?256:512
+ gl.texStorage3D(tex,compact?9:10,gl.RGBA8,side,side,images.length)
+ const aux=document.createElement('canvas');aux.width=aux.height=side
+ const b=aux.getContext('2d',{willReadFrequently:true})
+ function upload(i,live=false){
+  let source=images[i]
+  if(source.width!==side){
+   b.clearRect(0,0,side,side);b.drawImage(source,0,0,side,side);source=aux
+  }else if(!live)source=new Uint8Array(E.memory.buffer,E.surface(i),side*side*4)
+  gl.texSubImage3D(tex,0,0,0,i,side,side,1,gl.RGBA,gl.UNSIGNED_BYTE,source)
+ }
+ for(let i=1;i<images.length;i++){
+  if(i%6===1)await stage('LOADING MATERIALS',89+floor(4*i/images.length))
+  upload(i)
+  if(i!==panelTex){images[i].width=1;images[i].height=1;images[i]=null}
+ }
  gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(tex)
  let ext=gl.getExtension('EXT_texture_filter_anisotropic')
  if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,min(16,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
@@ -656,12 +678,20 @@ function graphics(){
  textureUnit(4,gl.TEXTURE_2D,u.street)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1600,2304,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(E.memory.buffer,E.lightfield(),1600*2304*4))
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
+ async function shadowAtlas(width,ptr,progress){
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,width,6144)
+  for(let y=0;y<6144;y+=384){
+   if(y%768===0)await stage('LOADING SHADOWS',progress)
+   const rows=new Uint16Array(E.memory.buffer,ptr+y*width*2,width*384)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,width,384,gl.RED_INTEGER,gl.UNSIGNED_SHORT,rows)
+  }
+ }
  textureUnit(8,gl.TEXTURE_2D,u.coast)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,3328,6144,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(E.memory.buffer,E.coastShadows(),3328*6144))
+ await shadowAtlas(3328,E.coastShadows(),93)
  textureUnit(7,gl.TEXTURE_2D_ARRAY,u.alpine)
  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,1024,568,SLOTS)
  textureUnit(1,gl.TEXTURE_2D,u.shadows)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,6144,6144,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(E.memory.buffer,E.atlas(),6144*6144))
+ await shadowAtlas(6144,E.atlas(),94)
  let grid=new Float32Array(320*480*4)
  for(let z of [256,430])for(let x of [-11.95,11.95])rayBoxes.push([x-2,-7,z-2.4,255,x+2,65,z+2.4,0])
  for(let [a,b,c,id,d,e,f] of rayBoxes)for(let i=floor(a/21);i<=floor(d/21);i++)for(let j=floor(c/21);j<=floor(f/21);j++){
@@ -727,7 +757,9 @@ function graphics(){
   let p=E.pack(start,end,veh,hood)
   return new Float32Array(E.memory.buffer,p,E.batchSize()*30)
  }
+ let chunk=0
  for(let item of catalog){
+  if(chunk++%16===0)await stage("PREPARING SCENERY",95)
   item.vbo=gl.createBuffer();bind(item.vbo)
   gl.bufferData(gl.ARRAY_BUFFER,pack(item.start,item.end,0,0),gl.STATIC_DRAW)
   if(item.farEnd){
@@ -870,7 +902,10 @@ function graphics(){
  }
  let fixed=gl.createBuffer(),dyn=gl.createBuffer(),back=gl.createBuffer()
  bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*120,gl.STATIC_DRAW)
- for(let i=0;i<trailBase;i+=40000)gl.bufferSubData(gl.ARRAY_BUFFER,i*120,pack(i,min(trailBase,i+40000),0,0))
+ for(let i=0;i<trailBase;i+=40000){
+  if(i%80000===0)await stage('UPLOADING CITY',96+floor(2*i/trailBase))
+  gl.bufferSubData(gl.ARRAY_BUFFER,i*120,pack(i,min(trailBase,i+40000),0,0))
+ }
  bind(back);let q=new Float32Array(30);q[0]=q[1]=q[11]=q[20]=-1;q[10]=q[21]=3
  gl.bufferData(gl.ARRAY_BUFFER,q,gl.STATIC_DRAW)
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
@@ -910,7 +945,7 @@ function graphics(){
   gl.uniform3f(u.bodyFrame,roll+shock+curbRoll-slope*sin(yaw),hop+curb+E.ground(z),dive+punch+curbPitch+slope*cos(yaw))
   if(cam===2&&panelSerial!==lastPanel){
    gl.activeTexture(gl.TEXTURE0)
-   gl.texSubImage3D(tex,0,0,0,panelTex,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,images[panelTex])
+   upload(panelTex,true)
    lastPanel=panelSerial
   }
   let wanted=superUltra?768:ultra?512:low?160:balanced?224:320

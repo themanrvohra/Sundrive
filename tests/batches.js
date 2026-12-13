@@ -50,7 +50,12 @@ const gl=new Proxy({
 surface.getContext=()=>gl
 const code=new Function('require','process',test+'\nreturn test')(require,{argv:['','','/tmp']})
 const run=code.slice(0,code.indexOf('let row=0')).replace('const $=id=>','const $=id=>id==="gpu"?gpu:')+`
-w=1360;h=780;f=h;clock=1;frameDt=.017;hardware=graphics()
+w=1360;h=780;f=h;clock=1;frameDt=.017;let steps=[]
+hardware=await graphics(async(label,n)=>steps.push(n),true)
+assert(steps.filter(n=>n===94).length>=8)
+assert(steps[0]===87&&steps.at(-1)===97)
+assert(steps.every((n,i)=>!i||n>=steps[i-1]))
+console.log('GPU setup yields',steps.length)
 assert(hardware)
 rainDetail=0
 for(let scenario of [[0,0,0,31],[1,0,0,31],[2,0,0,246],[3,3,0,38],[2,1,0,3648],[1,1,940,2094],[0,0,719,3877]]){
@@ -62,7 +67,8 @@ for(let scenario of [[0,0,0,31],[1,0,0,31],[2,0,0,246],[3,3,0,38],[2,1,0,3648],[
  inspect(scenario,ultra&&!rain)
 }
 `
-new Function('E','assert','createCanvas','ImageData','gpu','resetStats','inspect',run)(
+const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor
+new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','inspect',run)(
  new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('vendor/engine.wasm'))).exports,
  assert,createCanvas,ImageData,surface,()=>stats={},(s,lit)=>{
   assert(stats.view>1000&&stats.reflection>1000)

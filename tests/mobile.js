@@ -14,6 +14,10 @@ function notify(name){for(let cb of listeners.get(name)||[])cb()}
 Object.assign(global,{window,document,ImageData,innerWidth:844,innerHeight:390,devicePixelRatio:3,
  matchMedia:q=>({matches:q.includes('coarse'),addEventListener(){}}),location:{protocol:'file:'},
  localStorage:{getItem(){return null},setItem(){}},addEventListener:listen})
+const recovery=process.argv.includes('--recover'),safe=process.argv.includes('--safe')
+let marker=recovery?'pending':null
+global.sessionStorage={getItem:()=>marker,setItem:(k,v)=>marker=v,removeItem:()=>marker=null}
+if(safe)location.search='?safe=1'
 const pointers=process.argv.includes('--pointers')
 if(!pointers){
  window.ontouchstart=null
@@ -35,6 +39,10 @@ function sheet(c){
  return c
 }
 for(let c of document.querySelectorAll('canvas'))sheet(c)
+if(safe||recovery){
+ const get=$('gpu').getContext
+ $('gpu').getContext=kind=>{assert.notEqual(kind,'webgl2');return get(kind)}
+}
 document.createElement=n=>n==='canvas'?sheet(create('canvas')):create(n)
 document.fonts={ready:Promise.resolve()}
 global.Option=function(text,id){let o=create('option');o.value=String(id);o.textContent=text;return o}
@@ -134,9 +142,14 @@ async function checkAudio(){
 }
 ;(async()=>{
  await eval(code)
+ if(safe||recovery){
+  assert($('safeStart').disabled)
+  assert.equal($('lo').getAttribute('aria-pressed'),'true')
+ }
  assert(lastTick,$('load').textContent)
  frame()
  assert($('load').hidden)
+ assert.equal(marker,null)
  if(process.argv.includes('--audio'))return await checkAudio()
  assert(finger('start',1,133,310,stick))
  assert(finger('start',2,778,310,gas))

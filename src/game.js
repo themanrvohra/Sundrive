@@ -31,36 +31,65 @@ createMap()
 initTrail()
 let gpuFrameMs=0
 let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
-await loadStage('STARTING THE ENGINE',94)
+await loadStage('PREPARING DISPLAY',86)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
-try{hardware=graphics()}catch(e){console.warn(e);$('gpu').hidden=true}
+
 try{
  let v=localStorage.getItem('sundrive.level')
  low=v?v==='lo':matchMedia('(pointer:coarse)').matches||localStorage.getItem('sundrive.low')==='true'
  balanced=v?v==='balanced':!low;superUltra=v==='super';ultra=v==='ultra'||superUltra
 }catch{}
-$('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();hardware=null;$('gpu').hidden=true;quality(low,ultra,superUltra,balanced)})
+let gpuContext=null
+function releaseGPU(){
+ hardware=null;$('gpu').hidden=true
+ try{gpuContext?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+ gpuContext=null
+}
+if(!safeStart){
+ try{
+  try{sessionStorage.setItem(bootKey,'pending')}catch{}
+  const compact=low||matchMedia('(pointer:coarse)').matches&&!ultra||globalThis.navigator?.deviceMemory<=4
+  hardware=await graphics(async(label,progress)=>{
+   if(safeStart)throw Error('Safe mode requested')
+   $('load').style.setProperty('--progress',progress+'%')
+   $('phase').textContent=label+'  ·  '+progress+'%'
+   await new Promise(resolve=>requestAnimationFrame(resolve))
+   if(safeStart||gpuContext?.isContextLost())throw Error('Renderer unavailable')
+  },compact,gl=>gpuContext=gl)
+ }catch(e){console.warn(e);useSafeMode()}
+}
+if(!hardware)releaseGPU()
+if(safeStart){low=true;balanced=ultra=superUltra=false}
+for(let i=1;i<images.length;i++)if(i!==panelTex&&images[i]){images[i].width=1;images[i].height=1;images[i]=null}
+$('safeStart').hidden=true
+await loadStage('SETTING UP CONTROLS',98)
+$('gpu').addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ if(!hardware)return
+ releaseGPU();low=true;balanced=ultra=superUltra=false;resize()
+})
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=0x1264f5,paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
 function resize(){
  let cap=hardware?balanced?2450000:superUltra?16600000:ultra?11600000:5500000:low?320000:balanced?720000:superUltra?3220000:ultra?2240000:1600000
  let k=min(low?.74:superUltra?max(hardware?2:1.5,min(3,devicePixelRatio)):ultra?max(hardware?1.62:1.25,min(2.5,devicePixelRatio)):max(hardware?1.12:1,min(2,devicePixelRatio)),sqrt(cap/(innerWidth*innerHeight)))
  k*=renderScale*autoRatio
+ if(!hardware)k=min(k,sqrt(min(cap,3100000)/(innerWidth*innerHeight)))
  w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
 }
 addEventListener('resize',resize)
-function quality(reduced,maxed=false,supreme=false,adaptive=false){
+function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true){
  balanced=adaptive;autoRatio=1;budgetFrames=budgetTime=0
  low=reduced;ultra=maxed;superUltra=supreme
  let level=balanced?'balanced':superUltra?'super':low?'lo':ultra?'ultra':'hi'
- try{localStorage.setItem('sundrive.level',level)}catch{}
+ try{if(save)localStorage.setItem('sundrive.level',level)}catch{}
  for(let id of ['balanced','lo','hi','ultra','super']){
   $(id).classList.toggle('active',id===level);$(id).setAttribute('aria-pressed',id===level)
  }
  $('renderLabel').textContent=(hardware?'GPU':'Software')+' • '+(balanced?'Adaptive resolution, extended view and live reflections':low?'Reduced distance and resolution':superUltra?'Full distance, soft shadows, enhanced materials and '+(hardware?'768':'448')+' px reflections every frame':ultra?'Maximum distance, supersampling and full-rate reflections':'Extended view and live reflections')
  resize()
 }
-quality(low,ultra,superUltra,balanced)
+quality(low,ultra,superUltra,balanced,false)
 $('balanced').onclick=()=>quality(false,false,false,true)
 $('lo').onclick=()=>quality(true);$('hi').onclick=()=>quality(false);$('ultra').onclick=()=>quality(false,true)
 $('super').onclick=()=>quality(false,true,true)
@@ -413,7 +442,7 @@ function describeCar(){
 }
 const trackNames={motor:'Engine',weather:'Rain & thunder',road:'Tires & wind',traffic:'Traffic',ambient:'City & water',effects:'Horn & impacts'}
 const mixLevels={},mixNodes={}
-let demo='',demoTimer
+let demo='',demoTimer,demoStart=0
 function savedLevel(key,def){
  try{
   const value=localStorage.getItem('sundrive.'+key)
@@ -436,7 +465,7 @@ function attachFader(name,key,def){
  input.oninput=()=>{apply();rememberMix(key,input.value);updateMixer();sound()}
 }
 function showEngineMix(){
- $('motorLabel').textContent=models[vehicle].name+' engine'
+ $('motorLabel').textContent=models[vehicle].name+' · '+motorProfiles[vehicle][0]
  attachFader('motor','mix.car.'+vehicle,100)
 }
 for(const [name,title] of Object.entries(trackNames)){
@@ -516,8 +545,8 @@ function instruments(){
  m.beginPath();m.moveTo(0,-16);m.lineTo(11,11);m.lineTo(0,6);m.lineTo(-11,11);m.closePath();m.strokeStyle='#191321';m.lineWidth=4;m.stroke();m.fillStyle='#ffb034';m.fill();m.strokeStyle='white';m.lineWidth=1.4;m.stroke()
  $('district').textContent=onHighway(x,z)?district(x,z):z>937?'The Heights':z>509?'Oakwood':z>178?'Bay Bridge':z>148?'Waterfront':z< -421?'South Quay':abs(x)>336?x<0?'Marina West':'Bayside':z<-208?'Southbank':x>150?'East End':x<-150?'West End':'Downtown'
 }
-let ac,master,rainGain,roadGain,airGain,echoGain,voices=[],bus,cabinFilter,windGain,rubberGain,rubberTone,engineTone,hornGain,passers=[]
-let hitBuffer,shoreGain,gritGain,turboGain,cityBed,wasteGate,acGear=0,acThrottle=0,acBump=0,acLast=-1
+let ac,motorSound,rainGain,roadGain,airGain,echoGain,bus,cabinFilter,windGain,rubberGain,rubberTone,hornGain,passers=[]
+let hitBuffer,shoreGain,gritGain,cityBed,acBump=0,acLast=-1
 // Short band-limited noise transients, sharing a buffer with the wind bed.
 function noiseHit(freq,duration,vol,attack=.017,channel='motor'){
  if(!ac||!hitBuffer||mute||paused)return
@@ -529,26 +558,16 @@ function noiseHit(freq,duration,vol,attack=.017,channel='motor'){
  g.gain.exponentialRampToValueAtTime(.0001,now+duration)
  n.connect(r);r.connect(g);g.connect(mixNodes[channel]);n.start(now);n.stop(now+duration+.04)
 }
-function drivelineSound(t,a,gas,inside,ev){
- let rev=gearRPM(a),gear=manual?selectedGear:gearFor(a)
+function drivelineSound(t,a,inside){
  let proximity=min(abs(abs(x)-1500),abs(z-178),abs(z-509),abs(z+2927),abs(z-6509))
  let surf=endless||inside?0:clamp((128-proximity)/105,0,1)
  shoreGain.gain.setTargetAtTime(.195*clamp(1-hypot(x-934,z-1953)/213,0,1)**2+surf*(.057+.018*sin(clock*1.23)+.012*sin(clock*1.78)),t,.31)
  cityBed.gain.setTargetAtTime(inside?0:((!endless&&z<178)||endless===1)?.025:.002,t,.32)
  gritGain.gain.setTargetAtTime(roughTires?min(.28,a*.012)*(.87+.13*sin(clock*27)):0,t,.063)
- let turbo=!ev&&[0,5,8,11,13,14].includes(vehicle)
- let spool=turbo?gas*max(0,rev-.39):0
- turboGain.gain.setTargetAtTime(.047*spool,t,.17)
- wasteGate.frequency.setTargetAtTime(750+spool*1600,t,.15)
  if(!paused&&!mute&&acLast>=0&&t-acLast<.48){
-  if(a>6&&!ev&&gear!==acGear&&gas>.2)noiseHit(183,.129,.26)
-  if(!ev&&acThrottle>.58&&gas<.18&&rev>.43&&a>7){
-   noiseHit(134,.235,.31)
-   if(turbo)noiseHit(3290,.37,.065,.043)
-  }
   if(bumpLoad>.38&&acBump<.32)noiseHit(165,.16,.26*bumpLoad,.017,'road')
  }
- acLast=paused||mute?-1:t;acGear=gear;acThrottle=gas;acBump=bumpLoad
+ acLast=paused||mute?-1:t;acBump=bumpLoad
 }
 function soundPair(freq,parent,wave){
  let o=ac.createOscillator()
@@ -567,7 +586,6 @@ function initAudio(){
    const node=mixNodes[name]=ac.createGain()
    node.gain.value=mixLevels[name];node.connect(bus)
   }
-  master=ac.createGain();master.gain.value=0;master.connect(mixNodes.motor)
   const noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),data=noise.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   function ambient(freq,type,channel='road'){
@@ -577,8 +595,7 @@ function initAudio(){
   }
   hitBuffer=noise
   shoreGain=ambient(990,'lowpass','ambient');gritGain=ambient(1730,'bandpass');cityBed=ambient(375,'lowpass','ambient')
-  turboGain=ac.createGain();turboGain.gain.value=0;turboGain.connect(mixNodes.motor)
-  wasteGate=soundPair(780,turboGain,'sine')
+  motorSound=createPowertrain(ac,mixNodes.motor,noise)
   rainGain=ambient(3450,'lowpass','weather');roadGain=ambient(760,'bandpass')
   airGain=ambient(5300,'bandpass');windGain=ambient(190,'lowpass')
   rubberGain=ac.createGain();rubberGain.gain.value=0;rubberGain.connect(mixNodes.road)
@@ -598,11 +615,7 @@ function initAudio(){
   for(const name of ['motor','road','effects'])mixNodes[name].connect(delay)
   delay.connect(tone);tone.connect(feedback);feedback.connect(delay)
   tone.connect(echoGain);echoGain.connect(bus)
-  let filter=engineTone=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=430;filter.connect(master)
-  for(let mult of [1,1.013,2,3.01,4,6.1]){
-   let osc=ac.createOscillator(),gain=ac.createGain();osc.type=mult<=2?'triangle':'sine';gain.gain.value=.26/mult
-   osc.connect(gain);gain.connect(filter);osc.start();voices.push([osc,mult,gain])
-  }
+
  }
 }
 function updateMixer(){
@@ -649,8 +662,8 @@ function setSound(on){
 function audio(){setSound(!ac||mute||!volume)}
 function audition(name){
  if(demo===name){stopDemo();return}
- clearTimeout(demoTimer);demo=name;setSound(true)
- demoTimer=setTimeout(stopDemo,2300)
+ clearTimeout(demoTimer);demo=name;demoStart=ac?.currentTime||0;setSound(true)
+ demoTimer=setTimeout(stopDemo,name==='motor'?4100:2300)
 }
 $('testMotor').onclick=()=>audition('motor')
 $('testRain').onclick=()=>audition('weather')
@@ -668,27 +681,29 @@ for(const event of ['pointerdown','pointerup','touchend','keydown','click']){
 }
 function sound(){
  if(!ac)return
- let t=ac.currentTime,a=demo?0:abs(speed),throttle=demo ? .68 : keys.w?1:pad.acc,inside=!demo&&interiorZone(x,z),rev=models[vehicle].ev?53+a*5.42:(models[vehicle].base??(vehicle===1?27:vehicle===2?43:34))+gearRPM(a)*(64+18*throttle)
+ const t=ac.currentTime,inside=!demo&&interiorZone(x,z)
+ let a=demo?0:abs(speed),throttle=keys.w?1:pad.acc,brake=keys.s?1:pad.dec
+ const sample=demo==='motor'
+ if(sample){
+  const sec=t-demoStart
+  a=min(1,sec/2.85)*31-max(0,sec-2.85)*7
+  throttle=sec<2.85?.94:0;brake=sec>3?.5:0
+ }else if(speed<-.15){[throttle,brake]=[brake,throttle]}
+ const ratio=manual&&!sample?selectedGear:gearFor(a)
+ motorSound(vehicle,a,throttle,brake,ratio,clamp(a/ratios[ratio-1],.09,1),
+  sample?0:min(1,abs(slip)),sample?0:min(1,torqueCut*19+.28*tractionCut),!mute&&(!paused||sample))
  rainGain.gain.setTargetAtTime(demo==='weather'?.085:mute||paused||!rain||inside?0:(climate===4?.126:.061)*downpour*(1+.055*sin(clock*1.67)+.13*sin(clock*.69)),t,.18)
  echoGain.gain.setTargetAtTime(inside&&!mute&&!paused?.83:0,t,.15)
  airGain.gain.setTargetAtTime(mute||paused?0:gasBrake*.23+(launch?.14:0),t,.023)
  roadGain.gain.setTargetAtTime(mute||paused?0:min(.37,(rain&&!inside?.065*min(1,a/26):0)+a*.0017+min(a*.01,slip*.42)+(launch?.29:0)),t,.065)
- master.gain.setTargetAtTime(mute||paused&&!demo?0:models[vehicle].ev?.034+.092*throttle:(.122+.216*throttle)*(1-.15*min(1,tractionCut))*(1-.51*min(1,torqueCut*21)),t,.06)
- let ev=models[vehicle].ev,muscle=vehicle===4||vehicle===6||vehicle===9
- drivelineSound(t,a,throttle,inside,ev)
+ drivelineSound(t,a,inside)
  bus.gain.setTargetAtTime(mute||paused&&!demo?0:volume,t,.023)
  cabinFilter.frequency.setTargetAtTime(cam===2&&vehicle!==2?1510:min(17100,ac.sampleRate*.44),t,.1)
- engineTone.frequency.setTargetAtTime(ev?1430:265+throttle*450+gearRPM(a)*290,t,.058)
  windGain.gain.setTargetAtTime(min(.29,a*a*.000046),t,.14)
  let howl=clamp((slip-.078)*.181+((pad.hand||keys[' '])?.021:0),0,.066)*min(1,a*.134)
  rubberGain.gain.setTargetAtTime(howl*(rain?.43:1),t,.022)
  rubberTone.frequency.setTargetAtTime(850+167*slip+51*sin(clock*19),t,.037)
  hornGain.gain.setTargetAtTime(keys.n?.077:0,t,.009)
- for(let [o,k,g] of voices){
-  o.frequency.setTargetAtTime((rev+throttle*9)*k*(ev?1.38:1),t,.041)
-  let overtone=ev?(k===1?.55:k===2?.117:.022):muscle?(k<2?.381:.282/k):.286/k
-  g.gain.setTargetAtTime(overtone,t,.05)
- }
  let A=sin(yaw),B=cos(yaw),ear=cam>=2?yaw:angle+orbit
  let nearby=traffic?localTraffic.filter(b=>b.v>.75):[]
  for(let v of passers)if(!nearby.includes(v.b))v.b=null
@@ -1250,7 +1265,20 @@ function showRain(X,Y,Z,A,B,C,D){
 let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
 const tickLength=1/120
 function tick(t){
+ try{driveFrame(t)}catch(err){
+  console.error(err)
+  if(hardware){
+   releaseGPU();quality(true,false,false,false,false);dirty=true
+   requestAnimationFrame(tick);return
+  }
+  $('load').hidden=false;$('phase').textContent='Display error • '+err.message
+  $('safeStart').hidden=false;$('safeStart').disabled=false;$('safeStart').textContent='Restart in safe mode'
+  $('safeStart').onclick=()=>{const url=new URL(location.href);url.searchParams.set('safe','1');location.replace(url.href)}
+ }
+}
+function driveFrame(t){
  controller()
+ if(demo==='motor'&&!dirty)sound()
  // Let the atlas own painting and the frame budget while driving is paused.
  if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
@@ -1300,8 +1328,14 @@ function tick(t){
    }
   }
   if(abs(speed)>1)$('hint').style.opacity=0
-  frameDt=paused?0:dt;draw();if(!lastPaint)$('load').hidden=true;dirty=false;lastPaint=t
+  frameDt=paused?0:dt;draw()
+  if(!lastPaint){
+   $('load').hidden=true
+   try{sessionStorage.removeItem(bootKey)}catch{}
+  }
+  dirty=false;lastPaint=t
  }
  requestAnimationFrame(tick)
 }
-document.fonts.ready.then(()=>{dirty=true});requestAnimationFrame(tick)
+await loadStage('DRAWING FIRST VIEW',99)
+document.fonts?.ready.then(()=>{dirty=true});requestAnimationFrame(tick)
