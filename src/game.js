@@ -30,14 +30,31 @@ function loadVehicle(i){
 createMap()
 initTrail()
 let gpuFrameMs=0
+// Use complete frame windows, with slower recovery than backoff. A missed
+// frame on a 60 Hz display can cost 33 ms even with 18 ms of GPU work.
+function tuneWindow(state,ms,gpu){
+ const slow=ms>19.6||gpu>17.3,headroom=ms<17.8&&(gpu?gpu<12.5:ms<15.6)
+ state.good=headroom?state.good+1:0
+ if(slow){
+  if(state.tier>0)state.tier=Math.max(0,state.tier-(ms>36?2:1))
+  else state.scale=Math.max(.82,state.scale-.06)
+  state.cool=5
+ }else if(state.cool>0)state.cool--
+ else if(state.good>=4){
+  if(state.scale<1)state.scale=Math.min(1,state.scale+.06)
+  else state.tier=Math.min(4,state.tier+1)
+  state.good=0
+ }
+}
+let automatic=false,tune={tier:2,scale:1,good:0,cool:0},warmup=8
 let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
 await loadStage('PREPARING DISPLAY',86)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 
 try{
- let v=localStorage.getItem('sundrive.level')
+ let v=localStorage.getItem('sundrive.graphics15')
  low=v?v==='lo':matchMedia('(pointer:coarse)').matches||localStorage.getItem('sundrive.low')==='true'
- balanced=v?v==='balanced':!low;superUltra=v==='super';ultra=v==='ultra'||superUltra
+ balanced=v?v==='balanced':true;superUltra=v==='super';ultra=v==='ultra'||superUltra
 }catch{}
 let gpuContext=null
 function releaseGPU(){
@@ -66,32 +83,43 @@ await loadStage('SETTING UP CONTROLS',98)
 $('gpu').addEventListener('webglcontextlost',e=>{
  e.preventDefault()
  if(!hardware)return
- releaseGPU();low=true;balanced=ultra=superUltra=false;resize()
+ releaseGPU();automatic=false;low=true;balanced=ultra=superUltra=false;resize()
 })
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=0x1264f5,paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
 function resize(){
  // Budget in actual pixels. Avoid multiplying desktop resolution by
  // supersampling and device pixel ratio before the first frame.
- const cap=hardware?(low?1550000:balanced?2073600:superUltra?5300000:ultra?3600000:2560000)
+ const cap=automatic&&hardware?(tune.tier===4?3600000:2800000):hardware?(low?1550000:balanced?2073600:superUltra?5300000:ultra?3600000:2560000)
                    :(low?410000:balanced?500000:superUltra?860000:ultra?720000:610000)
- const density=hardware?(low?1.34:balanced?1.6:superUltra?2.5:2):1.25
+ const density=automatic&&hardware?1.6:hardware?(low?1.34:balanced?1.6:superUltra?2.5:2):1.25
  const k=min(max(1,min(devicePixelRatio||1,density)),sqrt(cap/(innerWidth*innerHeight)))*renderScale*autoRatio
  w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
 }
 addEventListener('resize',resize)
+function applyTune(){
+ low=tune.tier===0;balanced=tune.tier===1||tune.tier===2
+ ultra=tune.tier===4;superUltra=false;autoRatio=tune.scale
+ $('renderLabel').textContent='WebGL 2 • Auto · '+['Light','Efficient','Balanced','High','Ultra'][tune.tier]+' · '+round(autoRatio*renderScale*100)+'% scale'
+ resize()
+}
 function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true){
+ automatic=!!hardware&&adaptive
+ warmup=8;gpuFrameMs=0
  balanced=adaptive;autoRatio=1;budgetFrames=budgetTime=0
  low=reduced;ultra=maxed;superUltra=supreme
  let level=balanced?'balanced':superUltra?'super':low?'lo':ultra?'ultra':'hi'
- try{if(save)localStorage.setItem('sundrive.level',level)}catch{}
+ try{if(save)localStorage.setItem('sundrive.graphics15',level)}catch{}
  for(let id of ['balanced','lo','hi','ultra','super']){
   $(id).classList.toggle('active',id===level);$(id).setAttribute('aria-pressed',id===level)
  }
  $('renderLabel').textContent=hardware?('WebGL 2 • '+(low?'Sharp roads and lighter scenery':balanced?'Adaptive resolution and live reflections':ultra?'Extended view, soft shadows and high detail':'Extended view and live reflections')):
   'Software rendering • Reduced detail and resolution to keep controls responsive.'
  $('retryGPU').hidden=!!hardware
- resize()
+ if(automatic){
+  tune={tier:matchMedia('(pointer:coarse)').matches?1:3,scale:1,good:0,cool:0}
+  applyTune()
+ }else resize()
 }
 quality(low,ultra,superUltra,balanced,false)
 $('retryGPU').onclick=()=>{
@@ -162,10 +190,10 @@ choice('shift',0,i=>{
  manual=!!i;selectedGear=gearFor(abs(speed))
  $('shiftNote').textContent=i?'Shift up with X and down with Z. Electric cars use one speed.':'Gears change with speed. Use S or ↓ to brake and reverse.'
 },true)
-for(let [name,set] of [['ride',v=>roadFeel=v],['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['scale',v=>{if(renderScale!==v){renderScale=v;resize()}}]]){
- let input=$(name+'Amt')
+for(let [name,set] of [['ride',v=>roadFeel=v],['drops',v=>rainDetail=v],['steer',v=>steerFactor=v],['brake',v=>pedalFactor=v],['fov',v=>fovScale=v],['scale15',v=>{if(renderScale!==v){renderScale=v;automatic?applyTune():resize()}}]]){
+ let slot=name==='scale15'?'scale':name,input=$(slot+'Amt')
  try{input.value=localStorage.getItem('sundrive.'+name)??input.value}catch{}
- input.oninput=()=>{set(input.value/100);$(name+'Pct').textContent=input.value+'%';dirty=true
+ input.oninput=()=>{set(input.value/100);$(slot+'Pct').textContent=input.value+'%';dirty=true
   try{localStorage.setItem('sundrive.'+name,input.value)}catch{}
  };input.oninput()
 }
@@ -1290,13 +1318,20 @@ function driveFrame(t){
  if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
  if(!paused&&dt>0&&!document.hidden&&lastPaint){
-  budgetFrames++;budgetTime+=dt
+  if(automatic&&warmup>0)warmup--
+  else {budgetFrames++;budgetTime+=dt}
   if(budgetTime>.88&&budgetFrames>=5){
    let avg=budgetTime/budgetFrames,prev=autoRatio
+   if(automatic&&hardware){
+    const before=tune.tier
+    tuneWindow(tune,avg*1000,gpuFrameMs)
+    if(before!==tune.tier||prev!==tune.scale){applyTune();warmup=5;gpuFrameMs=0}
+   }else{
    const floorRatio=hardware?(low?.85:balanced?.78:.73):(low?.84:.72)
    if(avg>(hardware?.036:.069))autoRatio=max(floorRatio,autoRatio-(avg>.066?.14:.065))
    else if(avg<(hardware?.022:.039))autoRatio=min(1,autoRatio+.04)
    if(prev!==autoRatio)resize()
+   }
    budgetFrames=budgetTime=0
   }
  }
@@ -1331,7 +1366,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(automatic&&hardware?' · Auto '+(tune.tier+1):'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

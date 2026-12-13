@@ -91,3 +91,9 @@ Under World, toggle Traffic and Walkers independently.
 Press J or open Explore. Choose Race, Time trial, Drift or Speed trap. Pick Bay Bridge Sprint, Downtown Circuit, Oakwood Loop or North Freeway. After the countdown, follow the gold markers in order and cross the checkered finish line. Race adds three opponents. The other challenges run solo. Scores are stored locally. Your traffic setting returns after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
 
 Traffic tire rotation follows distance traveled. The steering model accounts for different turning radii at each front wheel, using the curvature of the car's path.
+
+### Auto graphics
+
+Auto is the new WebGL default. It aims for 60 FPS using observed frame intervals and GPU timings when available. The five steps in the FPS display run from Light (1) through Efficient, Balanced, High and Ultra (5). The controller cuts scenery and reflection work before scaling below the base resolution. Resolution is capped by total pixels and your scale slider. Manual presets are saved separately from older graphics preferences. Choose Auto again to restart the measurement. The edge filter runs on the 3D scene before the dashboard overlay.
+
+Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.py` on Linux with Mesa to verify the edge filter.

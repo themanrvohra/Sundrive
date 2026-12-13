@@ -637,9 +637,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const parallel=gl.getExtension('KHR_parallel_shader_compile')
  // Submit compilation before uploading the world. Avoid link-status and
  // location queries (both may block the main thread) while the GPU works.
- function link(source){
+ function link(source,vertex=vertexShader){
   const program=gl.createProgram()
-  for(const [type,code] of [[gl.VERTEX_SHADER,vertexShader],[gl.FRAGMENT_SHADER,source]]){
+  for(const [type,code] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,source]]){
    const shader=gl.createShader(type)
    gl.shaderSource(shader,code);gl.compileShader(shader);gl.attachShader(program,shader);gl.deleteShader(shader)
   }
@@ -649,6 +649,66 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const quick=()=>link(fragmentShader.replace('#version 300 es','#version 300 es\n#define QUICK 1'))
  const backup=parallel?quick():null
  const full=link(fragmentShader)
+ // Filter the 3D image only. Text, gauges and map stay on the overlay.
+ const edgeVertex=`#version 300 es
+ layout(location=0) in vec3 position;
+ void main(){gl_Position=vec4(position.xy,0.,1.);}`
+ const edgeFragment=`#version 300 es
+ precision highp float;
+ uniform highp sampler2D frameColor;
+ out vec4 color;
+ float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+ void main(){
+  vec2 px=1./vec2(textureSize(frameColor,0)),uv=gl_FragCoord.xy*px;
+  vec3 base=texture(frameColor,uv).rgb;
+  float m=luma(base);
+  float nw=luma(textureOffset(frameColor,uv,ivec2(-1,1)).rgb);
+  float ne=luma(textureOffset(frameColor,uv,ivec2(1,1)).rgb);
+  float sw=luma(textureOffset(frameColor,uv,ivec2(-1,-1)).rgb);
+  float se=luma(textureOffset(frameColor,uv,ivec2(1,-1)).rgb);
+  float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));
+  if(hi-lo<max(.037,hi*.105)){color=vec4(base,1.);return;}
+  vec2 tangent=vec2(sw+se-nw-ne,nw+sw-ne-se);
+  float damp=max(.008,(nw+ne+sw+se)*.03125);
+  tangent=clamp(tangent/(min(abs(tangent.x),abs(tangent.y))+damp),-7.,7.)*px;
+  vec3 a=.5*(texture(frameColor,uv-tangent/6.).rgb+texture(frameColor,uv+tangent/6.).rgb);
+  vec3 b=.5*a+.25*(texture(frameColor,uv-.5*tangent).rgb+texture(frameColor,uv+.5*tangent).rgb);
+  float y=luma(b);
+  color=vec4(mix(base,y<lo||y>hi?a:b,.86),1.);
+ }`
+ const edge=link(edgeFragment,edgeVertex)
+ const edgeTarget=gl.createFramebuffer(),pixels=gl.createTexture(),edgeDepth=gl.createRenderbuffer()
+ let edgeW=0,edgeH=0,edgeOK=true,edgeLoc
+ function startEdges(){
+  if(!edgeOK)return false
+  if(edgeLoc===undefined){
+   if(parallel&&!ready(edge))return false
+   if(!linked(edge)){edgeOK=false;return false}
+   edgeLoc=gl.getUniformLocation(edge,'frameColor')
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,edgeTarget)
+  if(edgeW!==w||edgeH!==h){
+   edgeW=w;edgeH=h
+   gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,pixels)
+   for(let key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR)
+   for(let key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,pixels,0)
+   gl.bindRenderbuffer(gl.RENDERBUFFER,edgeDepth)
+   gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h)
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,edgeDepth)
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);edgeOK=false;return false
+   }
+  }
+  return true
+ }
+ function resolveEdges(){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  gl.disable(gl.DEPTH_TEST);gl.useProgram(edge)
+  gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
+ }
  const samplers=[],u={},names='eye car bodyFrame view lens heading mode wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
@@ -751,6 +811,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   bind(fixed);gl.uniform1i(u.mode,0)
   gl.drawElements(gl.TRIANGLES,mainCount,gl.UNSIGNED_INT,0)
  }
+ let lastSea=null
  let prevProbe=-1,lastX=1e4,lastZ=1e4,numIndices=0
  function bind(buf){
   gl.bindBuffer(gl.ARRAY_BUFFER,buf)
@@ -802,12 +863,13 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  function scenery(X,Z,A,B,probe=false,shadowReach=0){
   gl.uniform1i(u.mode,3)
   gl.enableVertexAttribArray(4);gl.vertexAttribDivisor(4,1);gl.enableVertexAttribArray(5);gl.vertexAttribDivisor(5,1)
-  const pressure=typeof autoRatio==='number'?max(0,1-autoRatio):0
+  const pressure=profile()===1?.29:profile()===2?.14:typeof autoRatio==='number'?max(0,1-autoRatio):0
   const threshold=(shadowReach?65:probe?112:low?78:balanced?57:superUltra?27:ultra?34:42)*(1+pressure*2)
   // Keep landmark visibility. Small street props need not follow the skyline
   // draw distance, particularly when the frame budget is already stretched.
   const horizon=(superUltra?2850:2100)*(1-pressure)
   const focus=shadowReach?shadowSide*.56:probe?size*.5:f
+  const efficient=profile()===1
   for(let item of catalog){
    let n=0,t=item.transforms
    if(item.scratch.length<t.length*1.25)item.scratch=new Float32Array(5*(t.length/4+512))
@@ -819,7 +881,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     let d=dx*A+dz*B
     if(shadowReach){
      if(max(abs(dx),abs(dz))>shadowReach+r+32)continue
-    }else if(d< -r-12||d>(probe?superUltra?206:ultra?154:86:item.range<0?-item.range*(low?.52:superUltra?1.52:1):low?min(425,item.range):ultra&&r>12?max(item.range,horizon):item.range)+r||abs(dx*B-dz*A)>max(0,d)*(probe?1:.53*w/f)+r*(1+w/f)+16)continue
+    }else if(d< -r-12||d>(probe?superUltra?206:ultra?154:86:item.range<0?-item.range*(low?.52:superUltra?1.52:1):low?min(425,item.range):efficient&&r<18?min(625,item.range):ultra&&r>12?max(item.range,horizon):item.range)+r||abs(dx*B-dz*A)>max(0,d)*(probe?1:.53*w/f)+r*(1+w/f)+16)continue
     let far=item.farVbo&&(d-r)*threshold>r*focus
     let j0=far?(end-=5):n
     if(!far)n+=5
@@ -839,6 +901,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  // Allocate this depth target only for the two highest presets. The
  // precomputed island shadow atlases are always available at long range.
  // Query finished frames only. Never pull a synchronous result from the GPU.
+ const profile=()=>typeof automatic!=='undefined'&&automatic?tune.tier:-1
  const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
  const timings=[]
  let sampleCount=0
@@ -854,7 +917,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     if(ms>0&&Number.isFinite(ms))gpuFrameMs=gpuFrameMs?gpuFrameMs*.8+ms*.2:ms
    }
   }
-  if($('fps').hidden||timings.length>4||sampleCount++%6)return null
+  if(($('fps').hidden&&!automatic)||timings.length>4||sampleCount++%6)return null
   const q=gl.createQuery()
   if(q)gl.beginQuery(timer.TIME_ELAPSED_EXT,q)
   return q
@@ -1008,7 +1071,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gatherReflections(x,z)
    // Clear only the face being replaced. Alternate opposite pairs for
    // higher settings so nearby reflections keep moving every frame.
-   const count=full?4:low||balanced||typeof autoRatio==="number"&&autoRatio<.94?1:2
+   const count=full?4:low||balanced||profile()===3||typeof autoRatio==="number"&&autoRatio<.94?1:2
    if(!full)gl.enable(gl.SCISSOR_TEST)
    for(let part=0;part<count;part++){
     const k=full?part:count===1?probeSerial%4:probeSerial%2+2*part
@@ -1028,7 +1091,13 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    prevProbe=probeSerial
   }
   gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
-  if(nearSea(A,B)){
+  // The sea mirror contains static scenery. Waves still animate every frame.
+  const seaVisible=nearSea(A,B)
+  const seaKey=seaVisible?[X,Y,Z,A,B,C,D,w,h,f,climate,skyShow,low,ultra,superUltra]:null
+  const reuseSea=seaVisible&&lastSea&&clock-lastSea.time<.16&&seaKey.every((v,i)=>v===lastSea.key[i])
+  if(reuseSea)gl.uniform1i(u.seaPhase,1)
+  if(seaVisible&&!reuseSea){
+   lastSea={key:seaKey,time:clock}
    const k=min((superUltra?1120:ultra?900:balanced?512:704)/w,1344/h),sw=max(1,round(w*k)),sh=max(1,round(h*k))
    gl.activeTexture(gl.TEXTURE5);gl.bindFramebuffer(gl.FRAMEBUFFER,seaTarget)
    if(sw!==seaW||sh!==seaH){
@@ -1082,13 +1151,13 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   gl.uniform2f(u.heading,sin(yaw),cos(yaw))
   sunPass()
+  const smoothEdges=startEdges()
   gl.uniform1i(u.mirrorOn,+reflectRoad)
   gl.viewport(0,0,w,h)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.uniform3f(u.eye,X,Y,Z);gl.uniform3f(u.car,x,0,z);gl.uniform4f(u.view,A,B,C,D);gl.uniform3f(u.lens,w,h,f);gl.uniform2f(u.heading,sin(yaw),cos(yaw))
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+(surfaceFilm>.01));gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade);gl.uniform1i(u.brake,+brake)
   gl.uniform2i(u.signals,lights(0),lights(1));gl.uniform3f(u.paint,(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255)
-  bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
   cityPass(X,Z,A,B,C)
   scenery(X,Z,A,B)
   bind(dyn)
@@ -1096,11 +1165,14 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   function batch(a,b,m){if(b<=a)return;if(b-a>50000){batch(a,a+50000,m);batch(a+50000,b,m);return;}gl.uniform1i(u.mode,m);gl.bufferData(gl.ARRAY_BUFFER,pack(a,b,m,glazing+Number(m===1&&mode===2)),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())}
   batch(dynamicStart,E.size(),0)
   if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
+  bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
+  bind(dyn)
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   glazing=2;gl.uniform1i(u.glassPass,1)
   batch(dynamicStart,glassEnd,0)
   if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
   gl.disable(gl.BLEND)
+  if(smoothEdges)resolveEdges()
   if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);timings.push(query)}
  }
 }

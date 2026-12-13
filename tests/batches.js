@@ -20,10 +20,10 @@ const slow=process.argv.includes('--slow-link')
 let programs=0
 const gl=new Proxy({
  createProgram:()=>++programs,
- useProgram:p=>assert.strictEqual(p,1),
+ useProgram:p=>assert(p===1||p===programs),
  TEXTURE0:0,NO_ERROR:0,FRAMEBUFFER_COMPLETE:100,
  getParameter:()=>16384,getExtension:k=>slow&&k==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:91}:null,getError:()=>0,
- checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p===1;assert.strictEqual(p,1);return true},getShaderParameter:()=>true,
+ checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p!==2;assert(p===1||p===programs);return true},getShaderParameter:()=>true,
  createFramebuffer:()=>({}),createTexture:()=>({}),createBuffer:()=>({length:0}),
  bindFramebuffer:(_,v)=>fb=v,framebufferTexture2D:(a,b,c,t)=>fb.attached=t,
  activeTexture:i=>active=i,bindTexture:(_,v)=>textures[active]=v,
