@@ -329,6 +329,117 @@ body.analog #stick~button{display:none}
 #landmark{border:1px solid #ffffff35;border-radius:10px;background:#1e2432 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%23a9d9fa' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center/15px;color:#e8f7ff;font:600 12px Inter;padding:9px 32px 9px 12px;max-width:53%;appearance:none;cursor:pointer}
 @media(max-height:530px){.mapOptions{margin:3px 0}#landmark{padding-block:5px}#zoom{margin-bottom:5px}.gps .wide button{height:32px}}
 @media(max-width:575px){.gps .wide button{font-size:11px;padding:0 5px;min-width:0}.gps{padding:13px}}
+/* Keep the map independent of the canvas's intrinsic aspect ratio. */
+#mapButton{pointer-events:auto;background:none;border:0;box-shadow:none;border-radius:50%}
+#mapButton:active #map{transform:scale(.95)}
+#map{display:block;pointer-events:none}
+#gpsPane{height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
+#gpsPane .gps{
+ width:min(560px,96vw);height:94vh;height:94dvh;min-width:0;
+ display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ grid-template-areas:"head" "options" "zoom" "map" "actions";
+ padding:18px;gap:10px;overflow:hidden;touch-action:none
+}
+#gpsHead{grid-area:head}
+#gpsHead h1{font-size:32px;font-style:italic}
+#exitGPS{width:44px;height:44px;flex-shrink:0}
+#gpsPane .mapOptions{grid-area:options;margin:0}
+#mapHelp{min-width:0;font-size:13px;letter-spacing:.1px}
+#gpsPane #landmark{font-size:16px;height:44px;padding:0 30px 0 10px;min-width:0}
+#gpsPane #zoom{grid-area:zoom;margin:0;display:grid;grid-template-columns:1fr 1fr 48px 48px}
+#gpsPane .wide{gap:7px}
+#gpsPane .wide button{height:44px;font-size:13px}
+#gpsPane #zoomIn,#gpsPane #zoomOut{font-size:23px;line-height:1}
+#mapViewport{grid-area:map;position:relative;overflow:hidden;border-radius:15px;min-height:0;min-width:0;background:#112f45}
+#atlas{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;min-width:0;margin:0;touch-action:none;-webkit-touch-callout:none}
+#mapScale{position:absolute;bottom:9px;left:11px;text-align:center;font:600 11px Inter,sans-serif;border:solid #fff;border-width:0 1.5px 2px;padding:0 0 3px;pointer-events:none;text-shadow:0 1px 3px #000}
+#mapNorth{position:absolute;top:10px;right:10px;border-radius:50%;background:#101925ce;width:32px;height:32px;display:grid;place-items:center;font-size:12px;font-weight:bold;pointer-events:none}
+#mapActions{grid-area:actions;display:grid;grid-template-columns:1fr 1fr 1.35fr}
+#gpsPane #drive{background:#ffb64b;color:#1d1820;font-weight:bold;border-color:#ffcb78}
+#gpsPane .wide button:disabled{opacity:.45}
+@media(pointer:coarse),(max-width:705px),(max-height:550px){
+ html,body{overscroll-behavior:none}
+ #gpsPane .gps{
+  width:100%;height:100%;max-height:none;border:0;border-radius:0;gap:8px;
+  padding:max(9px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))
+ }
+ #gpsPane{backdrop-filter:none;background:#151725}
+ #gpsHead h1{font-size:29px}
+ #gpsPane .mapOptions{gap:10px}
+ #gpsPane #landmark{width:51%}
+ #gpsPane .wide button{font-size:12px}
+ #gpsPane #zoom{grid-template-columns:1fr 1fr 46px 46px}
+ #gpsPane #zoom button{height:44px}
+ #mapActions{grid-template-columns:1fr 1fr 1.23fr}
+ #pausePane .panel{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+ #pages{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .brand{top:max(9px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));pointer-events:none}
+ nav{top:max(9px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:6px}
+ nav button{width:44px;height:44px}
+ #directions{left:max(12px,env(safe-area-inset-left));top:calc(max(9px,env(safe-area-inset-top)) + 49px);height:42px;padding:8px 12px;font-size:12px}
+ #navMap{left:max(13px,env(safe-area-inset-left));gap:4px}
+ #map{width:clamp(84px,26vmin,126px);height:clamp(84px,26vmin,126px)}
+ #instruments,body.manualPad #instruments{right:max(13px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(86px,24vmin,110px) + 18px)}
+ #touch{--reach:max(14px,env(safe-area-inset-bottom));--stick:clamp(102px,29vmin,132px)}
+ #touch .pad{bottom:var(--reach);left:max(17px,env(safe-area-inset-left))}
+ #touch .pad+.pad{left:auto;right:max(17px,env(safe-area-inset-right));gap:8px}
+ #stick{width:var(--stick);height:var(--stick);border:2px solid #ffffff79;box-shadow:inset 0 0 18px #10132699,0 5px 18px #05102744}
+ #stick i{inset:27%;transition:transform 80ms ease-out;will-change:transform}
+ #stick.pressed{border-color:#ffcf7d}
+ #stick.pressed i{transition:none}
+ #touch .pad button{width:clamp(50px,14.3vmin,78px);height:clamp(69px,20vmin,89px);border-radius:19px}
+ #touch .pad #gas{height:clamp(86px,24vmin,110px)}
+ #touch .pad button.down{background:#ffd15d!important;box-shadow:0 0 20px #ffbd5160}
+ #touch #slide{bottom:var(--reach);width:56px;height:51px;font-size:12px;border-radius:17px}
+ #touch #touchBoost{bottom:calc(var(--reach) + 57px);height:44px}
+ body.manualPad #navMap,body.analog #navMap,#navMap{bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(102px,29vmin,132px) + 12px)}
+ #eventHUD{top:calc(max(9px,env(safe-area-inset-top)) + 51px)}
+ body #fps,body:has(#eventHUD:not([hidden])) #fps{top:auto;bottom:3px;font-size:9px;padding:2px 4px}
+}
+@media(orientation:portrait) and (max-width:705px){
+ body #fps,body:has(#eventHUD:not([hidden])) #fps{bottom:auto;top:calc(max(9px,env(safe-area-inset-top)) + 98px)}
+}
+@media(max-width:365px){
+ #touch .pad button{width:45px}
+ #touch .pad+.pad{gap:5px}
+ #touch #slide,#touch #touchBoost{width:48px}
+ #touch .pad{left:10px}
+ #touch .pad+.pad{right:10px}
+ #touch{--stick:94px}
+ body.manualPad #navMap,body.analog #navMap,#navMap{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 102px)}
+ #navMap{left:10px}
+ #map{width:78px;height:78px}
+ #area{max-width:93px;letter-spacing:.15px;text-align:center}
+ body:not(.driver) #instruments{right:8px;width:88px}
+ .brand strong{display:none}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #gpsPane .gps{
+  grid-template-columns:clamp(203px,31vw,263px) minmax(0,1fr);
+  grid-template-rows:auto minmax(42px,1fr) auto auto;
+  grid-template-areas:"head map" "options map" "zoom map" "actions map";gap:8px 14px
+ }
+ #gpsPane .mapOptions{flex-direction:column-reverse;align-items:stretch;justify-content:center;gap:6px}
+ #gpsPane #landmark{max-width:none;width:100%}
+ #mapHelp{font-size:12px}
+ #gpsPane #zoom{grid-template-columns:1fr 1fr 41px 41px;gap:4px}
+ #mapActions{grid-template-columns:1fr 1fr}
+ #mapActions #drive{grid-column:1/-1}
+ #gpsPane .wide button{padding:0 2px}
+ #area{display:none}
+ .brand strong{display:none}
+ body #directions{left:max(66px,calc(env(safe-area-inset-left) + 52px));top:max(9px,env(safe-area-inset-top));gap:8px}
+ #touch #slide,#touch #touchBoost{left:auto;right:calc(max(17px,env(safe-area-inset-right)) + 2*clamp(50px,14.3vmin,78px) + 20px);transform:none}
+ #touch #slide.down,#touch #touchBoost.down{transform:scale(.95)}
+ #instruments,body.manualPad #instruments{bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(86px,24vmin,110px) + 15px)}
+ #pausePane .panel{padding-block:8px;gap:7px}
+}
+@media(orientation:landscape) and (max-height:340px){
+ #mapHelp{display:none}
+ #gpsPane .gps{gap:5px 12px}
+ #gpsPane #zoom button,#gpsPane .wide button,#exitGPS,#gpsPane #landmark{height:39px}
+}
 </style>
 </head>
 <body>
@@ -344,7 +455,7 @@ body.analog #stick~button{display:none}
 <button id="view" title="Camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7.5h4L9 4h6l2 3.5h4q1 0 1 1v10q0 1.5-2 1.5H4q-2 0-2-2V9q0-1.5 1-1.5Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" style="fill:white;stroke:none"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></button>
 </nav>
-<div id="navMap"><canvas id="map" width="480" height="480"></canvas><div id="area"><svg viewBox="0 0 16 20"><path fill-rule="evenodd" d="M8 20Q0 11 0 8a8 8 0 1 1 16 0q0 3-8 12ZM8 5a3 3 0 1 0 .01 6A3 3 0 0 0 8 5Z"/></svg><span id="district">Downtown</span></div></div>
+<div id="navMap"><button id="mapButton" aria-label="Open minimap"><canvas id="map" width="480" height="480"></canvas></button><div id="area"><svg viewBox="0 0 16 20"><path fill-rule="evenodd" d="M8 20Q0 11 0 8a8 8 0 1 1 16 0q0 3-8 12ZM8 5a3 3 0 1 0 .01 6A3 3 0 0 0 8 5Z"/></svg><span id="district">Downtown</span></div></div>
 <output id="fps" hidden></output>
 <aside id="trace" hidden><div class="row"><b id="traceFrom"></b><span id="traceMode"></span></div>
 <div class="traceBar"><i id="tracePedal"></i></div>
@@ -356,9 +467,9 @@ body.analog #stick~button{display:none}
 <div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
 <div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
-<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
-<div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Region</button><button id="nearMap">Locate</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><canvas id="atlas"></canvas>
-<div class="row wide"><button id="repairGPS">Nearest garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
+<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
+<div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
+<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
 <div id="hubLabel"><small>PACIFICA  /  FREE DRIVE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
 <div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">
 <div class="row"><h1>Paused</h1><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
@@ -425,7 +536,7 @@ body.analog #stick~button{display:none}
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Island.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Touch.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
@@ -4314,6 +4425,92 @@ function raceObjects(){
  }
 }
 
+// Touch identifiers stay with the original finger even when its position
+// leaves a control. Use one input stream per device, never both touch and
+// the compatibility pointer events for the same contact.
+function contactSurface(root,{start,move,end}){
+ const live=new Map()
+ const touch='ontouchstart' in window&&typeof TouchEvent!=='undefined'
+ const stop=e=>{if(e.cancelable)e.preventDefault()}
+ function finish(id,source,cancelled,time){
+  const p=live.get(id)
+  if(!p)return
+  live.delete(id)
+  if(source&&!cancelled){p.x=source.clientX;p.y=source.clientY}
+  end(p,live,cancelled,time)
+ }
+ function begin(id,source,target,time,type){
+  if(live.has(id))finish(id,null,true,time)
+  const p={id,target,type,x:source.clientX,y:source.clientY}
+  live.set(id,p)
+  if(start(p,live,time)===false)live.delete(id)
+ }
+ function update(id,source){
+  const p=live.get(id)
+  if(!p)return
+  p.x=source.clientX;p.y=source.clientY
+  move(p,live)
+ }
+ function cancelAll(){
+  for(let id of live.keys())finish(id,null,true,performance.now())
+ }
+ for(let name of ['contextmenu','selectstart','dragstart'])root.addEventListener(name,stop)
+ if(touch){
+  // The OS can reclaim a gesture without sending its usual end to the
+  // element. Reconcile the full list on all later touch events as well.
+  function reconcile(e){
+   for(let [id,p] of live)if(p.type==='touch'){
+    let found=false
+    for(let j=0;j<e.touches.length;j++)if(e.touches[j].identifier===id){found=true;break}
+    if(!found)finish(id,null,true,e.timeStamp)
+   }
+  }
+  document.addEventListener('touchstart',reconcile,{capture:true,passive:true})
+  root.addEventListener('touchstart',e=>{
+   stop(e)
+   for(let i=0;i<e.changedTouches.length;i++){
+    const t=e.changedTouches[i]
+    if(root.contains(t.target))begin(t.identifier,t,t.target,e.timeStamp,'touch')
+   }
+  },{passive:false})
+  root.addEventListener('touchmove',e=>{
+   stop(e);reconcile(e)
+   for(let i=0;i<e.changedTouches.length;i++){
+    const t=e.changedTouches[i]
+    update(t.identifier,t)
+   }
+  },{passive:false})
+  for(let event of ['touchend','touchcancel'])document.addEventListener(event,e=>{
+   for(let i=0;i<e.changedTouches.length;i++){
+    const t=e.changedTouches[i]
+    finish(t.identifier,t,event==='touchcancel',e.timeStamp)
+   }
+   reconcile(e)
+  },{capture:true,passive:true})
+ }
+ // Keep listening outside the element even if pointer capture fails.
+ const pointerID=e=>'p'+e.pointerId
+ root.addEventListener('pointerdown',e=>{
+  if(touch&&e.pointerType==='touch'||e.button>0)return
+  stop(e)
+  const id=pointerID(e)
+  begin(id,e,e.target,e.timeStamp,e.pointerType)
+  if(live.has(id))try{root.setPointerCapture(e.pointerId)}catch{}
+ })
+ document.addEventListener('pointermove',e=>{
+  const id=pointerID(e)
+  if(!live.has(id))return
+  if(e.buttons===0)finish(id,null,true,e.timeStamp)
+  else update(id,e)
+ },true)
+ for(let event of ['pointerup','pointercancel','lostpointercapture']){
+  document.addEventListener(event,e=>finish(pointerID(e),e,event!=='pointerup',e.timeStamp),true)
+ }
+ for(let event of ['blur','pagehide','orientationchange','resize'])addEventListener(event,cancelAll)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAll()})
+ return cancelAll
+}
+
 // Graph edges follow physical streets, including both water crossings.
 const crossings=new Map()
 let nodes=[],edges=[],destination=null,route=[],routeLength=0,lastNav=-1,gpsScale=1
@@ -4365,17 +4562,24 @@ function createMap(){
 }
 function snap(x,z){
  if(endless){let {s}=trailNearest(x,z);return [s.x,s.z]}
- let point=null,dist=Infinity
- for(let [a,b] of edges){
+ let px,pz,edge,dist=Infinity
+ for(let pair of edges){
+  let a=pair[0],b=pair[1]
   let dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1)
-  let pt=[a[0]+dx*t,a[1]+dz*t],d=metric(pt,[x,z])
-  if(d<dist){point=pt;dist=d;pt.ends=[a,b]}
+  const X=a[0]+dx*t,Z=a[1]+dz*t,d=(x-X)**2+(z-Z)**2
+  if(d<dist){px=X;pz=Z;dist=d;edge=pair}
  }
+ if(!edge)return null
+ let point=[px,pz];point.ends=edge
  return point
 }
+let navFix=null
 function navigation(force=false,nearestBay=false){
  if(!destination&&!nearestBay||!force&&clock-lastNav<.21)return
  lastNav=clock
+ if(!force&&!nearestBay&&navFix&&navFix.dst===destination&&navFix.paused===paused&&
+    abs(navFix.x-x)+abs(navFix.z-z)<.15&&abs(navFix.yaw-yaw)<.006)return
+ navFix={x,z,yaw,dst:destination,paused}
  if(endless){
   if(!destination)return
   let dz=destination[1]-z,n=max(1,min(600,ceil(abs(dz)/12)))
@@ -4390,12 +4594,15 @@ function navigation(force=false,nearestBay=false){
   $('directions').hidden=false;return
  }
  let src=snap(x,z),dst=destination
+ // A normal trip only needs the two junctions on the destination road.
+ let pending=2
  let queue=new Set(src.ends),best=new Map(),prev=new Map()
  for(let p of src.ends)best.set(p,metric(p,src))
  while(queue.size){
   let curr=null,d=Infinity
   for(let p of queue)if(best.get(p)<d){d=best.get(p);curr=p}
   if(!curr)break;queue.delete(curr)
+  if(!nearestBay&&dst.ends.includes(curr)&&!--pending)break
   for(let n of curr.next){
    let score=d+metric(n,curr)
    if((best.get(n)??Infinity)>score){best.set(n,score);prev.set(n,curr);queue.add(n)}
@@ -4439,13 +4646,15 @@ function pathMap(c,k){
  c.strokeStyle='#121b2e';c.lineWidth=8/k;c.stroke();c.strokeStyle='#ffb12e';c.lineWidth=4.7/k;c.stroke()
  c.beginPath();c.arc(...destination,6/k,0,tau);c.fillStyle='#ff8a32';c.fill();c.strokeStyle='white';c.lineWidth=2/k;c.stroke()
 }
-let mapX=0,mapZ=1515,mapZoom=1,terrainLayer=null
+let mapX=0,mapZ=1515,mapZoom=1,terrainLayer=null,mapView='island',viewScale=0
 function terrainMapLayer(){
  if(terrainLayer)return terrainLayer
  let cv=terrainLayer=document.createElement('canvas')
- cv.width=1800;cv.height=3290
+ const factor=matchMedia('(pointer:coarse), (max-width:705px)').matches?.21:.6
+ cv.width=round(3000*factor);cv.height=ceil(5482*factor)
  let b=cv.getContext('2d')
- b.setTransform(.6,0,0,.6,900,-1027*.6)
+ if(!b){terrainLayer=null;return null}
+ b.setTransform(factor,0,0,factor,cv.width/2,-1027*factor)
  b.fillStyle='#324943';b.fillRect(-1500,1027,3000,5482)
  for(let t of forest){
   if(t.z<1027)continue
@@ -4488,7 +4697,8 @@ function regionMap(b,near=false){
   for(let t=mid-n;t<=mid+n;t+=10)b.lineTo(trailX(t),t)
   b.stroke();return
  }
- if(!near)b.drawImage(terrainMapLayer(),-1500,1027,3000,5482)
+ const terrain=!near&&terrainMapLayer()
+ if(terrain)b.drawImage(terrain,-1500,1027,3000,5482)
  else {b.fillStyle='#35493f';b.fillRect(-1500,1027,3000,5482)}
  for(let [a,c] of trailheads){b.fillStyle='#588358';b.fillRect(a-68,c-68,136,136)}
  if(near)for(let [a,c,r] of rockSites){
@@ -4505,11 +4715,14 @@ function regionMap(b,near=false){
   b.stroke()
  }
  b.strokeStyle='#70849e';b.lineWidth=16;b.setLineDash([12,12]);b.beginPath();b.moveTo(0,3684);b.lineTo(0,4004);b.moveTo(0,1420);b.lineTo(0,1804);b.moveTo(-1050,2140);b.lineTo(-710,2140);b.stroke();b.setLineDash([])
+ if(!near&&gpsScale<.11)return
  for(let p of depots){
-  let size=near?1:clamp(1.03/gpsScale,.97,3)
+  if(!near&&(hypot(p.x-x,p.z-z)*gpsScale<45||
+   destination&&hypot(p.x-destination[0],p.z-destination[1])*gpsScale<41))continue
+  let size=near?1:1.04/gpsScale
   b.save();b.translate(p.x,p.z);b.scale(size,size);b.translate(-p.x,-p.z)
   b.fillStyle='#ffb447';b.strokeStyle='#302817';b.lineWidth=3
-  b.beginPath();b.roundRect(p.x-20,p.z-19,40,38,8);b.fill();b.stroke()
+  b.beginPath();if(b.roundRect)b.roundRect(p.x-20,p.z-19,40,38,8);else b.rect(p.x-20,p.z-19,40,38);b.fill();b.stroke()
   b.save();b.translate(p.x,p.z);b.scale(1,-1);b.textAlign='center';b.fillStyle='#142238';b.font='bold 30px Arial';b.fillText('G',0,10);b.restore();b.restore()
  }
 }
@@ -4525,13 +4738,25 @@ $('landmark').onchange=()=>{
  let [,X,Z]=landmarks[+$('landmark').value]
  destination=snap(X,Z)
  navigation(true)
- mapZoom=1;mapX=0;mapZ=1843;drawAtlas()
+ fitRoute()
 }
 function drawAtlas(){
- const cv=$('atlas'),b=cv.getContext('2d')
- cv.width=round(cv.clientWidth*2);cv.height=round(cv.clientHeight*2)
- const s=gpsScale=mapZoom*min(cv.width/3150,cv.height/(endless?3280:9540))
- b.setTransform(s,0,0,-s,cv.width/2-mapX*s,cv.height/2+mapZ*s)
+ const cv=$('atlas'),{r, s:scale}=atlasFrame()
+ if(r.width<1||r.height<1)return
+ atlasWidth=r.width;atlasHeight=r.height
+ const ratio=min(2,devicePixelRatio||1,sqrt(1800000/(r.width*r.height)))
+ const width=round(r.width*ratio),height=round(r.height*ratio)
+ if(cv.width!==width)cv.width=width
+ if(cv.height!==height)cv.height=height
+ const b=cv.getContext('2d')
+ if(!b){$('mapHelp').textContent='Map unavailable. Choose a stop for directions.';return}
+ viewScale=scale
+ const s=gpsScale=2*scale
+ const sx=scale*width/r.width,sy=scale*height/r.height
+ b.setTransform(sx,0,0,-sy,width/2-mapX*sx,height/2+mapZ*sy)
+ const meters=[20,50,100,200,500,1000,2000,5000].filter(v=>v*scale<min(96,r.width*.3)).at(-1)||10
+ $('mapScale').style.width=meters*scale+'px'
+ $('mapScale').textContent=meters>=1000?meters/1000+' km':meters+' m'
  function area(x,z,w,d,c){b.fillStyle=c;b.fillRect(x,z,w,d)}
  area(-12000,-20000,24000,64000,'#112f45');islandMapLayer(b)
  for(let [a,c,w,h] of [[-1500,-2934,3000,3112],[-1500,509,3000,6000]]){
@@ -4541,7 +4766,7 @@ function drawAtlas(){
  area(-514,-598,1028,776,'#252e3d');area(-343,509,686,518,'#283c40')
  for(let [a,v] of parks)area(a-32,v-32,64,64,'#47664d')
  for(let [a,v,q,w] of streets){
-  let d=w*.88
+  let d=max(w*.88,2.6/s)
   area(a-(q?44:d*.5),v-(q?d*.5:44),q?88:d,q?d:88,'#697889')
  }
  regionMap(b)
@@ -4551,67 +4776,204 @@ function drawAtlas(){
   b.beginPath();b.moveTo(595,260+i*33)
   for(let j=0;j<=25;j++)b.lineTo(595+j*26,260+i*33+10*sin(j*1.4));b.stroke()
  }
+ const labelBounds=[]
+ // Reserve screen space for the car, pin, garages and map furniture.
+ const mark=(X,Z,half)=>labelBounds.push([(X-mapX)*scale,(Z-mapZ)*scale,half])
+ mark(x,z,15)
+ if(destination)mark(...destination,11)
+ if(!endless&&s>=.11)for(let p of depots)mark(p.x,p.z,14)
+ labelBounds.push([r.width/2-26,r.height/2-23,21],[-r.width/2+14+meters*scale/2,-r.height/2+14,meters*scale/2+7])
+ pathMap(b,scale)
+ function fitsLabel(text,X,Z){
+  let u=(X-mapX)*scale,v=(Z-mapZ)*scale,half=text.length*3.64+4
+  if(abs(u)+half>r.width/2||abs(v)>r.height/2-14)return false
+  if(labelBounds.some(([a,b,c])=>abs(u-a)<half+c&&abs(v-b)<17))return false
+  labelBounds.push([u,v,half]);return true
+ }
  for(let [text,X,Z] of [['CAPE AURORA',0,6240],['COPPER RIDGE',-925,5130],['TIMBERLINE',275,5570],['FOX HOLLOW',0,3880],['LUMEN CITY',0,-1660],['SOUTH BEACH',0,-2610],['OCEAN DRIVE',1130,-980],['WESTHAVEN',-931,670],['CORAL SPRINGS',880,713],['CEDAR',-806,2690],['WILLOW',594,2230],['SEA CLIFFS',1020,1480],['SUMMIT',-353,3330],['NORTH PASS',0,1620],['WEST RIDGE',-880,2140],['PINECREST',336,2750],['DOWNTOWN',0,42],['WEST END',-200,-126],['EAST END',210,-126],['SOUTHBANK',0,-294],['BAY BRIDGE',126,345],['OAKWOOD',0,729],['THE HEIGHTS',0,960],['SOUTH QUAY',0,-510],['MARINA WEST',-399,42],['BAYSIDE',420,-212]]){
   if(s<.084&&!['DOWNTOWN','SOUTH BEACH','OAKWOOD','PINECREST','FOX HOLLOW','CAPE AURORA','LUMEN CITY','SEA CLIFFS'].includes(text))continue
-  if(mapZoom<1.8&&Z<1027&&Z> -940&&abs(X)<700&&!['DOWNTOWN','OAKWOOD','BAY BRIDGE'].includes(text))continue
+  if(scale<.16&&Z<1027&&Z> -940&&abs(X)<700&&!['DOWNTOWN','OAKWOOD','BAY BRIDGE'].includes(text))continue
   if(mapZoom<1.32&&text==='BAY BRIDGE'&&s<.19)continue
-  if(hypot(x-X,z-Z)*s<55)Z+=Z>5850||Z===42?-36/s:36/s
-  b.save();b.translate(X,Z);b.scale(1,-1);b.textAlign='center';let fs=clamp(20/s,21,136);b.font='bold '+fs+'px Inter,Arial';b.lineWidth=fs*.22;b.strokeStyle='#182538';b.strokeText(text,0,0);b.fillStyle='#e5eaf0';b.fillText(text,0,0);b.restore()
+  if(abs(x-X)*scale<text.length*3.64+21&&abs(z-Z)*scale<24)
+   Z=z+(Z>5850||Z===42?-28:22)/scale
+  if(endless)continue
+  // Keep the highlighted route readable at district scale.
+  if(destination){
+   const half=text.length*3.64+5
+   for(let i=1;i<route.length;i++){
+    const [a,c]=route[i-1],[d,e]=route[i]
+    if(Z<min(c,e)-8/scale||Z>max(c,e)+8/scale)continue
+    if(X<min(a,d)-half/scale||X>max(a,d)+half/scale)continue
+    if(abs(d-a)<abs(e-c)){
+     const road=a+(d-a)*clamp((Z-c)/(e-c),0,1)
+     X=road+(X>=road?1:-1)*half/scale
+    }else Z=max(c,e)+10/scale
+    break
+   }
+  }
+  if(!fitsLabel(text,X,Z))continue
+  b.save();b.translate(X,Z);b.scale(1,-1);b.textAlign='center';let fs=22/s;b.font='bold '+fs+'px Inter,Arial';b.lineWidth=fs*.22;b.strokeStyle='#182538';b.strokeText(text,0,0);b.fillStyle='#e5eaf0';b.fillText(text,0,0);b.restore()
  }
- if(mapZoom>1.74){
+ if(!endless&&s>.31){
   for(let [text,X,Z] of [['APEX',76,2172],['APEX',522,2172],['APEX',-780,2600],['LIGHTHOUSE',448,351],['MARINA',392,477],['QUAY',-325,170],['WILLOW PARK',686,2137],['BOARDWALK',0,-2804],['AURORA LIGHT',113,6110],['APEX',602,-2740],['APEX',-78,6341]]){
+   if(!fitsLabel(text,X,Z+30/s))continue
    b.save();b.translate(X,Z);b.scale(1/s,-1/s);b.textAlign='center';b.font='bold 19px Inter,Arial';b.lineWidth=5;b.strokeStyle='#152838'
    b.strokeText(text,0,-30);b.fillStyle='#ffda9b';b.fillText(text,0,-30);b.restore()
   }
  }
- pathMap(b,.5*s)
  b.translate(x,z);b.rotate(-yaw);b.scale(2/s,2/s);b.beginPath();b.moveTo(0,11);b.lineTo(8,-9);b.lineTo(0,-6);b.lineTo(-8,-9);b.closePath();b.fillStyle='#6cddff';b.fill();b.lineWidth=2;b.strokeStyle='white';b.stroke()
+ $('mapHelp').textContent=destination?$('direction').textContent+' · '+$('remaining').textContent:touchMedia.matches?'Tap a road. Pinch to zoom.':'Tap a road or choose a stop.'
  $('drive').textContent=destination?'Drive • '+$('remaining').textContent:'Back to driving'
  $('cancelRoute').disabled=!destination
 }
 function clearNav(){$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
 function gps(open){
- pause(open);document.body.classList.remove('inspect');$('pausePane').hidden=true;$('gpsPane').hidden=!open
- if(open){
-  $('landmark').value='';$('landmark').hidden=!!endless
-  $('mapHelp').textContent=endless?'Tap the road to set a pin. Drag to pan.':'Tap a road or choose a stop.'
-  $('repairGPS').hidden=!!endless;mapZoom=1;mapX=endless?x:0;mapZ=endless?z:1843;navigation(true);drawAtlas();$('drive').focus()}else dirty=true
+ cancelAtlas()
+ pause(open,open)
+ $('gpsPane').hidden=!open
+ if(!open){dirty=true;return}
+ const mobile=touchMedia.matches||innerHeight<550
+ $('landmark').value='';$('landmark').hidden=!!endless
+ $('repairGPS').hidden=!!endless
+ $('allMap').textContent=endless?'Region':'Island'
+ navigation(true)
+ if(destination)fitRoute()
+ else if(mobile)locateCar()
+ else entireMap()
+ if(!mobile)$('drive').focus({preventScroll:true})
 }
-let pan=null
-$('atlas').onpointerdown=e=>{
- $('atlas').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,X:mapX,Z:mapZ}
+// Work entirely in displayed CSS pixels. Backing resolution is independent of
+// zoom, safe-area insets, and the phone's pixel ratio.
+function atlasFrame(){
+ let r=$('atlas').getBoundingClientRect()
+ let base=min(max(1,r.width-24)/3320,max(1,r.height-32)/(endless?3280:9540))
+ return {r,base,s:mapZoom*base,cx:r.left+r.width/2,cy:r.top+r.height/2}
 }
-$('atlas').onpointermove=e=>{
- if(!pan)return
- mapX=clamp(pan.X-(e.clientX-pan.x)*2/gpsScale,-1500,1500)
- mapZ=clamp(pan.Z+(e.clientY-pan.y)*2/gpsScale,endless?z-3700:-2934,endless?z+3700:6509)
+function centerMap(X,Z){
+ mapX=clamp(X,-1550,1550)
+ mapZ=clamp(Z,endless?z-3700:-2960,endless?z+3700:6540)
+}
+function entireMap(){
+ mapView='island'
+ mapZoom=1;mapX=endless?x:0;mapZ=endless?z:1788
  drawAtlas()
 }
-$('atlas').onpointercancel=()=>pan=null
-$('atlas').onpointerup=e=>{
- if(pan&&hypot(e.clientX-pan.x,e.clientY-pan.y)<6){
-  let r=$('atlas').getBoundingClientRect()
-  $('landmark').value=''
-  destination=snap(mapX+(e.clientX-r.left-r.width/2)*2/gpsScale,mapZ-(e.clientY-r.top-r.height/2)*2/gpsScale)
-  navigation(true);drawAtlas()
+function locateCar(){
+ mapView='car'
+ mapX=x;mapZ=z;mapZoom=clamp(.37/atlasFrame().base,1,65)
+ drawAtlas()
+}
+function fitRoute(){
+ if(!destination){locateCar();return}
+ mapView='route'
+ let l=x,r=x,t=z,u=z
+ for(let [a,b] of route){l=min(l,a);r=max(r,a);t=min(t,b);u=max(u,b)}
+ let f=atlasFrame()
+ let scale=min((f.r.width-60)/max(140,r-l),(f.r.height-74)/max(160,u-t),.48)
+ mapZoom=clamp(scale/f.base,1,65)
+ centerMap((l+r)/2,(u+t)/2)
+ drawAtlas()
+}
+function choosePin(X,Z){
+ // Keep the tapped road under the finger. Fit both ends after rotation.
+ mapView='route'
+ $('landmark').value=''
+ destination=snap(X,Z)
+ navigation(true)
+ drawAtlas()
+}
+let atlasPending=false,atlasWidth=0,atlasHeight=0
+function queueAtlas(){
+ if(atlasPending)return
+ atlasPending=true
+ requestAnimationFrame(()=>{
+  atlasPending=false
+  if(!$('gpsPane').hidden)drawAtlas()
+ })
+}
+let gesture=null
+function beginAtlasGesture(live,allowTap){
+ if(!live.size){gesture=null;return}
+ const [a,b]=live.values(),f=atlasFrame()
+ const px=b?(a.x+b.x)/2:a.x,py=b?(a.y+b.y)/2:a.y
+ gesture={px,py,X:mapX+(px-f.cx)/f.s,Z:mapZ-(py-f.cy)/f.s,
+  zoom:mapZoom,span:b?max(8,hypot(b.x-a.x,b.y-a.y)):0,f,tap:allowTap&&!b}
+}
+const cancelAtlas=contactSurface($('atlas'),{
+ start(p,live){
+  if($('gpsPane').hidden||live.size>2)return false
+  beginAtlasGesture(live,true)
+ },
+ move(p,live){
+  const g=gesture
+  if(!g)return
+  const [a,b]=live.values()
+  if(g.tap&&hypot(a.x-g.px,a.y-g.py)<(p.type==='mouse'?5:12))return
+  g.tap=false;mapView='manual'
+  let px=a.x,py=a.y
+  if(b){
+   px=(a.x+b.x)/2;py=(a.y+b.y)/2
+   mapZoom=clamp(g.zoom*hypot(b.x-a.x,b.y-a.y)/g.span,1,65)
+  }
+  const s=mapZoom*g.f.base
+  centerMap(g.X-(px-g.f.cx)/s,g.Z+(py-g.f.cy)/s)
+  queueAtlas()
+ },
+ end(p,live,cancelled){
+  const g=gesture
+  beginAtlasGesture(live,false)
+  if(!cancelled&&g?.tap&&!live.size&&hypot(p.x-g.px,p.y-g.py)<(p.type==='mouse'?5:12)){
+   choosePin(g.X,g.Z)
+  }
  }
- pan=null
+})
+function zoomGPS(k,at){
+ mapView='manual'
+ const {s,cx,cy,base}=atlasFrame()
+ mapZoom=clamp(mapZoom*k,1,65)
+ if(mapZoom===1){entireMap();return}
+ if(at){
+  const delta=1/s-1/(base*mapZoom)
+  centerMap(mapX+(at.clientX-cx)*delta,mapZ-(at.clientY-cy)*delta)
+ }
+ queueAtlas()
 }
-function zoomGPS(k){
- mapZoom=clamp(mapZoom*k,1,22)
- if(mapZoom===1){mapX=endless?x:0;mapZ=endless?z:1843}
- drawAtlas()
-}
-$('atlas').onwheel=e=>{e.preventDefault();zoomGPS(e.deltaY>0?.78:1.28)}
-$('nearMap').onclick=()=>{mapX=x;mapZ=z;mapZoom=4.6;drawAtlas()}
+$('atlas').onwheel=e=>{e.preventDefault();zoomGPS(e.deltaY>0?.78:1.28,e)}
+$('nearMap').onclick=locateCar
 $('zoomIn').onclick=()=>zoomGPS(1.66)
 $('zoomOut').onclick=()=>zoomGPS(1/1.66)
-$('allMap').onclick=()=>zoomGPS(.01)
-$('repairGPS').onclick=()=>{$('landmark').value='';navigation(true,true);drawAtlas()}
+$('allMap').onclick=entireMap
+$('repairGPS').onclick=()=>{$('landmark').value='';navigation(true,true);fitRoute()}
 $('cancelRoute').onclick=()=>{clearNav();drawAtlas()}
-$('openGPS').onclick=$('map').onclick=$('directions').onclick=()=>gps(true)
+// A second finger doesn't always synthesize a click while a pedal is held.
+// Also keep normal click for the keyboard and assistive technology.
+for(let key of ['openGPS','mapButton','directions']){
+ const button=$(key)
+ const open=()=>{if($('gpsPane').hidden)gps(true)}
+ button.onclick=open
+ button.addEventListener('pointerup',e=>{
+  if(e.pointerType==='touch'&&!e.isPrimary){
+   const r=button.getBoundingClientRect()
+   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)open()
+  }
+ })
+}
 $('drive').onclick=$('exitGPS').onclick=()=>gps(false)
-addEventListener('resize',()=>{if(!$('gpsPane').hidden)drawAtlas()})
+function refreshAtlas(){
+ if($('gpsPane').hidden)return
+ const {r,base}=atlasFrame()
+ // Ignore the initial observation and duplicate window/element events.
+ if(r.width===atlasWidth&&r.height===atlasHeight)return
+ cancelAtlas()
+ if(mapView==='route'&&destination)fitRoute()
+ else if(mapView==='car')locateCar()
+ else{
+  if(mapView==='manual'&&viewScale)mapZoom=clamp(viewScale/base,1,65)
+  queueAtlas()
+ }
+}
+addEventListener('resize',refreshAtlas)
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(refreshAtlas).observe($('mapViewport'))
 
 // Hardware renderer. The same world mesh is used by the software path.
 const vertexShader=`#version 300 es
@@ -8903,8 +9265,7 @@ canvas.addEventListener('pointerdown',e=>{
  lastTap=e.timeStamp
 })
 $('find').onclick=()=>gps(true)
-// The canvas and driving controls use Pointer Events. Suppress the browser's
-// parallel touch gestures only here so menus, GPS, sliders and links still work.
+// Suppress browser gestures on the camera canvas without blocking menus.
 function guardDrivingSurface(surface){
  const cancel=e=>{if(e.cancelable)e.preventDefault()}
  for(let type of ['selectstart','contextmenu','dragstart','touchstart']){
@@ -8915,29 +9276,48 @@ function guardDrivingSurface(surface){
  },true)
 }
 guardDrivingSurface(canvas)
-guardDrivingSurface($('touch'))
 const stick=$('stick'),thumb=stick.querySelector('i'),touchMedia=matchMedia('(pointer:coarse), (max-width:690px)')
 let pointerStick=null,stickAxis=0,padOption=0
 function centerStick(){
- pointerStick=null;stickAxis=0;stick.classList.remove('pressed');thumb.style.transform=''
+ pointerStick=null;stickAxis=pad.axis=0;stick.classList.remove('pressed');thumb.style.transform=''
 }
-function moveStick(e){
- if(e.pointerId!==pointerStick)return
- const r=stick.getBoundingClientRect(),radius=r.width*.318
- let a=(e.clientX-r.left-r.width/2)/radius,b=(e.clientY-r.top-r.height/2)/radius
- stickAxis=Math.sign(a)*clamp((abs(a)-.056)/.94,0,1)**1.29
- b=clamp(b,-.44,.44);let f=radius/max(1,hypot(a,b))
+function moveStick(p){
+ if(p.id!==pointerStick)return
+ const {cx,cy,radius}=p
+ let a=(p.x-cx)/radius,b=clamp((p.y-cy)/radius,-.37,.37)
+ // Horizontal input is independent of vertical drift from a resting thumb.
+ stickAxis=Math.sign(a)*clamp((abs(a)-.092)/.908,0,1)**1.24
+ const f=radius/max(1,hypot(a,b))
  thumb.style.transform='translate('+a*f+'px,'+b*f+'px)'
  dirty=true
 }
-stick.onpointerdown=e=>{
- if(pointerStick!==null||paused)return
- pointerStick=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('pressed');moveStick(e)
-}
-stick.onpointermove=moveStick
-stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(pointerStick===e.pointerId)centerStick()}
+const cancelControls=contactSurface($('touch'),{
+ start(p,live,time){
+  if(paused)return false
+  if(stick.contains(p.target)){
+   const r=stick.getBoundingClientRect()
+   if(!r.width)return false
+   pointerStick=p.id;p.cx=r.left+r.width/2;p.cy=r.top+r.height/2;p.radius=r.width*.324
+   stick.classList.add('pressed');moveStick(p)
+   return
+  }
+  const button=p.target.closest('[data-control]')
+  if(!button||button.hidden)return false
+  p.button=button
+  press(button.dataset.control,time);button.classList.add('down')
+ },
+ move:moveStick,
+ end(p,live,cancelled,time){
+  if(pointerStick===p.id)centerStick()
+  if(!p.button)return
+  for(let other of live.values())if(other.button===p.button)return
+  const k=p.button.dataset.control
+  if(cancelled){presses.delete(k);taps.delete(k)}
+  release(k,time);p.button.classList.remove('down')
+ }
+})
 function usePad(i){
- centerStick();padOption=i
+ cancelControls();centerStick();padOption=i
  document.body.classList.toggle('manualPad',i===1||i===2)
  document.body.classList.toggle('analog',i===1||!i&&touchMedia.matches)
  document.body.classList.toggle('noPad',i===3)
@@ -9358,10 +9738,11 @@ function nearest(){
   reset(clamp(x,b?-333:-501,b?333:501),q-dir*2.53,dir*PI/2)
  }
 }
-function pause(p){
+function pause(p,showMap=false){
  if(p){document.body.classList.remove('clean');$('clean').textContent='Hide HUD'}
- paused=p;$('pausePane').hidden=!p;resetInput();drag=null;last=performance.now();sound()
- document.body.classList.toggle('inspect',p);dirty=true
+ paused=p;$('pausePane').hidden=!p||showMap;resetInput();drag=null;last=performance.now();sound()
+ document.body.classList.toggle('inspect',p&&!showMap);dirty=true
+ if(showMap)return
  if(p){raceMenu();selectTab(0);selectAngle(0);$('resume').focus({preventScroll:true})}
  else document.activeElement.blur()
 }
@@ -9472,7 +9853,7 @@ function release(k,t){
  keys[k]=false
 }
 function resetInput(){
- centerStick();pad.axis=0;
+ cancelControls();centerStick();pad.acc=pad.dec=0;pad.hand=pad.jet=false
  keys={};presses.clear();taps.clear()
  for(let b of document.querySelectorAll('[data-control]'))b.classList.remove('down')
 }
@@ -9503,19 +9884,22 @@ addEventListener('keydown',e=>{
  if(k==='c')cameraView();if(k==='m')audio();if(k==='r')nearest()
 })
 addEventListener('keyup',e=>release(code(e),e.timeStamp))
-addEventListener('blur',()=>{resetInput();drag=null;if(!paused&&abs(speed)>.3)pause(true)})
-for(let b of document.querySelectorAll('[data-control]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.control,e.timeStamp);b.classList.add('down')}
- b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{release(b.dataset.control,e.timeStamp);b.classList.remove('down')}
+function suspendDrive(){
+ resetInput();drag=null
+ if(!paused&&abs(speed)>.3)pause(true)
 }
+addEventListener('blur',suspendDrive)
+addEventListener('pagehide',suspendDrive)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendDrive()})
+addEventListener('orientationchange',()=>{resetInput();drag=null})
 canvas.onpointerdown=e=>{
  let preview=paused&&stage===0
- if(paused&&(!preview||garageCam===2))return
- canvas.setPointerCapture(e.pointerId)
- drag=[e.clientX,e.clientY,preview?garageAngle:orbit,preview?garageTilt:tilt,preview]
+ if(drag||paused&&(!preview||garageCam===2))return
+ try{canvas.setPointerCapture(e.pointerId)}catch{return}
+ drag=[e.clientX,e.clientY,preview?garageAngle:orbit,preview?garageTilt:tilt,preview,e.pointerId]
 }
 canvas.onpointermove=e=>{
- if(!drag)return
+ if(!drag||drag[5]!==e.pointerId)return
  let a=drag[2]+(e.clientX-drag[0])*.008,b=clamp(drag[3]+(e.clientY-drag[1])*.005,-.15,.72)
  if(drag[4]){
   garageAngle=a;garageTilt=b
@@ -9523,7 +9907,7 @@ canvas.onpointermove=e=>{
  }else{orbit=a;tilt=b}
  dirty=true
 }
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{drag=null;dirty=true}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{if(drag&&drag[5]===e.pointerId){drag=null;dirty=true}}
 function collision(xx,zz,r,drive=false){
  if(traffic&&drive){
   for(let b of parkedCars)if(abs(xx-b.x)<r+.91&&abs(zz-b.z)<r+2.18)return true
@@ -9879,6 +10263,8 @@ let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
 const tickLength=1/120
 function tick(t){
  controller()
+ // Let the atlas own painting and the frame budget while driving is paused.
+ if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
  if(balanced&&!paused&&dt>0&&!document.hidden){
   budgetFrames++;budgetTime+=dt

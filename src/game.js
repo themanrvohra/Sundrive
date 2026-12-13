@@ -147,8 +147,7 @@ canvas.addEventListener('pointerdown',e=>{
  lastTap=e.timeStamp
 })
 $('find').onclick=()=>gps(true)
-// The canvas and driving controls use Pointer Events. Suppress the browser's
-// parallel touch gestures only here so menus, GPS, sliders and links still work.
+// Suppress browser gestures on the camera canvas without blocking menus.
 function guardDrivingSurface(surface){
  const cancel=e=>{if(e.cancelable)e.preventDefault()}
  for(let type of ['selectstart','contextmenu','dragstart','touchstart']){
@@ -159,29 +158,48 @@ function guardDrivingSurface(surface){
  },true)
 }
 guardDrivingSurface(canvas)
-guardDrivingSurface($('touch'))
 const stick=$('stick'),thumb=stick.querySelector('i'),touchMedia=matchMedia('(pointer:coarse), (max-width:690px)')
 let pointerStick=null,stickAxis=0,padOption=0
 function centerStick(){
- pointerStick=null;stickAxis=0;stick.classList.remove('pressed');thumb.style.transform=''
+ pointerStick=null;stickAxis=pad.axis=0;stick.classList.remove('pressed');thumb.style.transform=''
 }
-function moveStick(e){
- if(e.pointerId!==pointerStick)return
- const r=stick.getBoundingClientRect(),radius=r.width*.318
- let a=(e.clientX-r.left-r.width/2)/radius,b=(e.clientY-r.top-r.height/2)/radius
- stickAxis=Math.sign(a)*clamp((abs(a)-.056)/.94,0,1)**1.29
- b=clamp(b,-.44,.44);let f=radius/max(1,hypot(a,b))
+function moveStick(p){
+ if(p.id!==pointerStick)return
+ const {cx,cy,radius}=p
+ let a=(p.x-cx)/radius,b=clamp((p.y-cy)/radius,-.37,.37)
+ // Horizontal input is independent of vertical drift from a resting thumb.
+ stickAxis=Math.sign(a)*clamp((abs(a)-.092)/.908,0,1)**1.24
+ const f=radius/max(1,hypot(a,b))
  thumb.style.transform='translate('+a*f+'px,'+b*f+'px)'
  dirty=true
 }
-stick.onpointerdown=e=>{
- if(pointerStick!==null||paused)return
- pointerStick=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('pressed');moveStick(e)
-}
-stick.onpointermove=moveStick
-stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(pointerStick===e.pointerId)centerStick()}
+const cancelControls=contactSurface($('touch'),{
+ start(p,live,time){
+  if(paused)return false
+  if(stick.contains(p.target)){
+   const r=stick.getBoundingClientRect()
+   if(!r.width)return false
+   pointerStick=p.id;p.cx=r.left+r.width/2;p.cy=r.top+r.height/2;p.radius=r.width*.324
+   stick.classList.add('pressed');moveStick(p)
+   return
+  }
+  const button=p.target.closest('[data-control]')
+  if(!button||button.hidden)return false
+  p.button=button
+  press(button.dataset.control,time);button.classList.add('down')
+ },
+ move:moveStick,
+ end(p,live,cancelled,time){
+  if(pointerStick===p.id)centerStick()
+  if(!p.button)return
+  for(let other of live.values())if(other.button===p.button)return
+  const k=p.button.dataset.control
+  if(cancelled){presses.delete(k);taps.delete(k)}
+  release(k,time);p.button.classList.remove('down')
+ }
+})
 function usePad(i){
- centerStick();padOption=i
+ cancelControls();centerStick();padOption=i
  document.body.classList.toggle('manualPad',i===1||i===2)
  document.body.classList.toggle('analog',i===1||!i&&touchMedia.matches)
  document.body.classList.toggle('noPad',i===3)
@@ -602,10 +620,11 @@ function nearest(){
   reset(clamp(x,b?-333:-501,b?333:501),q-dir*2.53,dir*PI/2)
  }
 }
-function pause(p){
+function pause(p,showMap=false){
  if(p){document.body.classList.remove('clean');$('clean').textContent='Hide HUD'}
- paused=p;$('pausePane').hidden=!p;resetInput();drag=null;last=performance.now();sound()
- document.body.classList.toggle('inspect',p);dirty=true
+ paused=p;$('pausePane').hidden=!p||showMap;resetInput();drag=null;last=performance.now();sound()
+ document.body.classList.toggle('inspect',p&&!showMap);dirty=true
+ if(showMap)return
  if(p){raceMenu();selectTab(0);selectAngle(0);$('resume').focus({preventScroll:true})}
  else document.activeElement.blur()
 }
@@ -716,7 +735,7 @@ function release(k,t){
  keys[k]=false
 }
 function resetInput(){
- centerStick();pad.axis=0;
+ cancelControls();centerStick();pad.acc=pad.dec=0;pad.hand=pad.jet=false
  keys={};presses.clear();taps.clear()
  for(let b of document.querySelectorAll('[data-control]'))b.classList.remove('down')
 }
@@ -747,19 +766,22 @@ addEventListener('keydown',e=>{
  if(k==='c')cameraView();if(k==='m')audio();if(k==='r')nearest()
 })
 addEventListener('keyup',e=>release(code(e),e.timeStamp))
-addEventListener('blur',()=>{resetInput();drag=null;if(!paused&&abs(speed)>.3)pause(true)})
-for(let b of document.querySelectorAll('[data-control]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.control,e.timeStamp);b.classList.add('down')}
- b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{release(b.dataset.control,e.timeStamp);b.classList.remove('down')}
+function suspendDrive(){
+ resetInput();drag=null
+ if(!paused&&abs(speed)>.3)pause(true)
 }
+addEventListener('blur',suspendDrive)
+addEventListener('pagehide',suspendDrive)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendDrive()})
+addEventListener('orientationchange',()=>{resetInput();drag=null})
 canvas.onpointerdown=e=>{
  let preview=paused&&stage===0
- if(paused&&(!preview||garageCam===2))return
- canvas.setPointerCapture(e.pointerId)
- drag=[e.clientX,e.clientY,preview?garageAngle:orbit,preview?garageTilt:tilt,preview]
+ if(drag||paused&&(!preview||garageCam===2))return
+ try{canvas.setPointerCapture(e.pointerId)}catch{return}
+ drag=[e.clientX,e.clientY,preview?garageAngle:orbit,preview?garageTilt:tilt,preview,e.pointerId]
 }
 canvas.onpointermove=e=>{
- if(!drag)return
+ if(!drag||drag[5]!==e.pointerId)return
  let a=drag[2]+(e.clientX-drag[0])*.008,b=clamp(drag[3]+(e.clientY-drag[1])*.005,-.15,.72)
  if(drag[4]){
   garageAngle=a;garageTilt=b
@@ -767,7 +789,7 @@ canvas.onpointermove=e=>{
  }else{orbit=a;tilt=b}
  dirty=true
 }
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{drag=null;dirty=true}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{if(drag&&drag[5]===e.pointerId){drag=null;dirty=true}}
 function collision(xx,zz,r,drive=false){
  if(traffic&&drive){
   for(let b of parkedCars)if(abs(xx-b.x)<r+.91&&abs(zz-b.z)<r+2.18)return true
@@ -1123,6 +1145,8 @@ let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
 const tickLength=1/120
 function tick(t){
  controller()
+ // Let the atlas own painting and the frame budget while driving is paused.
+ if(!$('gpsPane').hidden){last=t;requestAnimationFrame(tick);return}
  let dt=clamp((t-last)*.001,0,.195);last=t
  if(balanced&&!paused&&dt>0&&!document.hidden){
   budgetFrames++;budgetTime+=dt

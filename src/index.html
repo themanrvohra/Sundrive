@@ -329,6 +329,117 @@ body.analog #stick~button{display:none}
 #landmark{border:1px solid #ffffff35;border-radius:10px;background:#1e2432 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%23a9d9fa' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center/15px;color:#e8f7ff;font:600 12px Inter;padding:9px 32px 9px 12px;max-width:53%;appearance:none;cursor:pointer}
 @media(max-height:530px){.mapOptions{margin:3px 0}#landmark{padding-block:5px}#zoom{margin-bottom:5px}.gps .wide button{height:32px}}
 @media(max-width:575px){.gps .wide button{font-size:11px;padding:0 5px;min-width:0}.gps{padding:13px}}
+/* Keep the map independent of the canvas's intrinsic aspect ratio. */
+#mapButton{pointer-events:auto;background:none;border:0;box-shadow:none;border-radius:50%}
+#mapButton:active #map{transform:scale(.95)}
+#map{display:block;pointer-events:none}
+#gpsPane{height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
+#gpsPane .gps{
+ width:min(560px,96vw);height:94vh;height:94dvh;min-width:0;
+ display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ grid-template-areas:"head" "options" "zoom" "map" "actions";
+ padding:18px;gap:10px;overflow:hidden;touch-action:none
+}
+#gpsHead{grid-area:head}
+#gpsHead h1{font-size:32px;font-style:italic}
+#exitGPS{width:44px;height:44px;flex-shrink:0}
+#gpsPane .mapOptions{grid-area:options;margin:0}
+#mapHelp{min-width:0;font-size:13px;letter-spacing:.1px}
+#gpsPane #landmark{font-size:16px;height:44px;padding:0 30px 0 10px;min-width:0}
+#gpsPane #zoom{grid-area:zoom;margin:0;display:grid;grid-template-columns:1fr 1fr 48px 48px}
+#gpsPane .wide{gap:7px}
+#gpsPane .wide button{height:44px;font-size:13px}
+#gpsPane #zoomIn,#gpsPane #zoomOut{font-size:23px;line-height:1}
+#mapViewport{grid-area:map;position:relative;overflow:hidden;border-radius:15px;min-height:0;min-width:0;background:#112f45}
+#atlas{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;min-width:0;margin:0;touch-action:none;-webkit-touch-callout:none}
+#mapScale{position:absolute;bottom:9px;left:11px;text-align:center;font:600 11px Inter,sans-serif;border:solid #fff;border-width:0 1.5px 2px;padding:0 0 3px;pointer-events:none;text-shadow:0 1px 3px #000}
+#mapNorth{position:absolute;top:10px;right:10px;border-radius:50%;background:#101925ce;width:32px;height:32px;display:grid;place-items:center;font-size:12px;font-weight:bold;pointer-events:none}
+#mapActions{grid-area:actions;display:grid;grid-template-columns:1fr 1fr 1.35fr}
+#gpsPane #drive{background:#ffb64b;color:#1d1820;font-weight:bold;border-color:#ffcb78}
+#gpsPane .wide button:disabled{opacity:.45}
+@media(pointer:coarse),(max-width:705px),(max-height:550px){
+ html,body{overscroll-behavior:none}
+ #gpsPane .gps{
+  width:100%;height:100%;max-height:none;border:0;border-radius:0;gap:8px;
+  padding:max(9px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))
+ }
+ #gpsPane{backdrop-filter:none;background:#151725}
+ #gpsHead h1{font-size:29px}
+ #gpsPane .mapOptions{gap:10px}
+ #gpsPane #landmark{width:51%}
+ #gpsPane .wide button{font-size:12px}
+ #gpsPane #zoom{grid-template-columns:1fr 1fr 46px 46px}
+ #gpsPane #zoom button{height:44px}
+ #mapActions{grid-template-columns:1fr 1fr 1.23fr}
+ #pausePane .panel{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+ #pages{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .brand{top:max(9px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));pointer-events:none}
+ nav{top:max(9px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));gap:6px}
+ nav button{width:44px;height:44px}
+ #directions{left:max(12px,env(safe-area-inset-left));top:calc(max(9px,env(safe-area-inset-top)) + 49px);height:42px;padding:8px 12px;font-size:12px}
+ #navMap{left:max(13px,env(safe-area-inset-left));gap:4px}
+ #map{width:clamp(84px,26vmin,126px);height:clamp(84px,26vmin,126px)}
+ #instruments,body.manualPad #instruments{right:max(13px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(86px,24vmin,110px) + 18px)}
+ #touch{--reach:max(14px,env(safe-area-inset-bottom));--stick:clamp(102px,29vmin,132px)}
+ #touch .pad{bottom:var(--reach);left:max(17px,env(safe-area-inset-left))}
+ #touch .pad+.pad{left:auto;right:max(17px,env(safe-area-inset-right));gap:8px}
+ #stick{width:var(--stick);height:var(--stick);border:2px solid #ffffff79;box-shadow:inset 0 0 18px #10132699,0 5px 18px #05102744}
+ #stick i{inset:27%;transition:transform 80ms ease-out;will-change:transform}
+ #stick.pressed{border-color:#ffcf7d}
+ #stick.pressed i{transition:none}
+ #touch .pad button{width:clamp(50px,14.3vmin,78px);height:clamp(69px,20vmin,89px);border-radius:19px}
+ #touch .pad #gas{height:clamp(86px,24vmin,110px)}
+ #touch .pad button.down{background:#ffd15d!important;box-shadow:0 0 20px #ffbd5160}
+ #touch #slide{bottom:var(--reach);width:56px;height:51px;font-size:12px;border-radius:17px}
+ #touch #touchBoost{bottom:calc(var(--reach) + 57px);height:44px}
+ body.manualPad #navMap,body.analog #navMap,#navMap{bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(102px,29vmin,132px) + 12px)}
+ #eventHUD{top:calc(max(9px,env(safe-area-inset-top)) + 51px)}
+ body #fps,body:has(#eventHUD:not([hidden])) #fps{top:auto;bottom:3px;font-size:9px;padding:2px 4px}
+}
+@media(orientation:portrait) and (max-width:705px){
+ body #fps,body:has(#eventHUD:not([hidden])) #fps{bottom:auto;top:calc(max(9px,env(safe-area-inset-top)) + 98px)}
+}
+@media(max-width:365px){
+ #touch .pad button{width:45px}
+ #touch .pad+.pad{gap:5px}
+ #touch #slide,#touch #touchBoost{width:48px}
+ #touch .pad{left:10px}
+ #touch .pad+.pad{right:10px}
+ #touch{--stick:94px}
+ body.manualPad #navMap,body.analog #navMap,#navMap{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 102px)}
+ #navMap{left:10px}
+ #map{width:78px;height:78px}
+ #area{max-width:93px;letter-spacing:.15px;text-align:center}
+ body:not(.driver) #instruments{right:8px;width:88px}
+ .brand strong{display:none}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #gpsPane .gps{
+  grid-template-columns:clamp(203px,31vw,263px) minmax(0,1fr);
+  grid-template-rows:auto minmax(42px,1fr) auto auto;
+  grid-template-areas:"head map" "options map" "zoom map" "actions map";gap:8px 14px
+ }
+ #gpsPane .mapOptions{flex-direction:column-reverse;align-items:stretch;justify-content:center;gap:6px}
+ #gpsPane #landmark{max-width:none;width:100%}
+ #mapHelp{font-size:12px}
+ #gpsPane #zoom{grid-template-columns:1fr 1fr 41px 41px;gap:4px}
+ #mapActions{grid-template-columns:1fr 1fr}
+ #mapActions #drive{grid-column:1/-1}
+ #gpsPane .wide button{padding:0 2px}
+ #area{display:none}
+ .brand strong{display:none}
+ body #directions{left:max(66px,calc(env(safe-area-inset-left) + 52px));top:max(9px,env(safe-area-inset-top));gap:8px}
+ #touch #slide,#touch #touchBoost{left:auto;right:calc(max(17px,env(safe-area-inset-right)) + 2*clamp(50px,14.3vmin,78px) + 20px);transform:none}
+ #touch #slide.down,#touch #touchBoost.down{transform:scale(.95)}
+ #instruments,body.manualPad #instruments{bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(86px,24vmin,110px) + 15px)}
+ #pausePane .panel{padding-block:8px;gap:7px}
+}
+@media(orientation:landscape) and (max-height:340px){
+ #mapHelp{display:none}
+ #gpsPane .gps{gap:5px 12px}
+ #gpsPane #zoom button,#gpsPane .wide button,#exitGPS,#gpsPane #landmark{height:39px}
+}
 </style>
 </head>
 <body>
@@ -344,7 +455,7 @@ body.analog #stick~button{display:none}
 <button id="view" title="Camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7.5h4L9 4h6l2 3.5h4q1 0 1 1v10q0 1.5-2 1.5H4q-2 0-2-2V9q0-1.5 1-1.5Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" style="fill:white;stroke:none"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></button>
 </nav>
-<div id="navMap"><canvas id="map" width="480" height="480"></canvas><div id="area"><svg viewBox="0 0 16 20"><path fill-rule="evenodd" d="M8 20Q0 11 0 8a8 8 0 1 1 16 0q0 3-8 12ZM8 5a3 3 0 1 0 .01 6A3 3 0 0 0 8 5Z"/></svg><span id="district">Downtown</span></div></div>
+<div id="navMap"><button id="mapButton" aria-label="Open minimap"><canvas id="map" width="480" height="480"></canvas></button><div id="area"><svg viewBox="0 0 16 20"><path fill-rule="evenodd" d="M8 20Q0 11 0 8a8 8 0 1 1 16 0q0 3-8 12ZM8 5a3 3 0 1 0 .01 6A3 3 0 0 0 8 5Z"/></svg><span id="district">Downtown</span></div></div>
 <output id="fps" hidden></output>
 <aside id="trace" hidden><div class="row"><b id="traceFrom"></b><span id="traceMode"></span></div>
 <div class="traceBar"><i id="tracePedal"></i></div>
@@ -356,9 +467,9 @@ body.analog #stick~button{display:none}
 <div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
 <div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
-<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
-<div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Region</button><button id="nearMap">Locate</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><canvas id="atlas"></canvas>
-<div class="row wide"><button id="repairGPS">Nearest garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
+<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
+<div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
+<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
 <div id="hubLabel"><small>PACIFICA  /  FREE DRIVE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
 <div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">
 <div class="row"><h1>Paused</h1><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
@@ -425,7 +536,7 @@ body.analog #stick~button{display:none}
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Island.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Touch.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small></div></div>
@@ -447,6 +558,7 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 @impacts.js
 @actors.js
 @events.js
+@contacts.js
 @gps.js
 @gpu.js
 @region.js

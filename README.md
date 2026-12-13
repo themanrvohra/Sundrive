@@ -21,7 +21,8 @@ Press J to open Explore. Start at Sunset for a free drive or set a 12 or 30 minu
 - Space for the handbrake, H for handling, B for manual brake assist, Z and X to shift when manual transmission is selected.
 - C for camera, drag to look, Q to look back, L for headlights, M for sound, N for the horn, V for rain, T for a photo, F to hide the HUD.
 - G for the map and destination list, R to repair and reset, E to service at a garage, Esc or P to open the menu.
-- On touch screens, drag the joystick left or right and hold a pedal with your other thumb. Touch options are in Settings.
+- On touch screens, drag the joystick left or right and hold a pedal with your other thumb. Lift your thumb to center the steering. You can switch to arrow buttons in Settings.
+- Tap the minimap or the folded map icon to open GPS. Drag to pan, pinch to zoom and tap a road to pick a destination. Choose Drive to resume. Island shows the whole map and My car zooms back in.
 - On slower devices start with Performance. Try the higher settings if motion stays smooth. WebGL 2 and the software renderer use different lighting and reflection techniques.
 
 Explore lists three endless drives separately from the fixed island. Choosing a Pacifica Island location takes you back. Neon · City lights adds warm storefronts downtown and local lighting in urban areas. It becomes regular night on the bridge, in the suburbs and on country roads. For a long drive, start at Boardwalk and route to Cape Aurora in GPS. Save here stores one bookmark locally in the current browser, including the selected mode and weather.
@@ -53,6 +54,8 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
     node tests/weather.js
     node tests/day.js
     node tests/drive.js
+
+Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build.
 
 On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
 
