@@ -88,6 +88,45 @@ const Transit=(()=>{
   }
   return false
  }
+ // Keep addresses appended so imported job IDs remain stable.
+ const parking=[],curbs=[[],[]],upper=[[],[]]
+ for(let i=0;i<2;i++)for(let j=0;j<5;j++){
+  const p=place(i,'Service',code(i)+' · T'+(j+1)+' parking & charge',field(i)+480*(j-2),Z+555)
+  stations.push(p);parking.push(p)
+  curbs[i].push(locations.find(q=>q.i===i&&q.name===code(i)+' · Terminal '+(j+1)))
+  upper[i].push(locations.find(q=>q.i===i&&q.name===code(i)+' · T'+(j+1)+' departures'))
+ }
+ // The actual centerlines feed surface meshes, moving traffic and the
+ // router. The first turn sweeps off the bridge, the second peels off
+ // toward upper departures while arrivals stay on the lower lane.
+ function turnNodes(i,s,upper=false){
+  const R=upper?72:83,run=upper?1850-R:1850+R
+  const pts=[]
+  for(let k=0;k<=16;k++){
+   const t=k*Math.PI/32
+   const u=upper?run+R*Math.cos(t):run-R*Math.sin(t)
+   const v=upper?436-R+R*Math.sin(t):116+R*(1-Math.cos(t))
+   pts.push([field(i)+s*u,Z+v])
+  }
+  return pts
+ }
+ function express(i){
+  const s=i?1:-1,X=field(i)
+  const pts=[[X+2345*s,Z+116],[X+2010*s,Z+116],...turnNodes(i,s),[X+1850*s,Z+268],...turnNodes(i,s,true),[X+1650*s,Z+436],[X+1440*s,Z+436],[X-1440*s,Z+436],[X-1650*s,Z+436],...turnNodes(i,-s,true).reverse(),[X-1850*s,Z+268]]
+  const segments=[]
+  let length=0
+  for(let k=1;k<pts.length;k++){
+   const [x,z]=pts[k-1],dx=pts[k][0]-x,dz=pts[k][1]-z,d=Math.hypot(dx,dz)
+   segments.push({x,z,u:dx/d,v:dz/d,length,d})
+   length+=d
+  }
+  function sample(distance,offset=0){
+   const s=segments.find(a=>distance<=a.length+a.d)||segments.at(-1),t=distance-s.length
+   return {x:s.x+t*s.u+offset*s.v,z:s.z+t*s.v-offset*s.u,a:Math.atan2(s.u,s.v)}
+  }
+  return {pts,length,sample}
+ }
+ const connectors=[express(0),express(1)]
  const prices=[78000,13700,41500,198000,52000,8500,11500,72000,162000,69000,92000,46000,1050000,680000,625000,830000,42000,135000,154000,6200]
  const limits=[10,1,10,30,3,1,1,12,10,5,12,10,50,50,50,50,8,15,15,1]
  const extra=['Harbor Parcel Van','Atlas Semi','Metro Shuttle','Links Cart']
@@ -137,7 +176,7 @@ const Transit=(()=>{
   }
   if(kind===1||kind===5){
    type=kind===5?'VIP airport':rides[choice][0]
-   origin=kind===5?pick(lux):choice===6?bay:randomLocal(home,at,750)
+   origin=kind===5?pick(lux):choice===6?pick(curbs[i]):randomLocal(home,at,750)
    dest=kind===5?(i?home.at(-2):bay):choice===6?pick(lux):randomLocal(home.filter(p=>p!==origin),origin,1900)
    if(origin===dest)dest=bay
    if(kind===1&&rng()<.27)other=[randomLocal(home.filter(p=>p!==dest&&p!==origin),dest,900)]
@@ -156,7 +195,14 @@ const Transit=(()=>{
    const k=Math.floor(rng()*3);cargo=[5800,11200,18500][k];type=['Produce','Machinery','Steel'][k]
    base=350+cargo*.025;tip=90;note='Attach with T after loading. Reverse into the final bay.'
   }
-  if(kind===4){
+  if(kind===4&&choice>0){
+   let path=choice===1?[...curbs[i]]:[...upper[i]]
+   if(i)path.reverse()
+   type=choice===1?'Arrivals shuttle':'Departures shuttle'
+   origin=bay;dest=path.shift();other=path;base=142;tip=38;items=6
+   note='Open doors at the academy and all five terminals. Aim for '+(choice===1?'55':'60')+' seconds per stop.'
+   wait=4
+  }else if(kind===4){
    let path=near(stops);origin=path.shift();dest=path.shift();other=[...path,bay];base=188;tip=48;note='Stop and open the doors at each station'
   }
   if(kind===6){origin=pick(lux);dest=near(stations)[0];base=32;tip=12;note='Deliver the vehicle without scratches'}
@@ -167,7 +213,7 @@ const Transit=(()=>{
   const path=[origin,dest,...other],distance=path.reduce((m,p,j)=>m+dist(j?path[j-1]:at,p)*1.22,0)
   let mult=(kind<2?demand(origin,h,rain):1)*(level(s)>=40?1.3:1)
   base=+((base+distance/mile*(kind===0?1.3:3))*mult).toFixed(2);tip=+(tip*mult).toFixed(2)
-  return {kind,type,base,tip,prep,wait,note,items,cargo,distance,path:path.map(p=>p.id),eta:Math.ceil(distance/(kind===3?15:kind===7?5:11)+35*path.length+prep+wait),surge:mult,expires:30,stage:0,elapsed:0,quality:5,travel:0,ready:null,cancel:kind===0&&rng()<.045?20+Math.floor(40*rng()):0}
+  return {kind,type,base,tip,prep,wait,note,items,cargo,distance,path:path.map(p=>p.id),interval:kind===4&&choice>0?choice===1?55:60:0,eta:Math.ceil(distance/(kind===3?15:kind===7?5:11)+35*path.length+prep+wait),surge:mult,expires:30,stage:0,elapsed:0,quality:5,travel:0,ready:null,cancel:kind===0&&rng()<.045?20+Math.floor(40*rng()):0}
  }
  function settle(s,j){
   const time=Math.max(0,j.elapsed-j.eta)/(j.eta||1),detour=Math.max(0,j.travel/(j.distance+200)-1.25)
@@ -176,5 +222,5 @@ const Transit=(()=>{
   s.completed++;if(j.kind===0)s.dashEarn+=result.amount
   return result
  }
- return {cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
+ return {connectors,turnNodes,curbs,upper,parking,cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
 })()

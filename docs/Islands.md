@@ -23,6 +23,14 @@ After a successful landing, let the airplane stop, choose **Collect vehicle**, t
 
 While in the cockpit, click the bezel switches or drag the throttle levers. Watch the gear indication for full deployment. Use C to cycle through passenger, wing, nose, gear, flyby and free-look cameras. The pink approach diamonds on the cockpit display show lateral and vertical error relative to the selected runway. The trainer has fixed gear. For heading and altitude hold, turn off GPS in Flight and set the target values. A nonzero vertical speed overrides altitude hold. Select **Cold & dark** to perform the startup. The flight controls section lets you change keyboard assignments and pick controller axes. On a touchscreen, use the flight buttons or drag the view to steer.
 
+## Finding a terminal
+
+At Pacifica, follow the airport signs from Cape Loop. The highway stays level with the island to the seawall and slopes down over the water. Take the first left for the Flight Academy or continue around the wide left bend for the passenger terminals. Bear right for the departures deck. Continue straight for arrivals. The signs and roads are mirrored on Aurelia.
+
+Search for **parking** in **P → World** to route to any of ten ground-floor parking and charging bays. Stop near the chargers, press **E**, and choose **Fill & repair**. Only the ground level is drivable. To drive an airport bus, select the Metro Shuttle under **Fleet**, choose **Bus** under **Work**, and select Airport arrivals or Airport departures. Open and close the doors at the academy and each of five terminal curbs.
+
+For sound, press **M**. With an aircraft selected, use **P → Flight audio** to set the master, aircraft, wind, precipitation and effects levels. The engine setting is saved separately for each aircraft and car.
+
 ## Start a business
 
 1. Choose **New Career**. Buying a Comet RS leaves $6,500 of the initial $15,000. Accelerated progression starts enabled with 12× job pay and 5× XP. You can change it in **P → Career**.
@@ -48,6 +56,9 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | --- | --- |
 | `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
 | `node tests/airways.js` | Both alternate routes with crosswinds and payload on 44 flights, including taxi and approach errors |
+| `node tests/journey.js --drive --campus` | Causeway heights, driving into ten charging bays and completing all four shuttle circuits from staged starting positions |
+| `node tests/journey.js --pilot-audio` | Packaged sound output, muting, unmuting and aircraft-specific level persistence |
+| `node tests/terrain.js` | Worker and fallback geometry equivalence for 880 populated blocks and transfer to the WebAssembly geometry buffer |
 | `node tests/flight-sound.js` | Offline audio for 11 aircraft, flyby Doppler, mute and peak levels |
 | `SCENES=/tmp node tests/journey.js --fleet` | Samples four additional views on a trainer, business jet and jumbo airliner |
 | `node tests/journey.js --drive` | The built HTML, real road physics via a scripted driver, autopilot, the career interface and local saves |
@@ -57,6 +68,6 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | `node tests/presets.js` | Manual presets under load and reload, then Auto response |
 | `node tests/motors.js` | Offline synthesis for all 20 road vehicle profiles |
 
-The integration tests require Node with linkedom and @napi-rs/canvas. The audio renders use node-web-audio-api. The driving test uses a seeded accelerated career, traffic off, scripted steering and pedals, sampled scenery and the complete 120 Hz flight simulation. It does not render every frame. Additional staged tests position the vehicle at commercial stops and exercise trailer hitching, backing, doors, fleet assignment and a simulated import file picker.
+The integration tests require Node with linkedom and @napi-rs/canvas. The audio renders use node-web-audio-api and web-audio-engine. The driving test uses a seeded accelerated career, traffic off, scripted steering and pedals, sampled scenery and the complete 120 Hz flight simulation. It does not render every frame. Additional staged tests position the vehicle at commercial stops and exercise trailer hitching, backing, doors, fleet assignment and a simulated import file picker.
 
-The two airport reference points are 62,764.416 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.
+The two airport reference points are 62,764.416 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. At a distance, neighborhoods use simplified meshes derived from the same block positions. A worker builds these meshes ahead of the approach when supported. The closest moving meshes use local camera coordinates to reduce floating-point jitter. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.

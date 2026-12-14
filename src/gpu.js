@@ -8,6 +8,7 @@ layout(location=3) in float code;
 layout(location=4) in vec4 pose;
 layout(location=5) in float altitude;
 uniform vec3 eye,car;
+uniform vec2 localEye;
 uniform vec4 view;
 uniform vec3 lens;
 uniform vec2 heading;
@@ -25,7 +26,9 @@ void main(){
  mat=int(code);C=color/255.;P=position;T=attr;
  if(mode==2){gl_Position=vec4(position.xy,1.,1.);return;}
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
- if(mode==1){P=car+turn(P);if((mat&4096)!=0)T=turn(T);}
+ vec3 localPosition=position;
+ if(mode==1){localPosition=turn(P);if((mat&4096)!=0)T=turn(T);}
+ if(mode==1||mode==4)P=car+localPosition;
  if(mode==3){
   P=vec3(pose.x+position.x*pose.w+position.z*pose.z,position.y*length(pose.zw)+altitude+14.*smoothstep(1120.,1420.,pose.y)-4.*smoothstep(1804.,1954.,pose.y)+2.8*smoothstep(2410.,2550.,pose.y)+33.*smoothstep(2910.,3370.,pose.y)-11.*smoothstep(3370.,3626.,pose.y),pose.y+position.z*pose.w-position.x*pose.z);
  }
@@ -40,7 +43,9 @@ void main(){
   gl_Position=vec4(q,-P.y/256.,1.);
   return;
  }
- vec3 p=P-eye;float z=dot(p.xz,view.xy);
+ vec3 p=P-eye;
+ if(mode==1||mode==4)p.xz=localPosition.xz-localEye;
+ float z=dot(p.xz,view.xy);
  vec3 q=vec3(view.y*p.x-view.x*p.z,view.w*p.y+view.z*z,view.w*z-view.z*p.y);
  
  if(flying==1)q.xy=mat2(bank.y,bank.x,-bank.x,bank.y)*q.xy;
@@ -789,7 +794,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='eye car bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
+ const samplers=[],u={},names='eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -1048,15 +1053,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    bind(dyn)
    const shadowEnd=x>1540&&!endless?E.size():glassEnd
    drawPrefix(a,b,sx,sz,0,-extent)
-   for(let i=staticEnd;i<shadowEnd;i+=60000){
-    gl.uniform1i(u.mode,0)
-    gl.bufferData(gl.ARRAY_BUFFER,pack(i,min(i+60000,shadowEnd),0,0),gl.DYNAMIC_DRAW)
-    gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())
-   }
+   drawMoving(staticEnd,shadowEnd)
    if(typeof Dispatch!=='undefined'&&Dispatch.state.car>=16)continue
-   gl.uniform1i(u.mode,1)
-   gl.bufferData(gl.ARRAY_BUFFER,pack(...carRanges[vehicle],1,0),gl.DYNAMIC_DRAW)
-   gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())
+   drawCar()
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,solarMap)
   gl.uniform1i(u.lightPass,0);gl.uniform1f(u.shadowSize,target)
@@ -1065,12 +1064,55 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  // Reuse the airport and neighborhood mesh across shadow, reflection and
  // main passes. A new buffer upload is needed only after a cell change.
  const streamed=gl.createBuffer()
- let built=-1,staticEnd=0
+ let built=-1,staticEnd=0,glassCount=0
+ const streamGlass=gl.createBuffer()
+ // A single upload survives the probe, road mirror, two cascades and
+ // the main camera. The glass subset uses its own staging buffer.
+ const moving=gl.createBuffer(),carMesh=gl.createBuffer()
+ let uploaded=false,carCount=-1
+ function drawMoving(start,end,mode=0){
+  if(end<=start)return
+  bind(moving)
+  if(!uploaded){
+   const n=E.size()
+   if(n-staticEnd<=60000)gl.bufferData(gl.ARRAY_BUFFER,pack(staticEnd,n,0,0),gl.DYNAMIC_DRAW)
+   else{
+    gl.bufferData(gl.ARRAY_BUFFER,(n-staticEnd)*120,gl.DYNAMIC_DRAW)
+    for(let j=staticEnd;j<n;j+=60000)
+     gl.bufferSubData(gl.ARRAY_BUFFER,120*(j-staticEnd),pack(j,min(j+60000,n),0,0))
+   }
+   uploaded=true
+  }
+  gl.uniform1i(u.mode,mode)
+  gl.drawArrays(gl.TRIANGLES,3*(start-staticEnd),3*(end-start))
+  bind(dyn)
+ }
+ function drawCar(){
+  bind(carMesh)
+  if(carCount<0){
+   gl.bufferData(gl.ARRAY_BUFFER,pack(...carRanges[vehicle],1,0),gl.DYNAMIC_DRAW)
+   carCount=3*E.batchSize()
+  }
+  gl.uniform1i(u.mode,1)
+  gl.drawArrays(gl.TRIANGLES,0,carCount)
+  bind(dyn)
+ }
  function streamPrefix(){
   const cache=typeof Lands==='undefined'?null:Lands.cache
   staticEnd=cache?cache.end:dynamicStart
   if(!cache||cache.epoch===built)return
   built=cache.epoch
+  glassCount=E.glassTriangles()
+  if(glassCount){
+   bind(streamGlass)
+   gl.bufferData(gl.ARRAY_BUFFER,120*glassCount,gl.STATIC_DRAW)
+   let off=0
+   for(let j=dynamicStart;j<staticEnd;j+=50000){
+    const data=pack(j,min(j+50000,staticEnd),0,2)
+    if(data.length)gl.bufferSubData(gl.ARRAY_BUFFER,off,data)
+    off+=data.byteLength
+   }
+  }
   bind(streamed)
   gl.bufferData(gl.ARRAY_BUFFER,120*(staticEnd-dynamicStart),gl.STATIC_DRAW)
   for(let i=dynamicStart;i<staticEnd;i+=50000){
@@ -1139,6 +1181,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     gl.deleteProgram(backup)
    }else gl.deleteProgram(full)
   }
+  uploaded=false;carCount=-1
   const query=timerStart()
   streamPrefix()
   const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
@@ -1211,7 +1254,6 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    }
    gl.uniform3f(u.eye,x,1.19+roadHeight(z),z);gl.uniform3f(u.lens,size,size,size*.5)
    let r=min(E.size(),staticEnd+76000)
-   bind(dyn);gl.bufferData(gl.ARRAY_BUFFER,pack(staticEnd,r,0,0),gl.DYNAMIC_DRAW)
    gatherReflections(x,z)
    // Clear only the face being replaced. Alternate opposite pairs for
    // higher settings so nearby reflections keep moving every frame.
@@ -1226,7 +1268,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faceBuffers[k])
     bind(fixed);gl.uniform1i(u.mode,0);gl.drawElements(gl.TRIANGLES,faceCounts[k],gl.UNSIGNED_INT,0)
-    drawPrefix(x,z,a,b,1.02,superUltra?225:ultra?176:low?90:138);bind(dyn);gl.drawArrays(gl.TRIANGLES,0,(r-staticEnd)*3)
+    drawPrefix(x,z,a,b,1.02,superUltra?225:ultra?176:low?90:138);drawMoving(staticEnd,r)
     scenery(x,z,a,b,true)
    }
    if(!full)gl.disable(gl.SCISSOR_TEST)
@@ -1288,8 +1330,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    bind(dyn)
    drawPrefix(X,Z,A,B,w*.65/f+.42,225)
    let end=min(glassEnd,staticEnd+76000)
-   if(!probeUpdated)gl.bufferData(gl.ARRAY_BUFFER,pack(staticEnd,end,0,0),gl.DYNAMIC_DRAW)
-   gl.drawArrays(gl.TRIANGLES,0,3*max(0,end-staticEnd))
+   drawMoving(staticEnd,end)
    scenery(X,Z,A,B,true)
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,roadMirror)
    gl.uniform1i(u.capturing,0)
@@ -1300,6 +1341,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(u.mirrorOn,+reflectRoad)
   gl.viewport(0,0,w,h)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  gl.uniform2f(u.localEye,X-x,Z-z)
   gl.uniform3f(u.eye,X,Y,Z);gl.uniform3f(u.car,x,0,z);gl.uniform4f(u.view,A,B,C,D);gl.uniform3f(u.lens,w,h,f);gl.uniform2f(u.heading,sin(yaw),cos(yaw))
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+(surfaceFilm>.01));gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade);gl.uniform1i(u.brake,+brake)
   gl.uniform2i(u.signals,lights(0),lights(1));gl.uniform3f(u.paint,(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255)
@@ -1307,16 +1349,24 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   scenery(X,Z,A,B)
   bind(dyn)
   let glazing=0
-  function batch(a,b,m){if(b<=a)return;if(b-a>50000){batch(a,a+50000,m);batch(a+50000,b,m);return;}gl.uniform1i(u.mode,m);gl.bufferData(gl.ARRAY_BUFFER,pack(a,b,m,glazing+Number(m===1&&mode===2)),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())}
+  function batch(a,b,m){if(b<=a)return;if(b-a>50000){batch(a,a+50000,m);batch(a+50000,b,m);return;}gl.uniform1i(u.mode,m);gl.bufferData(gl.ARRAY_BUFFER,pack(a,b,+(m===1),glazing+Number(m===1&&mode===2)),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())}
   if(flying||abs(C)>.49||D-abs(C)*h*.5/f<.29)drawPrefix()
   else drawPrefix(X,Z,A,B,(w*.5/f)/(D-abs(C)*h*.5/f)+.12,0)
-  batch(staticEnd,E.size(),0)
-  if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
+  if(flying){
+   drawMoving(staticEnd,Lands.localFirst)
+   drawMoving(Lands.localFirst,E.size(),4)
+  }else drawMoving(staticEnd,E.size())
+  if(mode===2)batch(...carRanges[vehicle],1)
+  else if(mode!==1)drawCar()
   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
   bind(dyn)
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   glazing=2;gl.uniform1i(u.glassPass,1)
-  batch(dynamicStart,glassEnd,0)
+  if(staticEnd>dynamicStart&&glassEnd>=staticEnd&&glassCount){
+   bind(streamGlass);gl.uniform1i(u.mode,0)
+   gl.drawArrays(gl.TRIANGLES,0,3*glassCount);bind(dyn)
+  }
+  batch(staticEnd,glassEnd,0)
   if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
   gl.disable(gl.BLEND)
   if(smoothEdges)resolveEdges()

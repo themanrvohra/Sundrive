@@ -15,8 +15,8 @@ async function journey(){
  localStorage.getItem=k=>cache.get(k)??null
  localStorage.setItem=(k,v)=>cache.set(k,v)
  global.confirm=()=>true
- const src=code.replace('Dispatch.init()',`globalThis.sim={D:Dispatch,T:Transit,E,step,get keys(){return keys},get pad(){return pad},snap,paintScene(){frame=null;draw()},reset,
-  setCam(v){cam=v;dirty=true},get loc(){return {x,z,yaw,speed}},get gpu(){return !!hardware},get epoch(){return Lands.cache?.epoch},quality,get route(){return route},routeTo(p){destination=snap(p.x,p.z);navigation(true)},get nav(){return destination},
+ const src=code.replace('Dispatch.init()',`globalThis.sim={D:Dispatch,T:Transit,L:Lands,E,step,get keys(){return keys},get pad(){return pad},snap,paintScene(){frame=null;draw()},reset,
+  audio(){setSound(true);return ac},setCam(v){cam=v;dirty=true},get loc(){return {x,z,yaw,speed}},get gpu(){return !!hardware},get epoch(){return Lands.cache?.epoch},quality,get route(){return route},routeTo(p){destination=snap(p.x,p.z);navigation(true)},get nav(){return destination},
   goto(p,a=0){clearDynamics();x=p.x;z=p.z;speed=0;angle=yaw=a;dirty=true},
   advance(dt){clock+=dt;step(dt);Dispatch.roadStep(dt);if(!(++this.counter%6))Dispatch.tick(dt*6)},counter:0,
   settings(){traffic=process.argv.includes('--traffic')}
@@ -136,6 +136,7 @@ async function journey(){
   const pay=s.cash,j=s.job,points=s.xp
   if(s.completed===0){drive();resume()}
   for(const id of j.path){
+   if(process.argv.includes('--campus'))sim.paintScene()
    let p=T.locations[id]
    checkRoute(p)
    if(physical&&!extra)follow(p);else go(p);D.tick(Math.max(0,s.job.wait-s.job.elapsed)+.1)
@@ -165,6 +166,38 @@ async function journey(){
  order(0);order(0,1);order(1)
  if(physical){sim.routeTo(T.stations[0]);follow(T.stations[0])}else go(T.stations[0]);assert(s.fuel[5]<1);D.open('Fleet');click('Fill & repair');assert.equal(s.fuel[5],1);D.close()
  while(T.level(s)<18)order(0)
+ if(process.argv.includes('--campus')){
+  for(let v=-8;v<=8;v+=2){
+   let y=sim.E.ground(4080+v)
+   for(let u=1250;u<=1750;u++){
+    const h=sim.L.height(u,4080+v)
+    assert(sim.L.surface(u,4080+v))
+    if(u<=1500)assert(Math.abs(y-h)<.0002,'sunken road')
+    assert(Math.abs(h-y)<.066,'grade discontinuity')
+    y=h
+   }
+   assert(Math.abs(y-T.H)<.001)
+  }
+  for(let side=0;side<2;side++){
+   s.island=side;s.unlocked=true
+   for(const bay of T.parking.filter(p=>p.i===side)){
+    go({x:bay.x,z:bay.z-84},0);sim.routeTo(bay);checkRoute(bay)
+    sim.paintScene()
+    follow(bay)
+    D.interact();assert.equal(D.page,'Fleet')
+    click('Fill & repair');D.close()
+    assert.equal(s.fuel[5],1)
+   }
+   for(let mode of [1,2]){
+    go(T.terminals[side],side?-Math.PI/2:Math.PI/2)
+    D.open('Fleet');click('Rent 1 trip · $90')
+    sim.paintScene();order(4,mode)
+    assert(!s.rental&&!D.doors)
+   }
+  }
+  console.log('Parkway grades, ten garage bays and four shuttle routes passed')
+  return
+ }
  function fly(){
   const from=s.island
   D.open('Flight');click('Drive to airport');checkRoute(T.terminals[from]);if(physical)follow(T.terminals[from]);else go(T.terminals[from])
@@ -176,6 +209,32 @@ async function journey(){
   click('Board')
   const p=D.plane;assert(p&&!p.engine)
   if(process.argv.includes('--airways'))assert.equal(p.via,from?2:1)
+  if(!from&&process.argv.includes('--pilot-audio')){
+   window.AudioContext=require('web-audio-engine').RenderingAudioContext
+   const ctx=sim.audio();assert(ctx)
+   D.open('Flight')
+   const engine=$('air_motor');assert(engine)
+   engine.value='75';engine.oninput()
+   assert.equal(cache.get('sundrive.mix.aircraft.0'),'75')
+   D.close();D.command('electric');D.command('start')
+   const level=()=>{
+    for(let i=0;i<20;i++){
+     for(let j=0;j<6;j++)D.simulate(1/120)
+     D.tick(.05);ctx.processTo(ctx.currentTime+.05)
+    }
+    const part=ctx.exportAsAudioData().channelData[0].slice(-Math.round(ctx.sampleRate*.32))
+    return Math.sqrt(part.reduce((s,v)=>s+v*v,0)/part.length)
+   }
+   const running=level()
+   const key=()=>D.keyDown({key:'m',preventDefault(){}})
+   key();const silence=level()
+   key();const again=level()
+   console.log('Packaged engine RMS',running,silence,again)
+   assert(running>.0001&&silence<.00002&&again>.0001)
+   assert(!cache.has('sundrive.mix.car.5'))
+   console.log('Flight mixer and throttle audio OK')
+   process.exit(0)
+  }
   for(const key of ['electric','start','radio','autopilot','brake'])D.command(key)
   assert(p.engine&&p.ap&&!p.brake)
   let phases=new Set()

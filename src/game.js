@@ -1085,7 +1085,9 @@ function paintScene(){
  }else{
  let sea=nearSea(A,B)?min((superUltra?428:ultra?380:314)/w,320/h):0
  E.planar(round(w*sea),round(h*sea),f*sea,X,up,Z,A,B,C,D,dynamicStart,glassEnd)
+ E.localCamera(X-x,Z-z,E.size())
  let p=E.render(w,h,f,X,up,Z,A,B,C,D,x,z,sin(yaw),cos(yaw),paint,...carRanges[vehicle],dynamicStart,mode,isBraking,glassEnd)
+ E.localCamera(0,0,-1)
  if(!frame)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,p,w*h*4),w,h)
  if(surfaceFilm>.015)dampPixels(X,Z)
  ctx.putImageData(frame,0,0)
@@ -1422,7 +1424,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v21':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v22':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

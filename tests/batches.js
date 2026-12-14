@@ -33,7 +33,8 @@ const gl=new Proxy({
   vars[k]=v
  },
  bindBuffer:(t,v)=>buffers[t]=v,
- bufferData:(t,a)=>{
+ bufferData:(t,a,usage)=>{
+  if(usage===gl.DYNAMIC_DRAW&&t===gl.ARRAY_BUFFER&&a.byteLength)stats.upload=(stats.upload||0)+a.byteLength
   let b=buffers[t]
   b.length=typeof a==='number'?a:a.byteLength
   if(a instanceof Uint32Array){
@@ -49,7 +50,7 @@ const gl=new Proxy({
   assert(b.length>=n*4&&attributes[0].length>=(b.high+1)*40)
   record(n)
  },
- drawArrays:(t,i,n)=>record(n),
+ drawArrays:(t,i,n)=>{assert((i+n)*40<=attributes[0].length);record(n)},
  drawArraysInstanced:(t,i,n,q)=>record(n,q)
 },{get:(o,k)=>o[k]??(k.startsWith('TEXTURE')&&/^TEXTURE\d+$/.test(k)?Number(k.slice(7)):/^[A-Z]/.test(k)?k:()=>{})})
 surface.getContext=()=>gl

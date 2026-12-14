@@ -8,6 +8,7 @@ const Lands=(()=>{
  const tags=['PACIFICA','AURELIA','FLIGHT SCHOOL','AIR CARGO','T1  DOMESTIC','T2  ARRIVALS','T3  INTERNATIONAL','T4  DEPARTURES','T5  CHARTER','FUEL  +  EV','OCEAN LINKS','SOLSTICE','09','27','SUNRIDE','METRO','PARKING','HANGARS','RENTALS','HOTEL','HUDSON','SERVICE','CUSTOMS','AIRTRAIN','BRAVO','HOLD']
  const inks=[0xa6332a,0x1c5053,0x422f2d,0x142533,0xca6429,0x653345,0x317558,0x322830,0x171f34,0x277799,0xa45229,0x264636,0x925338]
  const facades=[]
+ const horizon=makeHorizon(()=>({U,Z,H,facades,glass,paving,lawn}))
  // Layered masonry and recessed sash windows. Draw once to a mipmapped atlas.
  function makeFacade(k){
   return texture(9,(b,n)=>{
@@ -91,7 +92,7 @@ const Lands=(()=>{
 
  }
 
- const portal=makeApproach({hit,treeAt,carAt,structure,disc})
+ const portal=makeApproach({hit,treeAt,carAt,structure,disc,sign})
  function init(){
   portal.init()
   for(let j=0;j<4;j++)facades.push(makeFacade(j))
@@ -161,13 +162,13 @@ const Lands=(()=>{
   E.pose(k,X,H,V,0,1)
   rect(X,V,3,3,H+.013,0x42563e,lawn)
  }
- function carAt(X,V,a,color=0,travel=0,braking=false){
+ function carAt(X,V,a,color=0,travel=0,braking=false,raised=false){
   if(!near(X,V,145)||E.size()>margin)return
   const k=E.size(),phase=travel/.338
   showTraffic({a,oa:0,x:X,z:V,ox:0,oz:0,color:color%8,braking,rolls:[phase,phase,phase,phase]},16,false)
-  E.pose(k,0,H+.05,0,0,1)
+  E.pose(k,0,H+.075+(raised?elevated(X,V):0),0,0,1)
   if(travel)E.beam(X,V,sin(a),cos(a),1,+braking,+(climate>=2),2.34)
-  if(near(X,V,60))trafficBoxes.push({x:X,z:V,a,w:1,d:2.3})
+  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:1,d:2.3})
  }
  function roadLine(X,V,w,d,y=H){
   rect(X,V,w,d,y+.035,0xbfc1c6,road|asphalt,max(1,w/9),max(1,d/9))
@@ -319,24 +320,14 @@ const Lands=(()=>{
    for(let r of [-1,1]){
     if(k<0)sites.push({x:X,z:V+r*9.45,w:1650,d:.18})
    }
-   roadLine(X+k*1745,V,214,18)
-  }
-  for(let t=-2;t<=2;t++){
-   const u=X+480*t
-   box(u,H+6.4,V-12.8,287,.48,7,0xdcd0c1)
-   for(let n=-4;n<=4;n++){
-    box(u+n*34,H+10,V-12,31,.28,9,0xf9ead8)
-    box(u+n*34,H,V-12,.38,10,.38,navy)
-    box(u+n*34,H+9.7,V-9,14,.13,.51,0xffebba,solid)
-   }
-   sign(u,H+10.4,V-8,18,2.5,30+t+2)
+   portal.boulevard(X+k*1714,V,128,18,true)
   }
  }
  function fieldServices(X){
   const V=Z+92
   for(const s of [-1,1]){
    const u=X+s*1850
-   if(!near(u,V,900))continue
+   if(!near(u,V,1060))continue
    for(let j=0;j<4;j++){
     const q=u-s*(272+j*115)
     structure(q,V+88,96,59,18,0x87979e,glass[1],4,.67)
@@ -370,6 +361,96 @@ const Lands=(()=>{
   }
   if(near(X+u,V,3200))airframe({x:X+u,y:H+alt,z:V+side,yaw,roll:0,pitch,alt,gear:alt<145,id:index===1?6:4,lights:true},true)
  }
+ // Gate rotation on the apron. Aircraft back out, turn into the one-way
+ // lead-out lane and taxi to the next free gate. Staff traffic stays on
+ // the service road. Runway arrivals use the separate outer taxi circuit.
+ function gateTraffic(X,index){
+  const edge=Z+222
+  for(let gate=0;gate<5;gate++){
+   const q=X+(gate-2)*480
+   if(!near(q,edge,Dispatch.plane?4000:low?610:1160))continue
+   const elapsed=(clock+gate*51+index*27)%210
+   const s=elapsed<105?1:-1,t=elapsed%105
+   const rad=32,span=120
+   let u=q-s*span,v=edge,yaw=0
+   if(t>=42&&t<60){
+    const a=(t-42)/18
+    v-=a*a*46
+   }else if(t>=60&&t<70){
+    const a=(t-60)*PI/20
+    u-=s*rad*(1-cos(a));v-=46+rad*sin(a)
+    yaw=a*s
+   }else if(t>=70&&t<90){
+    u+=s*(-rad+(t-70)*2*span/20);v-=46+rad;yaw=s*PI*.5
+   }else if(t>=90&&t<96){
+    const a=(t-90)*PI/12
+    u=q+s*(span-rad+rad*sin(a));v-=46+rad*cos(a);yaw=s*(PI*.5-a)
+   }else if(t>=96){u=q+s*span;v-=46*((105-t)/9)**2}
+   const id=[6,7,9,6,5][gate]
+   if(E.size()>1712000)break
+   airframe({id,x:u,y:H,z:v,roll:0,pitch:0,yaw,gear:true,gearDown:1,ground:true,lights:t>26,alt:0},true)
+   if(near(u,v,177)){
+    // Tug nose wheels and amber safety beacons.
+    if(t<60){
+     const b=v+Aviation.types[id].length*.5+3.39
+     box(u,H+.42,b,2.21,1.21,4.62,0xffcb62)
+     box(u,H+1.62,b-1.09,1.9,.95,1.81,0x39516a)
+     box(u,H+2.54,b-1.09,2,.17,1.94,cream)
+     for(let side of [-1,1])box(u+side,H,b,.48,.92,3.18,0x282b32)
+     if(clock%.86<.43)box(u,H+2.72,b-.87,.19,.24,.19,0xff8f21,solid)
+    }
+    if(t<38){
+     let a=u+s*13
+     box(a,H+1.1,v-8,2.53,1.56,2,cream)
+     rod([a,H+1.86,v-7],[a,H+1.86,v+2],1.21,1.21,0xe6e2d7,14)
+     box(a,H+1.01,v-4,2.32,.63,11.6,0x29333d)
+     for(let n of [-7,-1,1])box(a,H,v+n,2.56,1.32,.99,0x24262a)
+    }
+   }
+  }
+ }
+ function taxiEstate(X){
+  // Long asphalt service lane surrounded by drainage grass, hold pads
+  // and windsocks. Material changes continue through the runway strips.
+  rect(X,Z+144,3370,35,H+.026,0xbab9b5,asphalt|road,379,4)
+  rect(X,Z+144,3370,.37,H+.055,gold,solid)
+  rect(X,Z+276,2900,7.7,H+.022,0xbdbbb6,road|asphalt,340,1)
+  for(let n=-2;n<=2;n++){
+   const q=X+480*n
+   for(let r of [-1,1]){
+    const pos=q+120*r
+    rect(pos,Z+183,.31,78,H+.093,gold,solid)
+    for(let i=0;i<16;i++)rect(q-148+19*i,Z+273.05,5,.21,H+.046,cream,solid)
+   }
+  }
+  for(let dir of [-1,1]){
+   // Connect parallel taxiways without laying highway stripes on runways.
+   const u=X+dir*1962
+   rect(u,Z-1012,34,1840,H+.031,0xc3bab1,asphalt|road,3.7,198)
+   rect(u,Z-1012,.35,1840,H+.056,gold,solid)
+   for(let [v,len] of Aviation.runways.slice(1)){
+    const left=X+dir*len*.5
+    rect((left+u)*.5,Z+v+108,abs(left-u),25,H+.034,0xb9b8b3,asphalt|road,max(1,abs(left-u)/9),3)
+    rect((left+u)*.5,Z+v+108,abs(left-u),.36,H+.064,gold,solid)
+   }
+   // Infield safety strips echo the actual runway lengths.
+   for(let [v,len] of Aviation.runways){
+    for(let strip=0;strip<3;strip++){
+     const b=Z+v+dir*(170+strip*26)
+     rect(X,b,len+110,23,H-.014,strip===1?0x84905f:0x89996c,lawn|256,len/8,3)
+    }
+    if(!near(X+dir*(len*.5-134),Z+v,1300))continue
+    const a=X+dir*(len*.5-134),b=Z+v-174
+    disc(a,b,10.62,10.62,H+.03,0xcec9bb,paving)
+    rod([a,H,b],[a,H+6.63,b],.083,.053,0x85898a,6)
+    for(let k=0;k<5;k++){
+     const p=n=>[a+.58*n,H+6.63-.051*n*n,b+.15*n]
+     rod(p(k),p(k+1),.39-.052*k,.338-.052*k,k%2?cream:0xf0792f,8)
+    }
+   }
+  }
+ }
+
  function airport(i){
   let X=field(i)
   rect(X,Z+52.5,4700,4305,H-.03,0x82936a,lawn|256,470,430)
@@ -377,44 +458,20 @@ const Lands=(()=>{
    box(X+s*2349,-6,Z+52,2,H+6,4305,0x9a8771)
    box(X,-6,Z+(s>0?2204:-2099),4700,H+6,2,0x9a8771)
 
-   roadLine(X+s*1560,Z-965,20,1880)
+
   }
   Aviation.runways.forEach(([v,len],j)=>runway(X,v,len,j,i))
+  taxiEstate(X)
   rect(X,Z+283,4210,364,H,0xcecdcf,paving|256,370,40)
   departures(X);fieldServices(X)
   portal.boulevard(X,Z+465,3700,25,true)
   portal.boulevard(X,Z+655,3700,19,true)
   margin=min(1700000,E.size()+(low?24000:45000))
   portal.parkway(X,i)
+  margin=min(1705000,E.size()+(low?14000:25000))
   for(let j=0;j<5;j++){
-   let u=X+(j-2)*480,V=Z+365
-   const tint=[0x9bafbf,0x829cac,0xbcbfb8,0x91bcc5,0x99a3b1][j],h=17+(j%3)*3
-   structure(u,V,340,108,h,tint,glass[1+j],15,h/18)
-   box(u,H+h,V,351,1.3,123,0xe6e4df)
-   structure(u,V-87,53,72,12,tint,glass[7],3,1)
-   if(!near(u,V,1350))continue
-   for(let b=-5;b<=5;b++){
-    const q=u+b*30
-    box(q,H+h+1.4,V,25,1+abs(b)*.45,124,0xd3d9de)
-    box(q,H,V+56,1.3,h,1.2,0xe9e0d2)
-    box(q,H+6,V+63,30.03,.57,18,cream)
-    if(b%2===0){
-     box(q,H+5,V-78,5,3.3,51,0xc8d6dc)
-     box(q,H+4,V-103,10,5,7,0x576875)
-     box(q,H,V-103,1.7,4,1.7,metal)
-    }
-    if(near(q,V,360)){
-     box(q,H+9,V+54.5,25,6,1,navy)
-     sign(q,H+10,V+55.1,23,4,30+j)
-     for(let n=-1;n<2;n++)box(q+8*n,H,V+54,5,4,.87,0x36455a)
-     box(q,H+2.4,V+107,2,.35,2,0xffba50,solid)
-     if(b%2===0)carAt(q,V+71,PI/2,j)
-    }
-   }
-   structure(u,Z+555,232,90,16,0x5c656e)
-   for(let a=1;a<=5;a++)box(u,H+a*3.45,Z+555,234,.8,92,0xe4dac5)
-   if(near(u,V,680))for(let n=-9;n<=9;n++)box(u+n*12,H,Z+509,.8,18,1,cream)
-   sign(u,H+12,Z+508,18,3,42)
+   const u=X+(j-2)*480
+   portal.terminal(u,j);portal.garage(u,j)
   }
   for(let j=0;j<12;j++){
    const u=X-1680+j*305,V=Z+810
@@ -428,10 +485,8 @@ const Lands=(()=>{
    structure(u,V,92,51,14,0x719198,glass[2],3,1)
    sign(u,H+8,V-26,38,4,k)
   }
-  let tower=X-230
-  structure(tower,Z+615,18,18,80,0xc1c6be)
-  for(let j=0;j<3;j++)box(tower,H+80+j*4,Z+615,30+j*4,4,30+j*4,j===1?0x295776:cream)
-  box(tower,H+92,Z+615,.45,19,.45,navy);box(tower,H+111,Z+615,1,1,1,0xff3c28,solid)
+  portal.controlTower(X)
+  for(const s of [-1,1])portal.boulevardEdges(X,s,i)
   box(X,H+10,Z+495,3830,1,6,0xe5dac5)
   for(let j=-22;j<=22;j++)box(X+j*86,H,Z+495,1.7,10,3,0xc3b7ae)
  }
@@ -446,9 +501,11 @@ const Lands=(()=>{
    box(u,H+11,Z+495,19.7,3,3.8,cream)
    box(u,H+12,Z+495,19.8,1.18,3.88,teal)
   }
-  for(let n=0;n<38;n++){
-   let u=X-1740+(n*331+clock*(n%2?14:9))%3480,V=Z+(n%2?460:235)
-   if(near(u,V,440)){
+  portal.airportLife(X,i)
+  gateTraffic(X,i)
+  for(let n=0;n<19;n++){
+   let u=X-1740+(n*331+clock*9)%3480,V=Z+276
+   if(near(u,V,326)){
     box(u,H+.4,V,5,1.8,2,n%2?0xf2ab37:0xfdf3e7);box(u+1,H+1.3,V,1.6,.7,2.05,navy)
     for(let s of [-1,1])box(u+1.7*s,H,V,.7,.69,2.16,0x252126)
     if(n%3===0)for(let w=0;w<3;w++)box(u-5-w*3.6,H+.26,V,3,1.24,1.6,0x508ab5)
@@ -1039,8 +1096,10 @@ const Lands=(()=>{
  }
  function island(){
   rect(U+4235,Z,3830,6520,H-.02,0x7b9864,lawn,383,650)
-  const aerial=Dispatch.plane&&Dispatch.plane.alt>160
-  let radius=aerial?2800:low?505:ultra?1190:835
+  const flying=!!Dispatch.plane,aerial=flying&&Dispatch.plane.alt>160
+  const radius=aerial?417:low?438:ultra?781:620
+  const done=new Uint8Array(920)
+  margin=min(1682000,max(margin,E.size()+(aerial?12000:low?42500:74000)))
   for(let j=0;j<=23;j++)roadLine(U+2400+j*160,Z+(j>15?320:0),17,j>15?5776:6416)
   for(let j=-20;j<=20;j++){
    const short=j< -16&&j> -20
@@ -1059,6 +1118,7 @@ const Lands=(()=>{
   for(const {u,v,d} of cells){
    const a=U+2480+u*160,b=Z+80+160*v,k=u*43+v+20
    if(E.size()>margin&&d>204)break
+   done[u*40+v+20]=1
    streetscape(a,b,k,u<7,u>=16)
    if(u<7)buildingRow(a,b,k,d)
    else{
@@ -1075,6 +1135,7 @@ const Lands=(()=>{
   }
   if(near(U+5330,Z-2820,1300))links()
   if(near(U+5910,Z-2800,1370))resort()
+  horizon.emit(done,flying?17600:low?859:superUltra?4450:ultra?3240:2080,1719000)
  }
  // One mast at each corner. Use the same light phases and lamp material
  // as Pacifica so the visible signal and the drivers agree at all times.
@@ -1173,7 +1234,7 @@ const Lands=(()=>{
    rect(p.x,p.z,3.5,7,Y,0x567681,paving,2,4)
   }
   for(let p of Transit.stations){
-   if(!near(p.x,p.z,140))continue
+   if(!near(p.x,p.z,140)||Transit.parking.includes(p))continue
    let Y=p.i||p.x>1700?H:.17
    box(p.x+8,Y,p.z,1,4,1,navy);box(p.x+8,Y+4,p.z,5,.53,9,teal)
    sign(p.x+5.4,Y+3.6,p.z,8,1,35,true)
@@ -1542,7 +1603,7 @@ const Lands=(()=>{
  }
  // The static prefix of the stream survives E.rewind until another producer
  // writes there. Vehicles, live flights and prompts occupy only the suffix.
- let cache=null,epoch=0
+ let cache=null,epoch=0,localFirst=0
  const invalidate=()=>{cache=null;E.clearStream()}
  function scene(s,plane){
   aircraft.length=0
@@ -1559,7 +1620,8 @@ const Lands=(()=>{
    if(plane||extension(x,z))rect(x,z,60000,60000,-6,0x214f70,2048)
    if(near(1500,4080,940))portal.access()
    for(let i=0;i<2;i++)if(near(field(i),Z,plane?12200:low?2760:3260))airport(i)
-   if(x>U-4000)island()
+   if(plane&&x>U-30600)horizon.warm()
+   if(x>U-(plane?12800:3050))island()
    if(canReuse){
     cache={x,z,mask,epoch:++epoch,start:dynamicStart,end:E.size(),parked:trafficBoxes.length}
     const [sx,sz]=projectedSun()
@@ -1574,8 +1636,11 @@ const Lands=(()=>{
    if(job)zone(Transit.locations[job.path[job.stage]],0x35ffc4)
    else for(const p of Transit.terminals)zone(p,gold)
    rig(s.car,yaw,Dispatch.doors,job&&[1,4,5,7].includes(job.kind)&&job.stage,Dispatch.trailer,height(x,z))
-  }else if(plane.camera!==0&&plane.camera!==4)airframe(plane)
+  }else{
+   localFirst=E.size()
+   if(plane.camera!==0&&plane.camera!==4)airframe({...plane,x:0,z:0})
+  }
  }
- return {init,scene,cabEye,invalidate,get cache(){return cache},barriers,height,extension,surface,airframe,air,aircraft}
+ return {init,scene,get localFirst(){return localFirst},cabEye,invalidate,get cache(){return cache},barriers,height,extension,surface,airframe,air,aircraft}
 })()
 

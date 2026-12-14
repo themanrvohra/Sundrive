@@ -125,6 +125,11 @@ void mip(int id){
 }
 void building(float x,float z,float w,float d,float h,int id){if(nb>=6000)__builtin_trap();buildings[nb++]={{x-w*.5f,0,z-d*.5f},{x+w*.5f,h,z+d*.5f},id};}
 int size(){return count;}
+static_assert(sizeof(Tri)==22*sizeof(float),"Update horizon.js vertex writer");
+Tri *appendDistrict(int n){
+ if(n<1||n>1790000-count)return nullptr;
+ Tri *dest=tris+count;count+=n;return dest;
+}
 void begin(float x,float y,float z,float r,float limit){if(nGroup>=74000)__builtin_trap();groups[nGroup]={count,count,{x,y,z},r,limit};}
 void end(){groups[nGroup++].end=count;}
 void raiseSurface(int start,int fixed){
@@ -420,11 +425,20 @@ inline V world(V p){return {car.x+ca*p.x+sa*p.z,car.y+p.y,car.z+ca*p.z-sa*p.x};}
 static bool flying=false;
 static float bankS=0,bankC=1;
 extern "C" void flightView(int enabled,float s,float c){flying=enabled;bankS=s;bankC=c;}
-inline V camera(V p){
- V a=p-eye;float z=a.z*cy+a.x*sy;
+// Preserve the JS double-precision eye offset before world positions are
+// narrowed to float32. Project close meshes in a moving local frame.
+static V relativeEye;
+static int relativeFirst=1790000;
+static bool hasRelative=false;
+extern "C" void localCamera(float dx,float dz,int first){
+ relativeEye={dx,0,dz};relativeFirst=first;hasRelative=first>=0;
+}
+inline V orientCamera(V a){
+ float z=a.z*cy+a.x*sy;
  float u=a.x*cy-a.z*sy,v=a.y*cp+z*sp;
  return {u*bankC-v*bankS,u*bankS+v*bankC,z*cp-a.y*sp};
 }
+inline V camera(V p){return orientCamera(p-eye);}
 inline V dir(float x,float y){
  float u=x;x=x*bankC+y*bankS;y=y*bankC-u*bankS;
  float z=cp+y*sp;
@@ -758,12 +772,22 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
   auto &t=tris[i];if(bool(t.mat&8192)!=glassPass||oceanPass&&(t.mat&2048))continue; Vertex a=t.a,b=t.b,c=t.c;
   if(hood&&which!=1&&(a.p.z<.61f||b.p.z<.61f||c.p.z<.61f||a.p.y>.91f||b.p.y>.91f||c.p.y>.91f))continue;
   if(hood&&which==1&&(a.p.z<1||b.p.z<1||c.p.z<1))continue;
-  if(vehicle){a=deform(a,t.mat);b=deform(b,t.mat);c=deform(c,t.mat);a.p=world(chassis(a.p,t.mat));b.p=world(chassis(b.p,t.mat));c.p=world(chassis(c.p,t.mat));}
+  if(vehicle){
+   auto moving=[&](Vertex v)->Vertex{
+    v=deform(v,t.mat);V p=chassis(v.p,t.mat);
+    v.p=hasRelative?V{ca*p.x+sa*p.z,p.y,ca*p.z-sa*p.x}:world(p);
+    return v;
+   };
+   a=moving(a);b=moving(b);c=moving(c);
+  }
   if(prop){
    auto placeVertex=[&](V v)->V{return {prop->x+v.x*prop->c+v.z*prop->s,v.y*scale+prop->elev,prop->z+v.z*prop->c-v.x*prop->s};};
    a.p=placeVertex(a.p);b.p=placeVertex(b.p);c.p=placeVertex(c.p);
   }
-  a.p=camera(a.p);b.p=camera(b.p);c.p=camera(c.p);
+  if(hasRelative&&(vehicle||(flying&&i>=relativeFirst))){
+   V delta={relativeEye.x,eye.y,relativeEye.z};
+   a.p=orientCamera(a.p-delta);b.p=orientCamera(b.p-delta);c.p=orientCamera(c.p-delta);
+  }else{a.p=camera(a.p);b.p=camera(b.p);c.p=camera(c.p);}
   if(hi(a.p.z,hi(b.p.z,c.p.z))<.09f)continue;
   if(a.p.y*F>L*a.p.z&&b.p.y*F>L*b.p.z&&c.p.y*F>L*c.p.z)continue;
   if(a.p.y*F< -L*a.p.z&&b.p.y*F< -L*b.p.z&&c.p.y*F< -L*c.p.z)continue;
@@ -791,7 +815,9 @@ static constexpr int RUN=112,MAXRUN=4096;
 static TileRun tiles[MAXRUN];
 static int firstTile,lastTile,tileCount;
 static int ranges[2*MAXRUN],numRanges;
-extern "C" void clearStream(){tileCount=0;tileLight=false;numRanges=0;}
+static int streamGlassCount=0;
+extern "C" int glassTriangles(){return streamGlassCount;}
+extern "C" void clearStream(){streamGlassCount=0;tileCount=0;tileLight=false;numRanges=0;}
 extern "C" void indexStream(int start,int end,float x,float z,float sx,float sz,int shadows){
  clearStream();if(start<0||end<=start||end>count||end-start>RUN*MAXRUN)return;
  firstTile=start;lastTile=end;
@@ -804,7 +830,7 @@ extern "C" void indexStream(int start,int end,float x,float z,float sx,float sz,
   int k=i+RUN>end?end:i+RUN;
   for(int j=i;j<k;j++){
    const auto &t=tris[j];expand(t.a.p);expand(t.b.p);expand(t.c.p);
-   glass|=(t.mat&8192)!=0;
+   if(t.mat&8192){glass=true;++streamGlassCount;}
   }
   tiles[tileCount++]={i,k,(low+high)*.5f,(high-low)*.5f,glass};
  }

@@ -179,7 +179,15 @@ const Dispatch=(()=>{
    if(j.stage===0&&j.ready===null){j.ready=j.elapsed+j.prep;if(j.prep)return}
    if(j.elapsed<j.ready)return
    if(j.kind===3&&j.stage&&(!trailer||!j.reversed))return flash('Attach trailer · reverse into bay')
-   if(j.kind===4&&!doors){doors=true;hold=2.5;return}
+   if(j.kind===4&&!doors){
+    doors=true;hold=2.5
+    if(j.interval){
+     if(!j.stage)j.started=j.elapsed
+     const late=j.elapsed-j.started-j.stage*j.interval
+     if(late>15)j.quality=max(1,j.quality-min(.31,(late-15)*.002))
+    }
+    return
+   }
    if(j.kind===4&&hold>0)return
    doors=false
    if(++j.stage>=j.path.length)return finish()
@@ -189,8 +197,8 @@ const Dispatch=(()=>{
   }
   if(near(here())<60)return open('Flight')
   if(showroom())return open('Fleet')
-  if(offer)return open()
   if(servicePoint())return open('Fleet')
+  if(offer)return open()
  }
  function tripSketch(j){
   const canvas=$('offerMap')
@@ -259,7 +267,7 @@ const Dispatch=(()=>{
    info(esc(j.note))+(accepted?actions(link('Resume GPS',()=>{navigate(active());close()}),button('Cancel',()=>{cancel();render()},'endButton')):actions(button('Decline',()=>{offer=null;request();render()}),button('Accept · <span id="sec">'+ceil(j.expires)+'s</span>',accept,'seaButton'))),'sky')
  }
  function workTab(){
-  const opts=kind===1?T.rides.map(t=>t[0]):kind===2?['5 stops','10 stops','20 stops','30 stops']:kind===0?['Nearby','Stacked · Lv 3','Grocery · Lv 3','Priority · Lv 8','Catering · Lv 12']:[]
+  const opts=kind===4?['City route','Airport arrivals','Airport departures']:kind===1?T.rides.map(t=>t[0]):kind===2?['5 stops','10 stops','20 stops','30 stops']:kind===0?['Nearby','Stacked · Lv 3','Grocery · Lv 3','Priority · Lv 8','Catering · Lv 12']:[]
   let why=requirement()
   return (s.job?jobCard(s.job,true):`<div class="split"><h2>${T.services[kind]}</h2>${button(online?'Go offline':'Go online',()=>{online=!online;offer=null;if(online)request();render()},online?'endButton':'seaButton',!!why)}</div>`+
    '<select id="serviceApp" aria-label="Service">'+T.services.map((t,i)=>`<option value="${i}" ${i===kind?'selected':''}>${t}  ·  Lv ${T.requirements[i]}</option>`).join('')+'</select>'+
@@ -465,10 +473,14 @@ const Dispatch=(()=>{
     const left=destination?max(near(p),routeLength):near(p)
     msg=(j.stage+1)+'/'+j.path.length+' · '+p.name+' · '+(left>1500?miles(left):round(left)+' m')+' · '+max(1,ceil(left/710))+' min'
    }else msg=abs(speed)>.55?'Park in the marked bay':j.elapsed<j.wait?'Pickup in '+ceil(j.wait-j.elapsed)+' s':j.ready>j.elapsed?'Preparing · '+ceil(j.ready-j.elapsed)+' s':j.kind===4?doors?hold>0?'Boarding…':'E · Close doors':'E · Open doors':j.stage?'E · Complete stop':'E · Collect'
+   if(j.interval&&j.stage&&near(p)>8){
+    const t=round(j.started+j.interval*j.stage-j.elapsed)
+    msg+='   ·   '+(t>0?t+' s to stop':-t+' s late')
+   }
    if(j.kind===3&&j.stage&&!trailer)msg='T · Attach trailer'
   }else if(near(here())<60)msg='E · Flight school & departures'
   else if(showroom())msg='E · Dealership'
-  else if(!offer&&servicePoint())msg='E · Service / charge'
+  else if(servicePoint())msg='E · Service / charge'
   else if(offer)msg='P · '+T.services[offer.kind]+' · '+money(offer.base*(s.fast&&!s.free?12:1))+' · '+ceil(offer.expires)+'s'
   else if(trial)msg='Test drive · '+ceil(trial.left)+'s'
   else if(!s.free)msg='P · Level '+level()+'   /   '+money(s.cash)+'   /   '+round(fuel()*100)+'%'
@@ -620,7 +632,7 @@ const Dispatch=(()=>{
      info('With GPS off, select a heading and altitude. A nonzero vertical speed overrides altitude hold.')+
      '<div class="rows">'+input('Heading °','heading',p.heading,0,359)+input('Altitude AGL · ft','targetAlt',p.targetAlt*3.28084,200,18000)+input('Speed · kt','targetSpeed',p.targetSpeed*1.94384,40,520)+input('Climb · ft/min','vs',p.vs*196.85,-3000,3000)+'</div>'+
      actions(button('Flaps '+p.flaps,()=>{command('flaps');render()}),toggle('Gear','gear'),toggle('Spoilers','spoilers'),toggle('Reverse','reverse')))+
-    checklist(p)+controls()+actions(button('Return to flight',close,'sunButton'),button('Abort to origin',()=>{if(confirm('Abort this flight?')){p.failed='Aborted';deplane()}},'endButton'))
+    checklist(p)+flightMix(p)+controls()+actions(button('Return to flight',close,'sunButton'),button('Abort to origin',()=>{if(confirm('Abort this flight?')){p.failed='Aborted';deplane()}},'endButton'))
   }
   const ready=near(here())<60&&abs(speed)<1&&!s.job&&!s.rental&&!race&&!trial&&!endless
   const title=T.code(s.island)+' → '+T.code(1-s.island)
@@ -647,7 +659,23 @@ const Dispatch=(()=>{
    ['Roll','Pitch','Yaw'].map((v,i)=>`<label>${v} axis<input type="number" id="axis${i}" min="0" max="15" value="${axes[i]}"></label>`).join('')+'</details>'
  }
  let capture=''
+ function flightMix(p){
+  const fader=(id,name,value)=>'<label style="display:grid;grid-template-columns:1fr 50px;margin-top:12px" for="air_'+id+'">'+name+'<output id="air_'+id+'_value">'+round(value*100)+'%</output></label><input type="range" style="width:100%;min-height:32px;touch-action:pan-y" min="0" max="100" step="1" id="air_'+id+'" value="'+round(value*100)+'">'
+  return card(row('Flight audio',A.types[p.id].name)+
+   actions(button(mute?'Enable sound':'Mute sound',()=>{setSound(mute);render()}))+
+   fader('volume','Master',volume)+fader('motor','This aircraft',mixLevels.motor)+
+   fader('road','Wind and runway',mixLevels.road)+fader('weather','Rain',mixLevels.weather)+
+   fader('effects','Warning tones and hydraulics',mixLevels.effects))
+ }
  function setupControls(){
+  if(plane)for(const id of ['volume','motor','weather','road','effects']){
+   const fader=$('air_'+id)
+   if(fader)fader.oninput=()=>{
+    const slider=$(id+'Amt')
+    slider.value=fader.value;slider.oninput()
+    $('air_'+id+'_value').textContent=fader.value+'%'
+   }
+  }
   if($('fContract')){
    $('fContract').onchange=e=>{contract=+e.target.value;render()}
    $('strip').onchange=e=>{lane=+e.target.value;render()}
@@ -673,6 +701,7 @@ const Dispatch=(()=>{
   persist();online=false;offer=null;clearNav();inputs={};atc=0;lastAltitude=0;look=0
   plane=A.start(id,s.island,cold,lane);if(longTaxi)A.apron(plane);plane.via=airway;plane.mode=airMode;plane.training=contract===0
   plane.payload=loadPlan(A.types[id]).payload
+  attachFader('motor','mix.aircraft.'+id,100);updateMixer()
   plane.camera=cold?0:1;cam=0;x=plane.x;z=plane.z;yaw=angle=plane.yaw;speed=lat=omega=0
   $('airStrip').hidden=false;$('airKeys').hidden=false;work.hidden=true
   document.body.classList.add('pilot');close();resize()
@@ -699,7 +728,7 @@ const Dispatch=(()=>{
   persist();open('Flight')
  }
  function deplane(){
-  plane=null;muteFlight();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
+  plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
   reset(p.x,p.z,PI);resize();choose(s.car);close();persist()
@@ -882,17 +911,18 @@ const Dispatch=(()=>{
   f=min(w*.74,h*.84)
   const scale=min(w/970,h/600),mid=w*.5,base=h-(innerWidth<=585?90:innerHeight<540?44:76)*h/innerHeight
   E.rewind(dynamicStart);Lands.scene(s,p);glassEnd=dynamicStart
-  if(p.camera===0)deck(p,X,Y,V,A,B,C,D,scale,base)
+  if(p.camera===0)deck(p,X-x,Y,V-z,A,B,C,D,scale,base)
   E.conditionsNow(+!hardware,surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin((islandHour-6)*PI/12),cos((islandHour-6)*PI/12),0,0)
   E.atmosphere(renderClimate(),0,0);E.settings(clock,+rain,hardware?3:low||balanced?1:ultra?2:0,0,0,0,0,0,1,0,1,2,0)
   ctx.clearRect(0,0,w,h)
   if(hardware)hardware(X,Y,V,A,B,C,D,1,false)
   else{
    const bank=[0,2,3,4,5].includes(p.camera)?p.roll:0
+   E.localCamera(X-x,V-z,Lands.localFirst)
    E.flightView(1,sin(bank),cos(bank))
    E.planar(0,0,0,0,0,0,0,1,0,1,0,0)
    let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,...carRanges[vehicle],dynamicStart,1,0,dynamicStart)
-   E.flightView(0,0,1)
+   E.flightView(0,0,1);E.localCamera(0,0,-1)
    if(!frame||frame.width!==w||frame.height!==h)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,ptr,w*h*4),w,h)
    ctx.putImageData(frame,0,0)
   }
@@ -1156,23 +1186,21 @@ const Dispatch=(()=>{
   for(let e of snap0.ends)connect(root,e)
   for(let i=0;i<2;i++){
    const X=T.field(i),Z=T.Z
-   for(let v of [116,465,655]){
+   const path=list=>{
     let prev
-    for(let u of [-1850,-1330,-960,-480,0,300,480,960,1850]){
-     const n=node(X+u,Z+v)
-     if(prev)connect(prev,n)
-     if(abs(u)===1850&&v===655)connect(n,node(X+u,Z+465))
-     if(abs(u)===1850&&v===116){
-      connect(n,node(X+u,Z+268));connect(node(X+u,Z+268),node(X+u,Z+436))
-     }
-     prev=n
-    }
+    for(const [x,z] of list){const n=node(x,z);if(prev&&prev!==n)connect(prev,n);prev=n}
    }
-   const ramp=[-1850,-1650,-1440,-960,-480,0,480,960,1440,1650,1850].map(o=>node(X+o,Z+436))
-   for(let j=1;j<ramp.length;j++)connect(ramp[j-1],ramp[j])
-   for(let k of [-1,1])connect(node(X+1850*k,Z+465),node(X+1850*k,Z+436))
+   const through=T.connectors[i].pts.slice(1),split=through.findIndex(([u,v])=>abs(abs(u-X)-1440)<.001)
+   path(through.slice(0,split+1));path(through.slice(split+1))
+   // Split the long, elevated stretch at each passenger gate.
+   for(let v of [465,655,436]){
+    const seq=v===436?[-1440,-960,-480,0,480,960,1440]:[-1850,-1330,-960,-480,0,300,480,960,1850]
+    path(seq.map(u=>[X+u,Z+v]))
+   }
+   for(let s of [-1,1])path([268,364,465,655].map(v=>[X+s*1850,Z+v]))
+   for(const a of T.parking)if(a.i===i)path([465,555,655].map(v=>[a.x,Z+v]))
    const side=i?1:-1,turn=node(X+side*2010,Z+116),school=node(X+side*2010,Z+268)
-   connect(turn,school);connect(school,node(X+side*1850,Z+268));connect(turn,node(X+side*1850,Z+116))
+   connect(turn,school);connect(school,node(X+side*1850,Z+268))
    if(!i)connect(root,turn)
    else{
     for(let a=0;a<=23;a++)for(let b=-20;b<=20;b++){
