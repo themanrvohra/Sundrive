@@ -25,7 +25,7 @@ function oval(x,y,z,w,h,d,col,n=7,l=4,mat=0){
  shell(rings,col,n,mat)
 }
 const forest=[],specimens=[],windows=[],units=[],treeTex=[0,1,2,3]
-function tree(x,z,h,a){forest.push({x,z,h,a,turn:(x*178.2+z*20.71)%tau});wallContact(x,z,.46,.46)}
+function tree(x,z,h,a){if(x>1244&&abs(z-4080)<16)return;forest.push({x,z,h,a,turn:(x*178.2+z*20.71)%tau});wallContact(x,z,.46,.46)}
 function palm(x,z,h){rnd();tree(x,z,h,4)}
 // Props stay in prototype space. Every view uses the same branch layout.
 const catalog=[],assets=[]

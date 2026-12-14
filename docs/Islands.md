@@ -2,7 +2,9 @@
 
 ## Try a flight first
 
-Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. The Meridian 7 takes about eight minutes at normal simulation speed on the default assisted route. The Piperfin trainer takes about 22 minutes.
+Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. The Meridian 7 takes about eight minutes at normal simulation speed on the default assisted route. The Piperfin trainer takes about 22 minutes.
+
+For a full departure use **Taxi from apron**. Follow the yellow centerline for 465 m and trace the green lights around the bend. The **Start at runway** option skips the apron. Select Direct, North Passage or South Passage. Both coastal routes curve back onto the instrument approach. The Flight chart and the World map follow the active route.
 
 **B** engages autopilot. Keep GPS and auto power enabled. **Space** releases the parking brake. The aircraft taxis along the centerline, accelerates, climbs, cruises, descends, flares and brakes on the destination runway. There is no time skip. Stay in the tab for the crossing. Opening the flight panel or switching away pauses the simulation.
 
@@ -19,7 +21,7 @@ After a successful landing, let the airplane stop, choose **Collect vehicle**, t
 | Map, view and systems | G, C and P |
 | Sound | M |
 
-The pink approach diamonds on the cockpit display show lateral and vertical error relative to the selected runway. The trainer has fixed gear. For heading and altitude hold, turn off GPS in Flight and set the target values. A nonzero vertical speed overrides altitude hold. Select **Cold & dark** to perform the startup. The flight controls section lets you change keyboard assignments and pick controller axes. On a touchscreen, use the flight buttons or drag the view to steer.
+While in the cockpit, click the bezel switches or drag the throttle levers. Watch the gear indication for full deployment. Use C to cycle through passenger, wing, nose, gear, flyby and free-look cameras. The pink approach diamonds on the cockpit display show lateral and vertical error relative to the selected runway. The trainer has fixed gear. For heading and altitude hold, turn off GPS in Flight and set the target values. A nonzero vertical speed overrides altitude hold. Select **Cold & dark** to perform the startup. The flight controls section lets you change keyboard assignments and pick controller axes. On a touchscreen, use the flight buttons or drag the view to steer.
 
 ## Start a business
 
@@ -45,6 +47,9 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | Check | What it exercises |
 | --- | --- |
 | `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
+| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 44 flights, including taxi and approach errors |
+| `node tests/flight-sound.js` | Offline audio for 11 aircraft, flyby Doppler, mute and peak levels |
+| `SCENES=/tmp node tests/journey.js --fleet` | Samples four additional views on a trainer, business jet and jumbo airliner |
 | `node tests/journey.js --drive` | The built HTML, real road physics via a scripted driver, autopilot, the career interface and local saves |
 | `SCENES=/tmp node tests/journey.js --drive` | Adds sampled software-renderer images and the median of four warm redraws per scene |
 | `node tests/journey.js --record` | WebGL submission structure using a recorder, with position-based road tests |

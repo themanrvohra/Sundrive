@@ -172,8 +172,10 @@ async function journey(){
   D.interact()
   if(!from){click('Enroll free');click('Cold & dark')}
   else $('fContract').onchange({target:{value:'1'}})
+  if(process.argv.includes('--airways'))$('airway').onchange({target:{value:from?'2':'1'}})
   click('Board')
   const p=D.plane;assert(p&&!p.engine)
+  if(process.argv.includes('--airways'))assert.equal(p.via,from?2:1)
   for(const key of ['electric','start','radio','autopilot','brake'])D.command(key)
   assert(p.engine&&p.ap&&!p.brake)
   let phases=new Set()
@@ -181,13 +183,23 @@ async function journey(){
    D.simulate(1/120)
    if(k%12===0)D.tick(.1)
    if(k===10&&!from){capture('ramp');p.camera=1;capture('taxi')}
-   if(k===5200&&!from)capture('departure')
+   if(!from&&k===11&&process.argv.includes('--fleet')){
+    const initial={...p}
+    for(const id of [0,5,10]){
+     p.id=id
+     for(const n of [2,3,5,6]){p.flyby=null;p.camera=n;capture('plane'+id+'cam'+n)}
+    }
+    Object.assign(p,initial)
+   }
+   if(!from&&p.taxiStep===1&&!p.sampleTurn){capture('bravo');p.sampleTurn=true}
+   if(!from&&p.alt>45&&!p.sampleClimb){capture('departure');p.sampleClimb=true}
    if(k===77777&&!from){capture('ocean');p.camera=0;capture('cockpit');p.camera=1}
    if(p.phase==='Final'&&!phases.has('Final')&&!from)capture('final')
+   if(p.phase==='Final'&&p.alt<110&&!p.sampleILS&&!from){p.camera=0;capture('localizer');p.sampleILS=true;p.camera=1}
    phases.add(p.phase)
   }
   console.log([...phases].join(' → '),p.distance.toFixed(1),'m',p.elapsed.toFixed(1),'s',p.impact.toFixed(2),'m/s')
-  assert(!p.failed,p.failed);assert(p.secured&&p.distance>=T.gap&&s.unlocked&&s.trained&&s.island!==from)
+  assert(!p.failed,p.failed);assert(p.taxiStep===2);assert(p.secured&&p.distance>=T.gap&&s.unlocked&&s.trained&&s.island!==from)
   assert.equal(D.page,'Flight');click('Collect vehicle');assert(!D.plane)
   assert(T.dist(sim.loc,T.terminals[s.island])<1)
  }

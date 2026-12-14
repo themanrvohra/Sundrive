@@ -59,7 +59,7 @@ function islandBase(){
  }
  for(let z of [6509])for(let x=-1425;x<1500;x+=150)seawall(x,z,150,.73)
 }
-const airfieldLot=(x,z)=>z>3835&&z<4007&&x>417&&x<1056
+const airfieldLot=(x,z)=>x>1244&&abs(z-4080)<16||z>3835&&z<4007&&x>417&&x<1056
 const onTarmac=(x,z)=>abs(z-3964)<12&&x>430&&x<1030||abs(z-3908)<41&&abs(x-716)<146||abs(z-3948)<11&&abs(abs(x-716)-130)<8
 const poiPaved=(x,z)=>onTarmac(x,z)||abs(x-87)<55&&abs(z-6110)<49||endless===1&&abs(x)<134
 function islandLife(){

@@ -808,7 +808,7 @@ for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
  clearNav();reset(2.55,trailOrigin,[0,.18,.65][i],i+1,0)
  flash('Endless · '+b.textContent)
 }
-for(let [label,X,Z,A] of [['Crown Estates',942,765.5,PI/2],['Golf Club',-1010,933.5,PI/2],['Ferry Pier',1468.5,-1596,PI/2],['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Pacifica Intl',2250,4056,0],['Legacy Airfield',719.35,3858,0],['Runway',450,3966,PI/2],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['Heron Falls',940,2094,PI],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['Cycleway',143,-2788.55,PI/2],['Sandbar',168,-2852,PI],['Coastal run',-706,-2893,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
+for(let [label,X,Z,A] of [['Crown Estates',942,765.5,PI/2],['Golf Club',-1010,933.5,PI/2],['Ferry Pier',1468.5,-1596,PI/2],['Boardwalk',-2.55,-2576,PI],['Lumen City',2.55,-2011,0],['Ocean Drive',1346.6,-1960,0],['Pacifica Intl',2090,4216,0],['Legacy Airfield',719.35,3858,0],['Runway',450,3966,PI/2],['Fox Hollow',2.6,3614,0],['Cape Aurora',2.58,6100,0],['Westhaven',-1050,765.5,PI/2],['Freeway',2.7,1285,0],["Causeway",422.6,257,0],["Marina",413.7,502,PI],["Lighthouse",426.4,351,0],["Quay",-325,170.64,-PI/2],['Heron Falls',940,2094,PI],['West tunnel',-602,2142.6,-PI/2],['Willow Park',686,2137.4,PI/2],['Sea Cliffs',422.5,1250,0],['Garage',527,2158,0],['Summit',-2.64,3395,PI],['Cedar',-847.5,2660,0],['Valley',186,2137.2,PI/2],['Cycleway',143,-2788.55,PI/2],['Sandbar',168,-2852,PI],['Coastal run',-706,-2893,PI/2],['South Beach',290,-2769.46,-PI/2],['Cape Garage',-73,6328,0],['Beach garage',607,-2755,0]]){
  let b=document.createElement('button');b.textContent=label;b.onclick=()=>reset(X,Z,A);$('starts').append(b)
 }
 let installPrompt=null
@@ -1422,7 +1422,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v20':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v21':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

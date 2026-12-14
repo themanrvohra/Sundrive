@@ -5,7 +5,7 @@ const Lands=(()=>{
  const gold=0xffbe41,cream=0xffefce,navy=0x26384c,teal=0x15718a,brick=0xa75a45
  const sites=[],trafficBoxes=[],aircraft=[],dealers=Transit.locations.filter(p=>p.type==="Fleet")
  let board=0,margin=0
- const tags=['PACIFICA','AURELIA','FLIGHT SCHOOL','AIR CARGO','T1  DOMESTIC','T2  ARRIVALS','T3  INTERNATIONAL','T4  DEPARTURES','T5  CHARTER','FUEL  +  EV','OCEAN LINKS','SOLSTICE','09','27','SUNRIDE','METRO','PARKING','HANGARS','RENTALS','HOTEL','HUDSON','SERVICE','CUSTOMS','AIRTRAIN']
+ const tags=['PACIFICA','AURELIA','FLIGHT SCHOOL','AIR CARGO','T1  DOMESTIC','T2  ARRIVALS','T3  INTERNATIONAL','T4  DEPARTURES','T5  CHARTER','FUEL  +  EV','OCEAN LINKS','SOLSTICE','09','27','SUNRIDE','METRO','PARKING','HANGARS','RENTALS','HOTEL','HUDSON','SERVICE','CUSTOMS','AIRTRAIN','BRAVO','HOLD']
  const inks=[0xa6332a,0x1c5053,0x422f2d,0x142533,0xca6429,0x653345,0x317558,0x322830,0x171f34,0x277799,0xa45229,0x264636,0x925338]
  const facades=[]
  // Layered masonry and recessed sash windows. Draw once to a mipmapped atlas.
@@ -91,20 +91,22 @@ const Lands=(()=>{
 
  }
 
+ const portal=makeApproach({hit,treeAt,carAt,structure,disc})
  function init(){
+  portal.init()
   for(let j=0;j<4;j++)facades.push(makeFacade(j))
   const labels=[...shops.slice(0,26).map(a=>a.name),...tags]
   board=texture(9,(b,n)=>{
    labels.forEach((s,j)=>{
-    const u=j%2*256,v=floor(j/2)*20
-    b.fillStyle='#'+(j<26?inks[j%13]:navy).toString(16);b.fillRect(u,v,256,20)
+    const u=j%2*256,v=floor(j/2)*19
+    b.fillStyle='#'+(j<26?inks[j%13]:navy).toString(16);b.fillRect(u,v,256,19)
     b.fillStyle=j<26?'#fff5dc':'#ffd578';b.textAlign='center';b.font='bold 16px Arial'
     b.fillText(s.toUpperCase(),u+128,v+16,235)
    })
   })
  }
  function sign(X,Y,V,width,height,id,along=false){
-  const a=id%2*.5+.014,b=floor(id/2)*20/512+.001,c=a+.472,d=b+18/512
+  const a=id%2*.5+.014,b=floor(id/2)*19/512+.001,c=a+.472,d=b+18/512
   const pt=(l,h)=>[X+(along?0:l),Y+h,V+(along?l:0)]
   const A=pt(-width/2,height),B=pt(width/2,height),C=pt(width/2,0),D=pt(-width/2,0)
   tri(A,B,C,W,board|solid,a,b,c,b,c,d);tri(A,C,D,W,board|solid,a,b,c,d,a,d)
@@ -120,7 +122,7 @@ const Lands=(()=>{
  }
  function height(X,V){
   if(!extension(X,V))return E.ground(V)
-  if(X<1750)return E.ground(V)+(H-E.ground(V))*(X-1250)/500
+  if(X<1750)return portal.elevation(X,V)
   return H+elevated(X,V)
  }
  const air=(u,v)=>u>=-2350&&u<=2350&&v>=-2100&&v<=2205
@@ -151,7 +153,7 @@ const Lands=(()=>{
   }
  }
  function treeAt(X,V,h,palm=false){
-  if(!near(X,V,low?98:195))return
+  if(!near(X,V,low?124:210))return
   let k=E.size(),kind=palm?4:floor(abs(X+V))%3,o=specimens[kind][floor(abs(X))%3]
   let t=X*13+V*7,sc=h*.9
   if(E.size()+o.farEnd-o.farStart>margin)return
@@ -172,27 +174,65 @@ const Lands=(()=>{
   if(w>d)rect(X,V,w,.125,y+.057,gold,256)
   else rect(X,V,.125,d,y+.065,gold,256)
  }
- function access(){
-  for(let k=0;k<20;k++){
-   let X=1250+k*50,A=height(X,4080)+.16,B=height(X+50,4080)+.16
-   const ribbon=(offset,w,c,m)=>quad([X,A,4080+offset-w],[X+50,B,4080+offset-w],[X+50,B,4080+offset+w],[X,A,4080+offset+w],c,m,7,1)
-   ribbon(0,10,0xc0c0c0,asphalt|road)
-   for(let s of [-1,1]){
-    line([X,A+.03,4080+s*.14],[X+50,B+.03,4080+s*.14],.065,gold)
-    box(X+25,A-.7,4080+s*10,50,1.5,.34,0xc9c1b7)
-    if(near(X,4080,400)){
-     box(X,A,4080+s*9,.18,9,.18,navy)
-     box(X,A+9,4080+s*8,1, .18,2,cream,solid)
+ // Taxiway Bravo uses the same 54 m return curve as the aircraft.
+ function bravo(X,V,len){
+  for(let dir of [-1,1]){
+   const edge=X+dir*len/2
+   const nodes=[[edge-dir*521,V-108]]
+   for(let k=0;k<=28;k++){
+    let theta=k*PI/28
+    nodes.push([edge+dir*54*sin(theta),V-54-54*cos(theta)])
+   }
+   nodes.push([edge-dir*74,V])
+   ribbon(nodes,38,H+.049,0x989797,road|asphalt)
+   ribbon(nodes,.45,H+.106,gold,solid)
+   if(!near(edge,V,Dispatch.plane?2000:1020))continue
+   rect(edge-dir*465,V-108,95,88,H+.045,0xcabeb3,paving|256,12,10)
+   for(let q of [-1,1]){
+    rect(edge-dir*256,V-108+q*18,521,.24,H+.11,cream,solid)
+    for(let j=0;j<20;j++)box(edge-dir*j*26,H+.131,V-108+q*18.4,.45,.27,.4,0x659dff,solid)
+   }
+   for(let k=0;k<29;k+=2){
+    const [a,b]=nodes[k+1]
+    box(a,H+.127,b,.48,.08,.48,0x41efae,solid)
+    const t=PI*k/28
+    for(let r of [35,73]){
+     box(edge+dir*r*sin(t),H+.11,V-54-r*cos(t),.61,.26,.61,0x629dff,solid)
     }
    }
+   for(let k=0;k<12;k++){
+    const a=edge-dir*(k*34+65)
+    box(a,H+.124,V-108,.41,.09,.55,0x51e6a3,solid)
+    for(let q of [-1,1])rect(a,V-108+q*16,.25,2.97,H+.123,gold,solid)
+   }
+   for(let k=0;k<4;k++){
+    let u=edge-dir*(34+k*.93)
+    if(k<2)for(let j=-6;j<7;j++)rect(u,V-108+j*2.69,.33,1.63,H+.136,gold,solid)
+    else rect(u,V-108,.35,34.9,H+.136,gold,solid)
+   }
+   if(!near(edge,V,780))continue
+   for(let q of [-1,1]){
+    const b=V-108+q*22.5
+    box(edge-dir*35,H+.05,b,.53,1.07,4.81,0xac2424)
+    sign(edge-dir*35.31,H+.19,b,4.64,.88,51,true)
+    sign(edge-dir*34.69,H+.19,b,4.64,.88,51,true)
+    for(let j=-1;j<=1;j++)box(edge-dir*35,H+1.12,b+j*1.56,.35,.16,.37,0xff7337,solid)
+   }
+   for(let k=0;k<3;k++){
+    const u=edge-dir*(492-k*23)
+    box(u,H,V-160,4.7,1.7,2.1,k===1?0xffb612:cream,stone)
+    box(u+1,H+1.72,V-160,1.38,.93,2.04,navy)
+    for(let p of [-1,1])for(let t of [-1,1])oval(u+p*1.55,H+.44,V-160+t*1.01,.46,.46,.18,0x242735,7,3)
+   }
   }
-  sign(1390,H+7,4080,15,2,26,true)
  }
  function runway(X,v,len,index,i){
   const V=Z+v
   if(abs(V-z)>2500&&!Dispatch.plane)return
   const left=X-len/2
+  bravo(X,V,len)
   for(const k of [-1,1]){
+   if(!near(X+len*.5*k,V,Dispatch.plane?2880:790))continue
    rect(X+(len*.5+52)*k,V,108,57,H+.03,0xc8c4be,paving|256,14,8)
    rect(X+(len*.5+52)*k,V,108,.29,H+.084,gold,solid)
    for(let a of [-1,1])rect(X+(len*.5+28)*k+a*1.2,V,.55,46,H+.081,gold,solid)
@@ -200,8 +240,8 @@ const Lands=(()=>{
   }
   rect(X,V,len+35,82,H+.018,0xaaa9a6,paving|256,len/10,9)
   rect(X,V,len,60,H+.05,0x959595,road|asphalt,len/9,7)
-  rect(X,V+108,len,25,H+.052,0xded8d0,asphalt|road,len/9,3)
-  rect(X,V+108,len,.28,H+.08,gold,solid)
+  rect(X,V+(index?108:68),len,25,H+.052,0xded8d0,asphalt|road,len/9,3)
+  rect(X,V+(index?108:68),len,.28,H+.08,gold,solid)
   for(let s of [-1,1]){
    rect(X,V+29*s,len,.45,H+.083,cream,solid)
    const threshold=X+(len/2-45)*s
@@ -212,6 +252,7 @@ const Lands=(()=>{
      rect(threshold-s*(406+j*22),V+a*(3+.33*j),340,.43,H+.071,0x434343,256)
     }
    }
+   if(!near(threshold,V,Dispatch.plane?5200:1100))continue
    for(let j=0;j<24;j++)box(threshold+s*(j*25+52),H+.08,V,1,.2,j%5?2:13,0xffeea8,solid)
    for(let j=0;j<4;j++){
     let slope=Dispatch.plane?Math.atan2(Dispatch.plane.alt,abs(x-threshold+230*s)):.05
@@ -227,7 +268,7 @@ const Lands=(()=>{
   }
   for(let p=left+24;p<left+len;p+=48){
    rect(p,V,24,.68,H+.09,cream,solid)
-   if(abs(p-x)<1600||Dispatch.plane)for(let s of [-1,1])box(p,H+.09,V+30*s,.58,.22,.5,abs(p-X)>len*.4?gold:W,solid)
+   if(near(p,V,Dispatch.plane?3200:830))for(let s of [-1,1])box(p,H+.09,V+30*s,.58,.22,.5,abs(p-X)>len*.4?gold:W,solid)
   }
   for(let n=-2;n<=2;n++){
    let u=X+n*(len/4-40)
@@ -246,7 +287,7 @@ const Lands=(()=>{
   const V=Z+436
   for(let k=-11;k<=11;k++){
    const a=X+k*144,b=a+144,u=H+elevated(a,V),v=H+elevated(b,V)
-   if(k===11||k===-11)continue
+   if(k>=10||k===-11)continue
    for(let side of [-1,1]){
     const z=V+side*9.2
     quad([a,u,z],[a,u+.93,z],[b,v+.93,z],[b,v,z],0xd5c6b7)
@@ -296,23 +337,13 @@ const Lands=(()=>{
   for(const s of [-1,1]){
    const u=X+s*1850
    if(!near(u,V,900))continue
-   for(let r of [-1,1]){
-    let a=u+r*15
-    box(a,H,V,1,8,1,navy);box(a,H+7.92,V,1.3,.38,1.3,cream,solid)
-    for(let j=0;j<7;j++)rect(u+r*23,V-19+5*j,11,.14,H+.079,W,solid)
-    for(let j of [-1,1])carAt(u+23*r,V-6+j*6,PI*.5,j+4)
-   }
-   box(u,H+6,V,30,.28,8,0x475361)
-   box(u,H+5.7,V+3.76,29,.29,.39,0xffd792,solid)
-   box(u,H+5.7,V-3.76,29,.29,.39,0xffd792,solid)
-   for(let r of [-1,1])sign(u,H+6.4,V+r*4,24,2.36,28)
    for(let j=0;j<4;j++){
-    const q=u-s*(202+j*115)
-    structure(q,V+80,96,59,18,0x87979e,glass[1],4,.67)
-    box(q,H+18,V+80,99,1,61,cream)
-    box(q,H,V+50,79,14,.4,0x39444d)
-    for(let k=-4;k<=4;k++)box(q+8*k,H,V+49,.2,14,.16,0xc3bbad)
-    sign(q,H+14.8,V+48,30,2.6,j%2?43:29)
+    const q=u-s*(272+j*115)
+    structure(q,V+88,96,59,18,0x87979e,glass[1],4,.67)
+    box(q,H+18,V+88,99,1,61,cream)
+    box(q,H,V+58,79,14,.4,0x39444d)
+    for(let k=-4;k<=4;k++)box(q+8*k,H,V+57,.2,14,.16,0xc3bbad)
+    sign(q,H+14.8,V+56,30,2.6,j%2?43:29)
    }
   }
  }
@@ -345,16 +376,16 @@ const Lands=(()=>{
   for(let s of [-1,1]){
    box(X+s*2349,-6,Z+52,2,H+6,4305,0x9a8771)
    box(X,-6,Z+(s>0?2204:-2099),4700,H+6,2,0x9a8771)
-   roadLine(X+s*1850,Z+462,25,928)
+
    roadLine(X+s*1560,Z-965,20,1880)
   }
   Aviation.runways.forEach(([v,len],j)=>runway(X,v,len,j,i))
   rect(X,Z+283,4210,364,H,0xcecdcf,paving|256,370,40)
   departures(X);fieldServices(X)
-  roadLine(X,Z+465,4660,30)
-  roadLine(X,Z+655,4200,19)
-  roadLine(X,Z+116,4698,20)
-  if(i)roadLine(X+2150,Z+116,500,18)
+  portal.boulevard(X,Z+465,3700,25,true)
+  portal.boulevard(X,Z+655,3700,19,true)
+  margin=min(1700000,E.size()+(low?24000:45000))
+  portal.parkway(X,i)
   for(let j=0;j<5;j++){
    let u=X+(j-2)*480,V=Z+365
    const tint=[0x9bafbf,0x829cac,0xbcbfb8,0x91bcc5,0x99a3b1][j],h=17+(j%3)*3
@@ -392,7 +423,7 @@ const Lands=(()=>{
    for(let n=-1;n<=1;n++)box(u+n*70,H,V-70,60,17,1,navy)
    sign(u,H+17,V-71,48,4,j%2?43:29)
   }
-  for(let [k,o] of [[28,-1850],[29,-1330],[35,300],[44,1850],[45,1450]]){
+  for(let [k,o] of [[29,-1330],[35,300],[44,1850],[45,1450]]){
    const u=X+o-(abs(o)===1850?Math.sign(o)*80:0),V=Z+(abs(o)===1850?160:520)
    structure(u,V,92,51,14,0x719198,glass[2],3,1)
    sign(u,H+8,V-26,38,4,k)
@@ -1168,7 +1199,7 @@ const Lands=(()=>{
   const base=s.y+R*(2.32-(s.gearLoad||0)*.35)
   function pt(u,y,z){
    const h=y*cr-u*sr,r=u*cr+y*sr,d=z*cp-h*sp
-   return [s.x+b*r+a*d,base+y*0+h*cp+z*sp,s.z-a*r+b*d]
+   return [s.x+b*r+a*d,base+h*cp+z*sp,s.z-a*r+b*d]
   }
   function tube(u,y,r,list,c,N){
    let last
@@ -1179,52 +1210,172 @@ const Lands=(()=>{
    }
   }
   const accent=[teal,brick,0xd3a233,0x224f66,0xd4ae64,0x393b4a,0x1764a6,teal,navy,0x115b60,0x893649][s.id]
-  tube(0,0,R,[[-.51*L,.03,R*.65],[-.41*L,.4,R*.38],[-.27*L,.84],[-.14*L,1],[.26*L,1],[.36*L,.96],[.42*L,.78,-.12*R],[.46*L,.55,-.22*R],[.49*L,.31,-.31*R],[.5*L,0,-.34*R]],0xf7f6f0,ai?10:24)
+  const jet=!m.prop,executive=s.id===4||s.id===5,jumbo=s.id===10,big=s.id>7,high=s.id===0
+  const skin=s.id===5?0xdddee0:s.id===3?0xffeccc:0xf6f6ef
+  const N=ai?10:32,gear=s.gearDown??+s.gear,spin=s.fan??clock*80
+  const stripe=shadeColor(accent,.71),glass=0x193346
+  const hull=[[-.515*L,.018,R*.55],[-.47*L,.213,R*.49],[-.396*L,.54,R*.32],[-.31*L,.84,R*.115],[-.225*L,.995],[-.151*L,1],[.237*L,1],[.331*L,.994],[.385*L,.91,-.055*R],[.427*L,.716,-.145*R],[.46*L,.513,-.242*R],[.483*L,.317,-.286*R],[.496*L,.18,-.307*R],[.5*L,.012,-.312*R]]
+  tube(0,0,R,hull,skin,N)
+  if(jumbo)tube(0,.65*R,R,[[-.068*L,.14],[.089*L,.544],[.154*L,.733],[.315*L,.735],[.404*L,.491],[.447*L,.002]],skin,N)
+  // Continuous curved livery follows the taper toward the tail cone.
+  const skinPoint=(d,theta,k)=>{
+   let j=1
+   while(j<hull.length-1&&hull[j][0]<d)j++
+   const l=hull[j-1],r=hull[j],t=clamp((d-l[0])/(r[0]-l[0]),0,1)
+   const rad=R*((1-t)*l[1]+t*r[1]+.007)
+   return pt(k*rad*cos(theta),rad*sin(theta)+(1-t)*(l[2]||0)+t*(r[2]||0),d)
+  }
+  function undercarriage(sign,nose=false){
+   if(gear<.025)return
+   const wt=(nose?.228:.306)*R
+   const xi=nose?0:R*sign*(big?1.93:1.48),xt=xi*(.66+.34*gear)
+   const zd=(nose?.327:-.061)*L,v=zd+(1-gear)*R*(nose?-1:1)
+   const y=-R*.43-(R*1.89-wt)*gear
+   const hub=pt(xt,y,v)
+   rod(pt(xi,-.27*R,zd),hub,R*.087,R*.079,0x878d96,ai?5:10)
+   rod(pt(xi*.55,-.29*R,zd+.066*L),pt(xt,y+.31*R,v),R*.031,R*.047,0x737980)
+   const axles=nose||s.id<8?1:s.id===8?3:2
+   const twin=jet||s.id===3
+   for(let g=0;g<axles;g++){
+    const f=v+wt*2.37*(g-(axles-1)/2)
+    if(axles>1)rod(hub,pt(xt,y,f),R*.044,R*.096,0x57616a)
+    for(let t of (twin?[-1,1]:[0])){
+     const a=xt+t*.64*wt,b=.47*wt
+     const swivel=nose&&s.ground?(s.tiller||0)*.56:0
+     const edge=(u,h,r)=>pt(a+u*cos(swivel)+r*sin(swivel),y+h,f+r*cos(swivel)-u*sin(swivel))
+     rod(edge(-b,0,0),edge(b,0,0),wt,wt,0x15181b,ai?7:16)
+     for(let q of [-1,1]){
+      const disk=edge(q*b,0,0),out=edge(q*b*1.08,0,0)
+      rod(disk,out,wt,wt*.71,0x26292e,ai?7:14)
+      if(ai)continue
+      rod(out,edge(q*b*1.14,0,0),wt*.71,wt*.57,0x787e85,14)
+      for(let h=0;h<12;h++){
+       const a=tau*h/12,c=a+tau/12
+       tri(edge(q*b*1.16,0,0),edge(q*b*1.16,wt*.58*sin(a),wt*.58*cos(a)),edge(q*b*1.16,wt*.58*sin(c),wt*.58*cos(c)),h%2?0x4a525c:0x909299)
+      }
+     }
+    }
+   }
+  }
+  undercarriage(0,true)
   for(let k of [-1,1]){
-   const w=S*k*.5,sweep=m.prop?.05:.23
-   const wing=[[.42*R*k,0,.14*L],[w,.97*R,(.06-sweep)*L],[w,1.01*R,(-.013-sweep)*L],[.5*R*k,0,-.15*L]]
-   quad(...wing.map(([u,h,d])=>pt(u,h-.3*R,d)),0xd3dce0)
-   quad(...wing.map(([u,h,d])=>pt(u,h-.39*R,d)),0x7c8b96)
-   quad(pt(w,R*.63,(.06-sweep)*L),pt(w,R*1.68,(-.01-sweep)*L),pt(w,R*1.65,(-.05-sweep)*L),pt(w,R*.6,(-.015-sweep)*L),accent)
-   quad(pt(0,R*.32,-L*.32),pt(w*.38,R*.52,-L*.435),pt(w*.37,R*.52,-L*.49),pt(0,R*.31,-L*.448),0xe9e4df)
-   quad(pt(0,R*.49,L*.43),pt(R*k*.87,R*.47,L*.39),pt(R*k*.61,R*.85,L*.32),pt(0,R*1.02,L*.36),0x173345)
-   quad(pt(k*R*1.005,-R*.22,L*.31),pt(k*R*1.005,-R*.26,-L*.18),pt(k*R*1.005,-R*.06,-L*.18),pt(k*R*1.005,-R*.09,L*.31),accent)
+   const w=S*k*.5,sweep=[.055,.078,.105,.113,.203,.251,.226,.24,.265,.278,.243][s.id]
+   const base=high?.736:-.46,flex=jet?(s.ground?.48:.82):.4
+   const span=t=>R*(base+flex*t*t+(jet?.28:.07)*t)
+   const root=m.area/(S*L)*1.53
+   const chord=t=>root*L*(1-.76*t)
+   const lead=t=>L*(root*.48-sweep*t)
+   const ptAt=(t,v,y=0)=>pt(w*t,span(t)+y*chord(t),lead(t)-v*chord(t))
+   // Closed wing sections, fairings and actuated flaps. The outboard
+   // trailing edges follow aileron input or the flight director.
+   const sections=ai?[.035,.49,1]:[.035,.205,.36,.55,.736,.925,1]
+   for(let j=1;j<sections.length;j++){
+    const i=sections[j-1],o=sections[j]
+    const foil=ai?[[0,0],[.4,.071],[1,0],[0,0]]:[[0,0],[.026,.041],[.12,.071],[.32,.082],[.68,.05],[.795,.029],[1,0],[.62,-.021],[.21,-.041],[.043,-.027],[0,0]]
+    for(let n=1;n<foil.length;n++){
+     const [u,h]=foil[n-1],[v,y]=foil[n]
+     const lift=ai?0:j>4?k*(s.ap?clamp(-s.p,-.72,.72):s.aileron||0)*.56:-(s.flapTravel||0)*.369
+     const edge=(t,q,y)=>ptAt(t,q,y+max(0,q-.79)*lift)
+     const color=ai?0xd8dce0:[0x7e8d9a,0xb8c6ce,0xf7f3ee,0xe1e6e9,0xc6d0d4,0x9da8ad,0x778590,0x89969d,0x90969a,0x56616a][n-1]
+     quad(edge(i,u,h),edge(i,v,y),edge(o,v,y),edge(o,u,h),color)
+     if(j===sections.length-1)tri(ptAt(o,.35),edge(o,u,h),edge(o,v,y),accent)
+    }
+    if(ai)continue
+    line(ptAt(o,.12,.073),ptAt(o,.76,.042),R*.005,0x84939e)
+    if(j<=4){
+     const level=s.spoilers?.188:.042
+     quad(ptAt(i,.62,.065),ptAt(o,.62,.065),ptAt(o,.773,level),ptAt(i,.773,level),0xabb8c2)
+     const t=(i+o)*.5
+     rod(ptAt(t,.46,-.034),ptAt(t,1.07,-.068),.088*R,.054*R,0x7c8994,9)
+    }
+   }
+   if(jet){
+    let rise=R*(s.id===8?.18:s.id===10?.59:1.03)
+    const tip=t=>pt(w*1.032,span(1)+rise,lead(1)-chord(1)*t)
+    quad(ptAt(1,.02),tip(.37),tip(.988),ptAt(1,.974),accent)
+    quad(ptAt(1,.09),tip(.46),pt(w*1.027,span(1)+rise*.835,lead(1)-chord(1)*.58),ptAt(1,.24),cream)
+   }
+   if(high)rod(pt(.72*R*k,-.68*R,-.02*L),ptAt(.66,.32,-.04),.024,.033,0xb8bcb6,7)
+   if(s.lights){
+    oval(...ptAt(1,.115,.04),R*.079,R*.081,R*.08,k<0?0xff4135:0x31fc87,7,3,solid)
+    if(!ai&&clock%1.18<.085)oval(...ptAt(1,.77,.06),R*.142,R*.121,R*.15,W,7,4,solid)
+   }
+   const y=executive?.1*L+1.19*R:.57*R
+   quad(pt(0,y,-L*.336),pt(w*.356,y+.24*R,-L*.445),pt(w*.35,y+.24*R,-L*.493),pt(0,y,-L*.47),0xe9e4df)
+   quad(pt(0,y-.07*R,-L*.336),pt(w*.356,y+.17*R,-L*.445),pt(w*.356,y+.24*R,-L*.445),pt(0,y,-L*.336),0x878f96)
+   const top=1.23*R+.11*L
+   quad(pt(k*.158*R,.35*R,-L*.258),pt(k*.048*R,top,-L*.446),pt(k*.04*R,top,-L*.512),pt(k*.077*R,.49*R,-L*.499),accent)
+   tri(pt(.121*R*k,.89*R,-.437*L),pt(k*.065*R,top*.889,-.459*L),pt(k*.056*R,top*.716,-.482*L),cream)
+   for(let j=0;j<7;j++){
+    const d=(-.426+.115*j)*L,f=d+L*.115,t=-.21+(6-j)*.023
+    quad(skinPoint(d,t,k),skinPoint(f,t-.023,k),skinPoint(f,t-.203,k),skinPoint(d,t-.18,k),accent)
+    if(!ai)quad(skinPoint(d,t-.225,k),skinPoint(f,t-.248,k),skinPoint(f,t-.294,k),skinPoint(d,t-.271,k),stripe)
+   }
+   const c=jumbo?.43*R:0
+   quad(pt(0,c+R*.49,L*.435),pt(R*k*.82,c+R*.49,L*.398),pt(R*k*.61,c+R*.85,L*.325),pt(0,c+R*1.03,L*.36),glass)
    if(!ai){
-    let count=s.id>=6?floor(L*.78):s.id<2?2:7
+    const count=s.id>=6?floor(L*.71):s.id<2?2:s.id===2?5:7
     for(let j=0;j<count;j++){
-     let d=L*(.289-.44*j/count)
-     quad(pt(R*k,R*.06,d),pt(R*k,R*.06,d-.24*L/count),pt(.978*R*k,R*.31,d-.24*L/count),pt(.978*R*k,R*.31,d),0x1b3449)
+     const d=L*(.319-.567*j/count)
+     const fn=(a,t)=>skinPoint(d-a*.281*L/count,.041+t*(jet?.207:.351),k)
+     quad(fn(0,0),fn(0,1),fn(1,1),fn(1,0),glass)
+     if(jumbo&&d>.112*L)quad(pt(k*.736*R,.69*R,d),pt(k*.689*R,.92*R,d),pt(k*.689*R,.92*R,d-.31),pt(k*.736*R,.69*R,d-.31),glass)
     }
-    if(s.lights)box(...pt(w,R*.74,-sweep*L),.18,.18,.18,k<0?0xf9331c:0x27fa79,solid)
-    for(const f of [0,1]){
-     const inner=.08+.39*f,outer=inner+.35,drop=f?(s.aileron||0)*k*.25:-(s.flaps||0)*.19
-     const tail=(t,d)=>pt(w*t,R*(-.31+t+d*drop+(s.spoilers?.38*d:0)),L*(-.15+(.137-sweep)*t-.034*d))
-     quad(tail(inner,0),tail(outer,0),tail(outer,1),tail(inner,1),0x8294a1)
+    if(jet)for(const v of [.29,-.198]){
+     const u=v*L
+     for(let q of [0,1])line(skinPoint(u-q*.66,-.41,k),skinPoint(u-q*.66,.39,k),.021,0x707b86)
+     for(let t of [-.41,.39])line(skinPoint(u,t,k),skinPoint(u-.66,t,k),.022,0x80868f)
     }
    }
-   if(s.gear){
-    const u=R*k*1.36
-    rod(pt(u,0,-L*.07),pt(u,-R*1.97,-L*.07),R*.077,R*.087,0x53555b)
-    oval(...pt(u,-R*2,-L*.07),R*.19,R*.32,R*.32,0x191a1e,9,4)
-   }
+   undercarriage(k)
   }
-  quad(pt(0,.4*R,-L*.31),pt(0,.1*L+1.18*R,-L*.451),pt(0,.1*L+R*1.18,-L*.505),pt(0,0,-L*.475),accent)
-  quad(pt(-.12*R,.13*R,-L*.43),pt(0,.1*L+R*1.18,-L*.505),pt(.12*R,.13*R,-L*.43),pt(0,.1*L+1.18*R,-L*.45),accent)
-  if(s.gear){
-   rod(pt(0,0,L*.335),pt(0,-R*2,L*.335),.074*R,.07*R,metal)
-   oval(...pt(0,-2.04*R,L*.335),.17*R,.27*R,.27*R,0x21232a,9,4)
-  }
-  const engines=s.id<3?[0]:s.id===10?[-.31,-.17,.17,.31]:[-.17,.17]
+  // Rear-mounted business jets, underwing turbofans, and piston or
+  // turbine propellers use separate mounts, rotors and inlet geometry.
+  const engines=s.id<3?[0]:jumbo?[-.331,-.172,.172,.331]:[-.173,.173]
   for(let k of engines){
-   let d=k===0?.48*L:(m.prop?.1:.045)*L,h=k===0?-.26*R:-.69*R,u=k*S
-   tube(u,h,.48*R,[[d-L*.119,.62],[d-.083*L,1],[d,1],[d+.005*L,.87]],accent,14)
-   tube(u,h,.422*R,[[d+.006*L,1],[d+.007*L,0]],0x171e27,14)
-   if(m.prop)for(let j=0;j<3;j++){
-    let t=tau*j/3+clock*(s.spool||0)*42
-    rod(pt(u,h,d+.01*L),pt(u+sin(t)*R*1.5,h+cos(t)*R*1.5,d+.01*L),R*.1,R*.046,navy)
+   const u=executive?Math.sign(k)*R*1.27:k*S
+   const d=k===0?.49*L:executive?-.16*L:m.prop?.147*L:(.124-abs(k)*.31)*L
+   const h=k===0?-.29*R:executive?.32*R:m.prop?-.24*R:-.81*R
+   const r=R*(executive?.414:m.prop?.437:big?.495:.585)
+   const depth=d-.128*L
+   if(k!==0){
+    const top=pt(executive?Math.sign(k)*R*.83:u,executive?.13*R:-.13*R,d-.063*L)
+    rod(pt(u,h,d-.056*L),top,.186*R,.128*R,0x808890,7)
+   }
+   tube(u,h,r,[[depth,.62],[d-.105*L,.77],[d-.087*L,.94],[d-.053*L,1.035],[d,.99],[d+.006*L,.898]],accent,ai?10:24)
+   tube(u,h,r,[[d,.991],[d+.0062*L,.901],[d+.0063*L,.82],[d-.002*L,.8]],0xa5adb0,ai?10:24)
+   tube(u,h,r,[[depth+.006*L,.647],[depth-.009*L,.55],[depth-.012*L,0]],0x3a4248,ai?8:16)
+   tube(u,h,r,[[d+.002*L,.844],[d+.0024*L,0]],0x111b21,ai?10:20)
+   if(m.prop){
+    for(let j=0;j<(s.id<2?3:4);j++){
+     let t=tau*j/(s.id<2?3:4)+spin
+     const corner=(angle,v)=>pt(u+r*v*sin(angle),h+r*v*cos(angle),d+.021*L)
+     quad(corner(t-.15,.29),corner(t+.13,.29),corner(t+.046,3.24),corner(t-.054,3.24),0x303a3d)
+     quad(corner(t+.046,3.24),corner(t-.054,3.24),corner(t-.053,3.48),corner(t+.038,3.48),gold)
+    }
+    tube(u,h,r,[[d+.003*L,.48],[d+.026*L,.32],[d+.04*L,0]],0xb7c1c7,13)
+   }else if(!ai){
+    const fan=(t,f)=>pt(u+r*f*sin(t),h+r*f*cos(t),d+.003*L)
+    for(let j=0;j<19;j++){
+     const t=tau*j/19+spin
+     quad(fan(t,.155),fan(t+.164,.15),fan(t+.35,.792),fan(t+.22,.812),0x55636d)
+    }
+    tube(u,h,r,[[d+.002*L,.21],[d+.01*L,.125],[d+.015*L,0]],0x92a1ae,15)
+    tube(u,h,r,[[depth,.274],[depth-.014*L,.25],[depth-.023*L,.071]],0x747c7f,16)
    }
   }
-  if(s.alt<80)oval(s.x,H+.135,s.z,S*.26,.015,L*.29,0x53555b,12,2)
+  if(s.lights&&clock%1.41<.094)oval(...pt(0,R,L*.09),R*.114,R*.123,R*.1,0xff3627,8,4,solid)
+  if(s.alt<32){
+   let first=E.size()
+   const c=0x343945
+   disc(0,0,R*1.12,L*.45,H+.137,c,0,18)
+   for(let j of [-1,1]){
+    quad([0,H+.14,L*.1],[S*.476*j,H+.14,-.11*L],[S*.48*j,H+.14,-.16*L],[0,H+.14,-.13*L],c)
+    disc(S*.08*j,-L*.402,S*.094,L*.042,H+.145,c,0,10)
+   }
+   const [sx,sz]=projectedSun()
+   E.pose(first,s.x+sx*(base-H),0,s.z+sz*(base-H),a,b)
+  }
  }
  function passenger(u,v,y=0){
   oval(u,1.14+y,v,.103,.137,.115,0xb87a50,8,5)
@@ -1406,7 +1557,7 @@ const Lands=(()=>{
   }else{
    invalidate();sites.length=trafficBoxes.length=0
    if(plane||extension(x,z))rect(x,z,60000,60000,-6,0x214f70,2048)
-   if(near(1680,4080,1200))access()
+   if(near(1500,4080,940))portal.access()
    for(let i=0;i<2;i++)if(near(field(i),Z,plane?12200:low?2760:3260))airport(i)
    if(x>U-4000)island()
    if(canReuse){
@@ -1415,7 +1566,7 @@ const Lands=(()=>{
     E.indexStream(dynamicStart,cache.end,x,z,sx,sz,+(!hardware&&!plane&&climate<2&&!rain))
    }
   }
-  for(let i=0;i<2;i++)if(near(field(i),Z,plane?6000:low?2760:3260))airside(i)
+  for(let i=0;i<2;i++)if(near(field(i),Z,plane?6000:low?2760:3260)){margin=min(1720000,E.size()+(low?15000:23500));airside(i)}
   if(!plane&&x>U+2100){margin=min(1730000,E.size()+(low?18000:26000));trafficFlow()}
   if(!plane){
    kiosks()

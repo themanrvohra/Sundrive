@@ -14,7 +14,7 @@ for(let i=1;i<T.cartWay.length;i++){
 }
 for(const from of [0,1])for(const m of A.types)for(let lane=0;lane<4;lane++){
  if(!A.allowed(m.id,lane)){assert.throws(()=>A.start(m.id,from,true,lane));continue}
- const p=A.start(m.id,from,true,lane)
+ const p=A.apron(A.start(m.id,from,true,lane))
  if(lane)p.payload=m.mass*.055
  for(let i=0;i<120;i++)A.step(p,{pitch:1},1/120,0)
  assert.equal(p.spool,0)
@@ -24,6 +24,7 @@ for(const from of [0,1])for(const m of A.types)for(let lane=0;lane<4;lane++){
   A.step(p,{},1/120,from)
   phases.add(p.phase)
  }
+ assert(p.taxiStep===2&&!p.taxi,m.name+' taxi '+p.failed+' '+p.x+' '+p.z)
  assert(p.airborne&&p.maxAlt>200&&p.fuel<m.tank,[m.name,lane,p.failed,p.x,p.z].join(' '))
  assert(p.distance>=T.gap&&p.elapsed>T.gap/(m.cruise*1.2))
  assert(p.secured&&p.landed===1-from&&!p.failed,m.name+' '+lane+' '+p.failed)

@@ -36,7 +36,7 @@ const Transit=(()=>{
    yards.push(place(i,'Cargo','Hudson Distribution',U+2723,Z-125))
    stops.push(place(i,'Bus','Washington Station',U+2404,Z+190),place(i,'Bus','Willow Station',U+2883,Z+270),place(i,'Bus','Solstice Shuttle',U+5923,Z-2830))
   }
-  terminals.push(place(i,'Airport',code(i)+' · Flight school & hangars',X+(i?1850:-1850),Z+92))
+  terminals.push(place(i,'Airport',code(i)+' · Flight school & hangars',X+(i?2010:-2010),Z+268))
   for(let j=0;j<5;j++)place(i,'Airport',code(i)+' · Terminal '+(j+1),X-960+j*480,Z+465)
   stations.push(place(i,'Service',code(i)+' · Rental & fuel',X+300,Z+465))
   yards.push(place(i,'Cargo',code(i)+' · Air freight',X-1330,Z+465))
