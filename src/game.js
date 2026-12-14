@@ -999,7 +999,11 @@ function draw(){
  ;[cam,orbit,tilt]=saved
 }
 function nearSea(A,B){
- if(x>1600||typeof Dispatch!=="undefined"&&Dispatch.plane)return false
+ if(typeof Dispatch!=="undefined"&&Dispatch.plane)return false
+ if(x>1600&&!endless&&typeof Transit!=="undefined"){
+  const u=x-Transit.U,v=abs(z-Transit.Z)
+  return !low&&(u>5900||u>2300&&v>3000||u<2300&&v>1980)
+ }
  if(endless||low)return false
  // A landward view cannot see an ocean reflection behind the camera.
  // Pad the horizontal frustum to cover wide-angle and orbit views.
@@ -1048,9 +1052,18 @@ function paintScene(){
  }
  f=min(h*.977,w*.86)*(1-.0021*abs(speed))/fovScale
  let isBraking=!!(pad.hand||keys[' ']||brakePressure>.08||shiftHold>0)
- if(extra&&!endless&&x>1540&&Lands.extension(x,z)){E.rewind(dynamicStart);if(race){raceObjects();E.pose(dynamicStart,0,Transit.H,0,0,1)}glassEnd=dynamicStart}
+ if(extra&&!endless&&x>1540&&Lands.extension(x,z)){
+  E.rewind(dynamicStart)
+  E.clearBeams(x,z)
+  prepareLighting()
+  carShade(climate>=2)
+  E.beam(x,z,sin(yaw),cos(yaw),2,+isBraking,+(climate>=2),models[vehicle].len||2.32)
+  if(race){raceObjects();E.pose(dynamicStart,0,Transit.H,0,0,1)}glassEnd=dynamicStart}
  else{actors(A,B);coastalLife();marinaScene(A,B);furnish();glassEnd=E.size();particles(frameDt);vegetation(A,B);E.raiseSurface(dynamicStart,0)}
- if(extra)Lands.scene(Dispatch.state,null)
+ if(extra){
+  Lands.scene(Dispatch.state,null)
+  if(Lands.cache)glassEnd=E.size()
+ }
  let mode=extra&&Dispatch.state.car>=16?1:cam===3?2:cam===2?0:d<2.85?1:0
  let X=x-A*d,Z=z-B*d
  if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(rigType>=16?0:(vehicle===2?-.045:0)+seatDrop[vehicle]*.61)-.39*(roll+shock);f*=rigType>=16?.81:.598}
@@ -1409,7 +1422,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v19':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v20':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

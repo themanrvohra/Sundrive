@@ -19,7 +19,7 @@ async function journey(){
   setCam(v){cam=v;dirty=true},get loc(){return {x,z,yaw,speed}},get gpu(){return !!hardware},get epoch(){return Lands.cache?.epoch},quality,get route(){return route},routeTo(p){destination=snap(p.x,p.z);navigation(true)},get nav(){return destination},
   goto(p,a=0){clearDynamics();x=p.x;z=p.z;speed=0;angle=yaw=a;dirty=true},
   advance(dt){clock+=dt;step(dt);Dispatch.roadStep(dt);if(!(++this.counter%6))Dispatch.tick(dt*6)},counter:0,
-  settings(){traffic=false}
+  settings(){traffic=process.argv.includes('--traffic')}
  };Dispatch.init()`).replace('return {init,open,tick,roadStep,choose','return {get offer(){return offer},valid,command,hitch,init,open,tick,roadStep,choose')
  const getCanvas=Object.getPrototypeOf(create('canvas'))
  getCanvas.getContext=function(k){
@@ -200,7 +200,7 @@ async function journey(){
  D.open('Fleet');click('Rent 1 trip · $240');assert.equal(s.car,9);order(5);assert.equal(s.car,5)
  if(physical){sim.routeTo(east(5923,-2830));if(T.dist(sim.loc,east(5923,-2830))>8)follow(east(5923,-2830))}else go(east(5923,-2830));capture('resort')
  D.open('Fleet');click('Buy $6,200');assert.equal(s.car,19)
- if(physical){sim.routeTo(east(5120,-2830));follow(east(5120,-2830))}else go(east(5120,-2830));capture('links');drive(240)
+ if(physical){sim.routeTo(east(5120,-2830));follow(east(5120,-2830))}else go(east(5120,-2830));capture('links');drive(240);order(7)
  D.open('Career');click('Garage ·');assert(s.garages.includes(1));click('Save');D.close();resume()
  fly();resume();assert.equal(s.island,0);assert.equal(s.flights,2)
  console.log('Career round trip OK',s.completed,'job receipts,',s.owned.length,'cars')

@@ -1014,8 +1014,10 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const roadHeight=v=>x>1250&&!endless&&typeof Lands!=='undefined'?Lands.height(x,v):E.ground(v)
  function sunPass(){
   gl.uniform1f(u.shadowSize,0)
-  if(!ultra||!shadowOK||climate>=2||rain)return
-  const target=superUltra?1536:1024
+  // Streamed blocks have no Pacifica shadow atlas. Give them a local
+  // projection on standard settings as well as the full cascades.
+  if((!ultra&&(low||staticEnd<=dynamicStart))||!shadowOK||climate>=2||rain)return
+  const target=superUltra?1536:ultra?1024:640
   gl.activeTexture(gl.TEXTURE12)
   gl.bindFramebuffer(gl.FRAMEBUFFER,shadowTarget)
   if(shadowSide!==target){
@@ -1045,7 +1047,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    scenery(x,z,0,1,true,extent)
    bind(dyn)
    const shadowEnd=x>1540&&!endless?E.size():glassEnd
-   drawPrefix()
+   drawPrefix(a,b,sx,sz,0,-extent)
    for(let i=staticEnd;i<shadowEnd;i+=60000){
     gl.uniform1i(u.mode,0)
     gl.bufferData(gl.ARRAY_BUFFER,pack(i,min(i+60000,shadowEnd),0,0),gl.DYNAMIC_DRAW)
@@ -1075,10 +1077,20 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.bufferSubData(gl.ARRAY_BUFFER,120*(i-dynamicStart),pack(i,min(i+50000,staticEnd),0,0))
   }
  }
- function drawPrefix(){
+ const multi=gl.getExtension('WEBGL_multi_draw')
+ const offsets=new Int32Array(4096),sizes=new Int32Array(4096)
+ function drawPrefix(px,pz,ax,az,slope,limit){
   if(staticEnd<=dynamicStart)return
   bind(streamed);gl.uniform1i(u.mode,0)
-  gl.drawArrays(gl.TRIANGLES,0,3*(staticEnd-dynamicStart))
+  if(px===undefined)gl.drawArrays(gl.TRIANGLES,0,3*(staticEnd-dynamicStart))
+  else{
+   const addr=E.streamRanges(px,pz,ax,az,slope,limit),n=E.rangeCount()
+   const runs=new Int32Array(E.memory.buffer,addr,n*2)
+   for(let i=0;i<n;i++){offsets[i]=runs[2*i];sizes[i]=runs[2*i+1]-offsets[i]}
+   if(n&&multi?.multiDrawArraysWEBGL)multi.multiDrawArraysWEBGL(gl.TRIANGLES,offsets,0,sizes,0,n)
+   else if(n>28)gl.drawArrays(gl.TRIANGLES,0,3*(staticEnd-dynamicStart))
+   else for(let i=0;i<n;i++)gl.drawArrays(gl.TRIANGLES,offsets[i],sizes[i])
+  }
   bind(dyn)
  }
  bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*120,gl.STATIC_DRAW)
@@ -1214,7 +1226,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faceBuffers[k])
     bind(fixed);gl.uniform1i(u.mode,0);gl.drawElements(gl.TRIANGLES,faceCounts[k],gl.UNSIGNED_INT,0)
-    drawPrefix();bind(dyn);gl.drawArrays(gl.TRIANGLES,0,(r-staticEnd)*3)
+    drawPrefix(x,z,a,b,1.02,superUltra?225:ultra?176:low?90:138);bind(dyn);gl.drawArrays(gl.TRIANGLES,0,(r-staticEnd)*3)
     scenery(x,z,a,b,true)
    }
    if(!full)gl.disable(gl.SCISSOR_TEST)
@@ -1244,14 +1256,14 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.uniform1i(u.seaPhase,-1);gl.uniform1i(u.capturing,1)
    gl.uniform3f(u.eye,X,-12-Y,Z);gl.uniform4f(u.view,A,B,-C,D);gl.uniform3f(u.lens,sw,sh,f*k)
    bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
-   cityPass(X,Z,A,B,-C);scenery(X,Z,A,B,true)
+   cityPass(X,Z,A,B,-C);scenery(X,Z,A,B,true);drawPrefix()
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,seaTex)
    gl.uniform1i(u.seaPhase,1);gl.uniform1i(u.capturing,0)
   }
   // Reflect only the nearby world above the local road plane. The ocean has
   // its own target and the sloped roads use the direction map instead.
   let plane=roadHeight(z)
-  let reflectRoad=!flying&&surfaceFilm>.01&&!low&&!interiorZone(x,z)&&!endless&&z<3620&&abs(E.ground(z+25)-E.ground(z-25))<.06
+  let reflectRoad=!flying&&surfaceFilm>.01&&!low&&!interiorZone(x,z)&&!endless&&(z<3620||staticEnd>dynamicStart)&&abs(roadHeight(z+25)-roadHeight(z-25))<.06
   if(reflectRoad){
    let scale=min(1,(superUltra?1060:ultra?840:balanced?480:640)/w,980/h)
    let tw=max(1,round(w*scale)),th=max(1,round(h*scale))
@@ -1274,9 +1286,10 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
    bind(fixed);gl.uniform1i(u.mode,0);gl.drawElements(gl.TRIANGLES,numIndices,gl.UNSIGNED_INT,0)
    bind(dyn)
-   let end=min(glassEnd,dynamicStart+76000)
-   if(!probeUpdated)gl.bufferData(gl.ARRAY_BUFFER,pack(dynamicStart,end,0,0),gl.DYNAMIC_DRAW)
-   gl.drawArrays(gl.TRIANGLES,0,3*(end-dynamicStart))
+   drawPrefix(X,Z,A,B,w*.65/f+.42,225)
+   let end=min(glassEnd,staticEnd+76000)
+   if(!probeUpdated)gl.bufferData(gl.ARRAY_BUFFER,pack(staticEnd,end,0,0),gl.DYNAMIC_DRAW)
+   gl.drawArrays(gl.TRIANGLES,0,3*max(0,end-staticEnd))
    scenery(X,Z,A,B,true)
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,roadMirror)
    gl.uniform1i(u.capturing,0)
@@ -1295,7 +1308,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   bind(dyn)
   let glazing=0
   function batch(a,b,m){if(b<=a)return;if(b-a>50000){batch(a,a+50000,m);batch(a+50000,b,m);return;}gl.uniform1i(u.mode,m);gl.bufferData(gl.ARRAY_BUFFER,pack(a,b,m,glazing+Number(m===1&&mode===2)),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())}
-  drawPrefix();batch(staticEnd,E.size(),0)
+  if(flying||abs(C)>.49||D-abs(C)*h*.5/f<.29)drawPrefix()
+  else drawPrefix(X,Z,A,B,(w*.5/f)/(D-abs(C)*h*.5/f)+.12,0)
+  batch(staticEnd,E.size(),0)
   if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
   bind(dyn)

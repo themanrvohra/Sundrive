@@ -32,6 +32,12 @@ The pink approach diamonds on the cockpit display show lateral and vertical erro
 
 The game saves progress in this browser. Use **Career → Export** for a backup before changing browsers or moving from a downloaded file to a website. Import the JSON file using the main menu. Free Roam has separate saved progress. No cabin, address, shop or sporting destination requires leaving a vehicle.
 
+## Driving on Aurelia
+
+Follow Washington Street for lit shop windows, signed restaurants, brownstones and timed signals. Head east through the residential neighborhoods for estate drives and the Solstice drop-off loop. The district uses six established manor meshes and nine additional floor plans, repeated with varying landscaping.
+
+For a short local contract, select the Links Cart under **Fleet**. Open **Work → Links shuttle → Go online**. Start at the Ocean Links clubhouse, follow the tan cart path to Willow Pond, Ocean Pavilion, North Green and Practice Terrace, then return to the club. These stops are for transport only.
+
 ## Verification and scope
 
 Build with `bash build.sh` first. The single HTML file is standalone. Deploy the contents of `dist` together for installation and service-worker caching.

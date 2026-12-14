@@ -141,6 +141,7 @@ const Dispatch=(()=>{
   if(kind===2&&option>0&&![4,16,17].includes(k))return 'Large parcel routes need a pickup, van or semi'
   if(kind===3&&k!==17)return 'Select the Atlas Semi'
   if(kind===4&&k!==18)return 'Select the Metro Shuttle'
+  if(kind===7&&(!s.island||k!==19))return 'Use the Links Cart on Aurelia Island'
   if(kind===5&&![7,9,10].includes(k))return 'Select a premium sedan, SUV or wagon'
  }
  function request(){
@@ -182,7 +183,7 @@ const Dispatch=(()=>{
    if(j.kind===4&&hold>0)return
    doors=false
    if(++j.stage>=j.path.length)return finish()
-   if(j.kind===1||j.kind===5)hold=1.65
+   if(j.kind===1||j.kind===5||j.kind===7)hold=1.65
    if(j.kind===3)flash('T · Attach the loaded trailer')
    navigate(active());persist();return
   }
@@ -750,7 +751,7 @@ const Dispatch=(()=>{
  // Pilot-eye coordinates. Reconstruct 3D framing, glareshield, controls and
  // switchgear in the same camera basis as the WebGL and software scenery.
  function deck(p,X,Y,Z,A,B,C,D,scale,base){
-  const roll=hardware?p.roll:0,sr=sin(roll),cr=cos(roll)
+  const roll=p.roll,sr=sin(roll),cr=cos(roll)
   const pt=(u,v,depth=1)=>{
    const a=u*scale*depth/f,b=(h*.5-base-v*scale)*depth/f
    const side=a*cr+b*sr,up=b*cr-a*sr
@@ -841,7 +842,11 @@ const Dispatch=(()=>{
   ctx.clearRect(0,0,w,h)
   if(hardware)hardware(X,Y,V,A,B,C,D,1,false)
   else{
+   const bank=[0,2,3,4,5].includes(p.camera)?p.roll:0
+   E.flightView(1,sin(bank),cos(bank))
+   E.planar(0,0,0,0,0,0,0,1,0,1,0,0)
    let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,...carRanges[vehicle],dynamicStart,1,0,dynamicStart)
+   E.flightView(0,0,1)
    if(!frame||frame.width!==w||frame.height!==h)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,ptr,w*h*4),w,h)
    ctx.putImageData(frame,0,0)
   }
@@ -989,8 +994,13 @@ const Dispatch=(()=>{
    else{
     for(let a=0;a<=23;a++)for(let b=-20;b<=20;b++){
      let u=X+2400+a*160,v=Z+b*160
-     if(a)connect(node(u,v),node(u-160,v))
-     if(b> -20)connect(node(u,v),node(u,v-160))
+     if(a&&(a<=15||b>=-16||b===-20))connect(node(u,v),node(u-160,v))
+     if(b> -20&&(a<=15||b> -16))connect(node(u,v),node(u,v-160))
+    }
+    for(const [a,b,c,d] of T.parkRoads)connect(node(X+a,Z+b),node(X+c,Z+d))
+    for(let j=1;j<T.cartWay.length;j++){
+     const [a,b]=T.cartWay[j-1],[c,d]=T.cartWay[j]
+     connect(node(X+a,Z+b),node(X+c,Z+d))
     }
     let q=node(X+2400,Z+116)
     connect(node(X+1850,Z+116),q);connect(q,node(X+2400,Z));connect(q,node(X+2400,Z+160))
@@ -1031,7 +1041,13 @@ const Dispatch=(()=>{
    if(s.island){
     const tile=(a,w,c)=>{b.fillStyle=c;b.fillRect(X+a,V-3260,w,6520)}
     tile(2320,1180,'#354453');tile(3500,1480,'#395750');tile(4980,1170,'#4b6859')
-    b.fillStyle='#54804e';b.fillRect(X+4780,V-3160,861,635)
+    b.fillStyle='#54804e';b.fillRect(X+4810,V-3190,1040,620)
+    if(scale>.06)for(const [a,d,angle,length,width,bend,pond] of T.fairways){
+     b.save();b.translate(X+a,V+d);b.rotate(-angle)
+     b.fillStyle='#81a86b';b.beginPath();b.ellipse(0,0,width*.53,length*.54,0,0,tau);b.fill()
+     if(pond){b.fillStyle='#287e99';b.beginPath();b.ellipse(pond*36,-7,16,23,0,0,tau);b.fill()}
+     b.restore()
+    }
     b.fillStyle='#aa9968';b.fillRect(X+6070,V-3250,80,6520)
    }
    b.strokeStyle='#84979c';b.lineWidth=max(1.1/scale,13);b.beginPath()

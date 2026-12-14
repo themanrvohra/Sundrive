@@ -4,6 +4,14 @@ const {T,A}=new Function(fs.readFileSync('src/transit.js','utf8')+fs.readFileSyn
 assert(Math.abs(T.U-T.P-39*1609.344)<1e-8)
 assert(T.shops.length>=40&&T.homes.filter(p=>p.i===1).length>3000)
 assert.equal(A.runways.length,4)
+assert.equal(T.fairways.length,18)
+assert.equal(new Set(T.fairways.map(p=>p.slice(0,2).join(','))).size,18)
+assert.equal(T.tour.length,6)
+for(const p of T.tour)assert(T.onCourse(p.x-T.U,p.z-T.Z))
+for(let i=1;i<T.cartWay.length;i++){
+ const [u,v]=T.cartWay[i-1],[x,z]=T.cartWay[i]
+ for(let k=0;k<100;k++)assert(T.onCourse(u+(x-u)*k/100,v+(z-v)*k/100))
+}
 for(const from of [0,1])for(const m of A.types)for(let lane=0;lane<4;lane++){
  if(!A.allowed(m.id,lane)){assert.throws(()=>A.start(m.id,from,true,lane));continue}
  const p=A.start(m.id,from,true,lane)

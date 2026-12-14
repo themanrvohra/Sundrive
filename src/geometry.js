@@ -599,7 +599,14 @@ function skyline(){
   function ridge(i,bottom){
    let a=i*tau/236
    let h=bottom?-37:65+ring*42+47*sin(a*13+ring)+79*sin(a*4+.269*ring)+19*R()
-   return [radius*sin(a),h,1500+radius*2.22*cos(a)]
+   // Open the old eastern scenic backdrop over the real airport and
+   // its approaches. Taper both ends below sea level.
+   const x=radius*sin(a),z=1500+radius*2.22*cos(a)
+   if(x>1050&&!bottom){
+    const fade=clamp(max(1550-z,z-6430)/640,0,1)
+    h=-70+(70+h)*fade
+   }
+   return [x,h,z]
   }
   let a=ridge(0,false),b=ridge(0,true)
   for(let i=1;i<=236;i++){

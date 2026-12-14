@@ -192,21 +192,35 @@ inline V projectSun(V p){
 constexpr int TW=100,TH=136;
 static unsigned short canopy[216][TW*TH];
 static int casting=-1;
+// A small player-centered depth atlas for the streamed districts. Heights
+// are relative to the airport datum so the shore fits the same 16 bits.
+constexpr int LOCAL=1024;
+static unsigned short localDepth[LOCAL*LOCAL];
+static bool tileLight=false,castingLocal=false;
+static float lightX,lightZ,slopeX,slopeZ;
+inline V districtUV(V p){
+ float h=p.y-34.8f;
+ return {LOCAL*.5f+(p.x-lightX+h*slopeX)*4,LOCAL*.5f+(p.z-lightZ+h*slopeZ)*4,hi(0,1024+h*335)};
+}
 inline V leafProjection(V p){return {40+40*(p.x+p.y*.55f),110+40*(p.z-p.y*1.75f),p.y*30000};}
 extern "C" void bake(int first){
  for(int q=first;q<count;q++){
   const Tri&t=tris[q];if(t.mat&8192 || t.mat&256 || t.mat&512 || t.mat&2048)continue;
-  if((t.a.p.z>=1027)!=(t.b.p.z>=1027)||(t.a.p.z>=1027)!=(t.c.p.z>=1027))continue;
+  if(!castingLocal&&(t.a.p.z>=1027)!=(t.b.p.z>=1027)||(t.a.p.z>=1027)!=(t.c.p.z>=1027))continue;
   bool outer=baking<0&&extension(t.a.p);V a,b,c;
-  if(baking<0&&(t.a.p.z>=3615)!=(t.b.p.z>=3615))continue;
-  if(baking<0&&(t.a.p.z>=3615)!=(t.c.p.z>=3615))continue;
-  if(casting>=0){a=leafProjection(t.a.p);b=leafProjection(t.b.p);c=leafProjection(t.c.p);}
+  if(!castingLocal&&baking<0&&(t.a.p.z>=3615)!=(t.b.p.z>=3615))continue;
+  if(!castingLocal&&baking<0&&(t.a.p.z>=3615)!=(t.c.p.z>=3615))continue;
+  if(castingLocal){
+   a=districtUV(t.a.p);b=districtUV(t.b.p);c=districtUV(t.c.p);
+   if(hi(a.z,hi(b.z,c.z))<1124)continue;
+  }
+  else if(casting>=0){a=leafProjection(t.a.p);b=leafProjection(t.b.p);c=leafProjection(t.c.p);}
   else if(outer){a=coastUV(t.a.p);b=coastUV(t.b.p);c=coastUV(t.c.p);}
   else if(baking>=0){a=ruralShadow(t.a.p,datum);b=ruralShadow(t.b.p,datum);c=ruralShadow(t.c.p,datum);}
   else{a=projectSun(t.a.p);b=projectSun(t.b.p);c=projectSun(t.c.p);}
   float det=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);if(absf(det)<.01f)continue;
-  int x0=hi(0,lo(a.x,lo(b.x,c.x))),x1=lo((casting>=0?TW:baking>=0?SPAN:outer?3328:SW)-1,hi(a.x,hi(b.x,c.x)));
-  int y0=hi(0,lo(a.y,lo(b.y,c.y))),y1=lo((casting>=0?TH:baking>=0?LHEIGHT:SH)-1,hi(a.y,hi(b.y,c.y)));
+  int x0=hi(0,lo(a.x,lo(b.x,c.x))),x1=lo((castingLocal?LOCAL:casting>=0?TW:baking>=0?SPAN:outer?3328:SW)-1,hi(a.x,hi(b.x,c.x)));
+  int y0=hi(0,lo(a.y,lo(b.y,c.y))),y1=lo((castingLocal?LOCAL:casting>=0?TH:baking>=0?LHEIGHT:SH)-1,hi(a.y,hi(b.y,c.y)));
   float dx=(c.y-a.y)/det,dy=(a.x-c.x)/det,ex=(a.y-b.y)/det,ey=(b.x-a.x)/det;
   for(int y=y0;y<=y1;y++){
    int left=x0,right=x1;
@@ -224,7 +238,7 @@ extern "C" void bake(int first){
    for(int x=left;x<=right;x++,u+=dx,v+=ex){
     if(u<0||v<0||u+v>1)continue;
     if((t.mat&1024)&&fetch(t.mat&255,0,t.a.t.x+(t.b.t.x-t.a.t.x)*u+(t.c.t.x-t.a.t.x)*v,t.a.t.y+(t.b.t.y-t.a.t.y)*u+(t.c.t.y-t.a.t.y)*v)<0x80000000u)continue;
-    auto &r=casting>=0?canopy[casting][y*TW+x]:baking>=0?scenic[baking][y*SPAN+x]:outer?island[y*3328+x]:depths[y*SW+x]; r=hi(r,lo(65535,a.z+(b.z-a.z)*u+(c.z-a.z)*v));
+    auto &r=castingLocal?localDepth[y*LOCAL+x]:casting>=0?canopy[casting][y*TW+x]:baking>=0?scenic[baking][y*SPAN+x]:outer?island[y*3328+x]:depths[y*SW+x]; r=hi(r,lo(65535,a.z+(b.z-a.z)*u+(c.z-a.z)*v));
    }
   }
  }
@@ -251,14 +265,15 @@ extern "C" void treeShadow(int index,float x,float z,float height){
 }
 inline float lookupShadow(V s,int layer=-1){
  int x=s.x,y=s.y;
- int stride=layer==-2?3328:layer<0?SW:SPAN;
- if(U(x)>=stride-1||U(y)>=(layer<0?SH:LHEIGHT)-1)return 1;
- auto d=(layer==-2?island:layer<0?depths:scenic[layer])+y*stride+x;float z=s.z+115,fx=s.x-x,fy=s.y-y;
+ int stride=layer==-3?LOCAL:layer==-2?3328:layer<0?SW:SPAN;
+ if(U(x)>=stride-1||U(y)>=(layer==-3?LOCAL:layer<0?SH:LHEIGHT)-1)return 1;
+ auto d=(layer==-3?localDepth:layer==-2?island:layer<0?depths:scenic[layer])+y*stride+x;float z=s.z+115,fx=s.x-x,fy=s.y-y;
  return ((d[0]<z)*(1-fx)+(d[1]<z)*fx)*(1-fy)+((d[stride]<z)*(1-fx)+(d[stride+1]<z)*fx)*fy;
 }
 inline float shadow(V p){
  int layer=-1;V q;
- if(p.z<8000&&extension(p)){layer=-2;q=coastUV(p);}
+ if(tileLight&&p.x>1500){layer=-3;q=districtUV(p);}
+ else if(p.z<8000&&extension(p)){layer=-2;q=coastUV(p);}
  else if(p.z>=8000){
   int k=int((p.z-3627)/PATCH);layer=k%STREAM;
   q=ruralShadow(p,3627+PATCH*k);
@@ -402,11 +417,16 @@ extern "C" float *pack(int start,int end,int vehicle,int hood){
  packed=(dst-(float*)pix)/30;return (float*)pix;
 }
 inline V world(V p){return {car.x+ca*p.x+sa*p.z,car.y+p.y,car.z+ca*p.z-sa*p.x};}
+static bool flying=false;
+static float bankS=0,bankC=1;
+extern "C" void flightView(int enabled,float s,float c){flying=enabled;bankS=s;bankC=c;}
 inline V camera(V p){
  V a=p-eye;float z=a.z*cy+a.x*sy;
- return {a.x*cy-a.z*sy,a.y*cp+z*sp,z*cp-a.y*sp};
+ float u=a.x*cy-a.z*sy,v=a.y*cp+z*sp;
+ return {u*bankC-v*bankS,u*bankS+v*bankC,z*cp-a.y*sp};
 }
 inline V dir(float x,float y){
+ float u=x;x=x*bankC+y*bankS;y=y*bankC-u*bankS;
  float z=cp+y*sp;
  return {x*cy+z*sy,y*cp-sp,z*cy-x*sy};
 }
@@ -507,6 +527,31 @@ inline V lightRoad(V c,V p){
  auto apply=[&](U val){return c*(1-(val>>24)*.00392157f)+un(val);};
  return mix(mix(apply(row[0]),apply(row[1]),a),mix(apply(row[384]),apply(row[385]),a),b);
 }
+// Sun streaks broaden toward the horizon. Use footprint-scaled coherent
+// swells at altitude so the surface doesn't alias into television noise.
+inline V offshore(V p,V ray,float z){
+ V d=ray.unit();float time=clockTime*.0041f;
+ float u=p.x*.00049f,v=p.z*.00066f;
+ int l=z>7300?4:z>2700?3:z>1600?2:1;
+ V base=filtered(1,l,u+time,v-time*.68f);
+ V broad=filtered(1,l,v*.47f+time*.59f,u*.35f);
+ float rip=(un(fetch(1,l,p.x*.0016f+time,p.z*.0079f-time*1.2f)).x-117)*.00081f;
+ float swell=(base.x-118)*.00114f,cross=(broad.x-112)*.00087f;
+ V n=V{swell+rip,1,cross+rip*.75f}.unit(),r=d-n*(2*n.dot(d));r.y=absf(r.y);
+ float grazing=1-sat(-n.dot(d));
+ V skyTint=sky(V{d.x,.012f,d.z}.unit(),false);
+ V reflected=mix(sky(r,false),skyTint,ease((z-1100.f)/3200.f));
+ V water=climate>=6?V{4,14,29}:rain?V{29,58,76}:V{7,60,84};
+ water=water+V{.044f,.17f,.213f}*((broad.x-110)+.51f*(base.y-110));
+ float fresnel=.116f+.59f*sq(sq(grazing));
+ V color=mix(water,reflected,fresnel);
+ if(climate<2){
+  float peak=hi(.00001f,1-r.dot(sun));
+  color=color+V{243,173,93}*(.00163f/(peak+.00083f)+.00091f/(peak+.0052f));
+ }
+ return mix(color,skyTint,ease((z-1000.f)/11000.f));
+}
+
 static float lightCar;
 static int brake,lampsOn;extern "C" void lamps(int enabled){lampsOn=enabled;}
 inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
@@ -555,6 +600,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  }
  if(mat&65536)return c;
  if(mat&2048){
+  if(flying&&z>135)return offshore(p,ray,z);
   V d=ray.unit();float a=clockTime*.027f;
   float wave=(un(fetch(1,1,p.x*.012f+a,p.z*.099f)).x-116)*.0011f;
   float wave2=(un(fetch(1,1,p.z*.018f-a,p.x*.113f+a)).x-116)*.0008f;
@@ -642,10 +688,11 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   }
   c=lightRoad(c,p)*occ;
  }
- float fog=sat((z-18)*(lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f));fog=fog*(1.49f-.49f*fog);
+ float fog=sat((z-18)*(flying?.000063f:lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f));fog=fog*(1.49f-.49f*fog);
+ if(flying&&climate<2)return mix(c,climate?V{188,213,226}:V{207,178,156},fog);
  if(climate==8)return mix(c,{74,29,92},sat(fog*1.29f));
  if(climate>=6)return mix(c,{43,53,89},sat(fog*1.5f));
- if(climate==2)return mix(c,{205,211,214},sat(z/(z+93)*1.33f));
+ if(climate==2)return mix(c,{205,211,214},sat(z/(z+(flying?1900:93))*1.33f));
  if(climate==4)return mix(c,{133,150,167},sat(fog*1.65f));
  if(climate==5)return mix(c,{143,113,153},sat(fog*1.42f));
  if(climate==1)return mix(c,{203,234,247},fog);
@@ -736,6 +783,77 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
   for(int j=2;j<n;j++)raster(project(out[0]),project(out[j-1]),project(out[j]),i,t.mat);
  }
 }
+// Cached spatial bounds over the streamed geometry. Index once per change
+// of neighborhood, then reuse it for mirrors, shadows and the forward view.
+// The vertex buffer remains contiguous on the GPU.
+struct TileRun { int first,end; V center,half; bool glass; };
+static constexpr int RUN=112,MAXRUN=4096;
+static TileRun tiles[MAXRUN];
+static int firstTile,lastTile,tileCount;
+static int ranges[2*MAXRUN],numRanges;
+extern "C" void clearStream(){tileCount=0;tileLight=false;numRanges=0;}
+extern "C" void indexStream(int start,int end,float x,float z,float sx,float sz,int shadows){
+ clearStream();if(start<0||end<=start||end>count||end-start>RUN*MAXRUN)return;
+ firstTile=start;lastTile=end;
+ for(int i=start;i<end;i+=RUN){
+  V low=tris[i].a.p,high=low;bool glass=false;
+  auto expand=[&](V p){
+   low={lo(low.x,p.x),lo(low.y,p.y),lo(low.z,p.z)};
+   high={hi(high.x,p.x),hi(high.y,p.y),hi(high.z,p.z)};
+  };
+  int k=i+RUN>end?end:i+RUN;
+  for(int j=i;j<k;j++){
+   const auto &t=tris[j];expand(t.a.p);expand(t.b.p);expand(t.c.p);
+   glass|=(t.mat&8192)!=0;
+  }
+  tiles[tileCount++]={i,k,(low+high)*.5f,(high-low)*.5f,glass};
+ }
+ if(shadows){
+  tileLight=true;
+  lightX=__builtin_floorf(x*4)*.25f;lightZ=__builtin_floorf(z*4)*.25f;
+  slopeX=sx;slopeZ=sz;
+  memset(localDepth,0,sizeof(localDepth));
+  castingLocal=true;bake(start);castingLocal=false;
+ }
+}
+extern "C" int *streamRanges(float x,float z,float ax,float az,float slope,float limit){
+ // Positive limit is a mirror radius. Negative limit is the sun camera
+ // footprint. Zero is the main view with no additional distance cut.
+ numRanges=0;
+ for(int j=0;j<tileCount;j++){
+  auto &g=tiles[j];auto b=g.half;
+  float dx=g.center.x-x,dz=g.center.z-z;
+  if(limit<0){
+   if(absf(dx+ax*g.center.y)>b.x+absf(ax)*b.y-limit ||
+      absf(dz+az*g.center.y)>b.z+absf(az)*b.y-limit)continue;
+  }else{
+   if(limit>0&&(absf(dx)>limit+b.x||absf(dz)>limit+b.z))continue;
+   float a=absf(ax),c=absf(az),far=dx*ax+dz*az+b.x*a+b.z*c;
+   if(far<0||absf(dx*az-dz*ax)>far*slope+b.x*c+b.z*a)continue;
+  }
+  int first=3*(g.first-firstTile),last=3*(g.end-firstTile);
+  // Batch across very small gaps to reduce driver overhead.
+  if(numRanges&&first-ranges[numRanges*2-1]<=RUN*6)ranges[numRanges*2-1]=last;
+  else{ranges[2*numRanges]=first;ranges[2*numRanges+1]=last;++numRanges;}
+ }
+ return ranges;
+}
+extern "C" int rangeCount(){return numRanges;}
+static void drawStream(int first,int last,bool mirror=false){
+ if(!tileCount||first!=firstTile||last<lastTile){draw(first,last,false);return;}
+ float a=absf(sy),c=absf(cy),p=absf(sp),q=absf(cp);
+ for(int j=0;j<tileCount;j++){
+  auto &g=tiles[j];if(glassPass&&!g.glass)continue;
+  auto b=g.half;V d=camera(g.center);
+  float rz=a*b.x+c*b.z,depth=d.z+q*rz+p*b.y;
+  float dx=c*b.x+a*b.z,dy=p*rz+q*b.y;
+  if(depth<.09f||absf(d.x)>K/F*depth+absf(bankC)*dx+absf(bankS)*dy||absf(d.y)>L/F*depth+absf(bankS)*dx+absf(bankC)*dy)continue;
+  if(mirror&&d.z-q*rz-p*b.y>(lean||adaptive?112:ultra?195:156))continue;
+  draw(g.first,g.end,false);
+ }
+ draw(lastTile,last,false);
+}
+
 // Reject a whole mesh only if every pixel of its projected bounds is nearer.
 static bool occluded(V d,float r){
  if(d.z<=2*r)return false;
@@ -749,6 +867,7 @@ static bool occluded(V d,float r){
 static int nextDraw[74000];
 static int propLinks[65000];
 static void scenery(bool probeView){
+ if(eye.x>10800.f)return;
  int bins[80]={};
  const float threshold=probeView?94:lean?75:adaptive?(ultra?43:58):maxed?9:ultra?15:28;
  for(int i=0;i<numProps;i++){
@@ -842,16 +961,16 @@ extern "C" int faceElements(float x,float z,int face){
 }
 extern "C" U* elements(){return pix;}
 extern "C" void capture(int f,float x,float z,int begin,int end,int wet){
- W=H=PS;K=L=F=PS/2;eye={x,1.17f+ground(z),z};car=eye;face=f;rain=wet;
+ W=H=PS;K=L=F=PS/2;eye={x,1.17f+(tileCount?lift:ground(z)),z};car=eye;face=f;rain=wet;
  sy=f==1?1:f==3?-1:0;cy=f==0?1:f==2?-1:0;sp=0;cp=1;
  memset(dep,0,W*H*4);
- for(int i=0;i<nGroup;i++){
+ if(x<=10800.f)for(int i=0;i<nGroup;i++){
   auto &g=groups[i];V d=camera(g.p);
   if(d.z< -g.r||d.z>(adaptive?76:maxed?206:ultra?152:lean?71:96)+g.r||absf(d.x)>d.z+1.42f*g.r||absf(d.y)>d.z+1.42f*g.r)continue;
   if(adaptive&&d.z>g.lim+g.r)continue;
   draw(g.i,g.end,false);
  }
- if(end>begin)draw(begin,end,false);
+ if(end>begin)drawStream(begin,end,true);
  scenery(true);
  for(int y=0;y<PS;y++)for(int x=0;x<PS;x++){
   int i=y*PS+x;V r=dir((x-K)/F,(L-y)/F);V v;
@@ -871,12 +990,12 @@ extern "C" void planar(int w,int h,float f,float x,float y,float z,float a,float
  if(!w||!h||w>1024||h>768){seaW=0;return;}
  oceanPass=true;W=w;H=h;K=.5f*w;L=.5f*h;F=f;eye={x,-12-y,z};sy=a;cy=b;sp=-ps;cp=pc;
  memset(dep,0,w*h*4);
- for(int i=0;i<nGroup;i++){
+ if(x<=10800.f)for(int i=0;i<nGroup;i++){
   auto &g=groups[i];V d=camera(g.p);
   if(d.z<-g.r||d.z>905+g.r||absf(d.x)>K/F*hi(0,d.z)+g.r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+g.r*(1+L/F))continue;
   draw(g.i,g.end,false);
  }
- draw(begin,end,false);scenery(true);
+ drawStream(begin,end);scenery(true);
  for(int j=0;j<h;j++)for(int k=0;k<w;k++){
   int i=j*w+k;V r=dir((k-K)/F,(L-j)/F);
   if(!dep[i])mirrorSea[i]=rgb(sky(r.unit(),true));else{
@@ -890,7 +1009,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  W=w;H=h;K=w*.5f;L=h*.5f;F=f;eye={x,y,z};car={cx,0,cz};sy=ss;cy=cc;sp=ps;cp=pc;sa=sinA;ca=cosA;paint=color(col);brake=stop;
  memset(dep,0,w*h*4);
  for(int j=0;j<4;j++){
-  nl[j]=0; float distances[10];
+  nl[j]=0;if(x>10800.f)continue; float distances[10];
   float ax=(j&1)?1:-1,az=(j&2)?1:-1;
   for(int i=0;i<nb;i++){
    Box b=buildings[i];V q=(b.a+b.b)*.5f-car;
@@ -903,11 +1022,11 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
   }
  }
 
- lightCar=climate>=5?.105f:climate>=2?.33f:shadow(car+V{0,1+ground(cz),0});if(mode!=1)draw(carStart,carEnd,true,mode==2);
- draw(dynStart,count,false);
+ lightCar=climate>=5?.105f:climate>=2?.33f:shadow(car+V{0,1+(tileCount?lift:ground(cz)),0});if(mode!=1)draw(carStart,carEnd,true,mode==2);
+ drawStream(dynStart,count);
  // Coarse front-to-back order builds a depth buffer early in dense streets.
  int heads[192]={};
- for(int i=nGroup-1;i>=0;i--){
+ if(x<=10800.f)for(int i=nGroup-1;i>=0;i--){
   auto &g=groups[i];V d=camera(g.p);
   if(d.z<-g.r||d.z>(lean?565:maxed?4300:ultra?3300:2050)+g.r||absf(d.x)>K/F*hi(0,d.z)+g.r*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+g.r*(1+L/F))continue;
   int k=lo(191,hi(0,(d.z-g.r)*.09f));
@@ -934,7 +1053,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  // features, car panels and all silhouette edges at raster resolution.
  for(int j=0;j<H;j++){
   if(adaptive&&(j&1)&&j+1<H)continue;
-  V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
+  V r=dir(-K/F,(L-j)/F),step={(bankC*cy-bankS*sp*sy)/F,-bankS*cp/F,(-bankC*sy-bankS*sp*cy)/F};
   int i=j*W,last=i+W;
   if((lean||adaptive)&&W>4){
    pix[i]=sample(i,r);i++;r=r+step;
@@ -949,7 +1068,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
   for(;i<last;i++,r=r+step)pix[i]=sample(i,r);
  }
  if(adaptive)for(int j=1;j+1<H;j+=2){
-  V r=dir(-K/F,(L-j)/F),step={cy/F,0,-sy/F};
+  V r=dir(-K/F,(L-j)/F),step={(bankC*cy-bankS*sp*sy)/F,-bankS*cp/F,(-bankC*sy-bankS*sp*cy)/F};
   for(int i=j*W,last=i+W;i<last;i++,r=r+step){
    bool same=dep[i]?dep[i-W]&&dep[i+W]&&owner[i-W]==owner[i]&&owner[i+W]==owner[i]&&!(tris[owner[i]].mat&(4096|2097152)):!dep[i-W]&&!dep[i+W];
    if(same){U a=pix[i-W],b=pix[i+W];pix[i]=(a&b)+(((a^b)&0xfefefefeu)>>1);}
@@ -958,7 +1077,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  }
  __builtin_memcpy(glassData,pix,w*h*4);glassPass=true;
  if(mode!=1)draw(carStart,carEnd,true,mode==2);
- draw(dynStart,glassEnd>dynStart?glassEnd:count,false);
+ drawStream(dynStart,glassEnd>dynStart?glassEnd:count);
  glassPass=false;
  if(!lean&&!adaptive){
   // Smooth high-contrast triangle boundaries without blurring the whole frame.
