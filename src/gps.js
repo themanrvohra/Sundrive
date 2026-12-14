@@ -217,7 +217,7 @@ const landmarks=[
  ['Sandbar',168,-2849],['Boardwalk',0,-2772],['South Beach garage',607,-2733],['Lumen City',0,-1932],['Ocean Drive',1344,-1512],
  ['Downtown',0,84],['Marina',420,482],['Oakwood',0,768],['North Pass',0,1410],['Sea Cliffs',1250,2400],
  ['Willow Park',685,2140],['West Ridge',-1050,2140],['Cedar Park',-635,2724],
- ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacific Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
+ ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacifica International · PCA',2250,4056],['Legacy Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
 ]
 for(let [j,[name]] of landmarks.entries())$('landmark').add(new Option(name,j))
 $('landmark').onchange=()=>{
@@ -245,7 +245,7 @@ function drawAtlas(){
  $('mapScale').style.width=meters*scale+'px'
  $('mapScale').textContent=meters>=1000?meters/1000+' km':meters+' m'
  function area(x,z,w,d,c){b.fillStyle=c;b.fillRect(x,z,w,d)}
- area(-12000,-20000,24000,64000,'#112f45');islandMapLayer(b)
+ area(mapX-22000,-20000,44000,64000,'#112f45');islandMapLayer(b)
  for(let [a,c,w,h] of [[-1500,-2934,3000,3112],[-1500,509,3000,6000]]){
   b.strokeStyle='#53c8dc21';b.lineJoin='round'
   for(let q of [38,92,142]){b.lineWidth=q;b.strokeRect(a,c,w,h)}
@@ -263,6 +263,7 @@ function drawAtlas(){
   b.beginPath();b.moveTo(595,260+i*33)
   for(let j=0;j<=25;j++)b.lineTo(595+j*26,260+i*33+10*sin(j*1.4));b.stroke()
  }
+ Dispatch.map(b,scale,true)
  const labelBounds=[]
  // Reserve screen space for the car, pin, garages and map furniture.
  const mark=(X,Z,half)=>labelBounds.push([(X-mapX)*scale,(Z-mapZ)*scale,half])
@@ -277,8 +278,12 @@ function drawAtlas(){
   if(labelBounds.some(([a,b,c])=>abs(u-a)<half+c&&abs(v-b)<17))return false
   labelBounds.push([u,v,half]);return true
  }
- for(let [text,X,Z] of [['CAPE AURORA',0,6240],['COPPER RIDGE',-925,5130],['TIMBERLINE',275,5570],['FOX HOLLOW',0,3880],['LUMEN CITY',0,-1660],['SOUTH BEACH',0,-2610],['OCEAN DRIVE',1130,-980],['WESTHAVEN',-931,670],['CORAL SPRINGS',880,713],['CEDAR',-806,2690],['WILLOW',594,2230],['SEA CLIFFS',1020,1480],['SUMMIT',-353,3330],['NORTH PASS',0,1620],['WEST RIDGE',-880,2140],['PINECREST',336,2750],['DOWNTOWN',0,42],['WEST END',-200,-126],['EAST END',210,-126],['SOUTHBANK',0,-294],['BAY BRIDGE',126,345],['OAKWOOD',0,729],['THE HEIGHTS',0,960],['SOUTH QUAY',0,-510],['MARINA WEST',-399,42],['BAYSIDE',420,-212]]){
-  if(s<.084&&!['DOWNTOWN','SOUTH BEACH','OAKWOOD','PINECREST','FOX HOLLOW','CAPE AURORA','LUMEN CITY','SEA CLIFFS'].includes(text))continue
+ for(let [text,X,Z] of Dispatch.onIsland?[
+  ['AURELIA INTL',Transit.U,Transit.Z+930],['HUDSON HEIGHTS',Transit.U+2930,Transit.Z-760],
+  ['WILLOW HILLS',Transit.U+4210,Transit.Z+440],['BILLIONAIRE’S ROW',Transit.U+5570,Transit.Z+1680],
+  ['SOLSTICE COAST',Transit.U+5380,Transit.Z-2470],['OCEAN LINKS',Transit.U+5110,Transit.Z-2900]
+ ]:[['PACIFICA INTL',4100,4900],['CAPE AURORA',0,6240],['COPPER RIDGE',-925,5130],['TIMBERLINE',275,5570],['FOX HOLLOW',0,3880],['LUMEN CITY',0,-1660],['SOUTH BEACH',0,-2610],['OCEAN DRIVE',1130,-980],['WESTHAVEN',-931,670],['CORAL SPRINGS',880,713],['CEDAR',-806,2690],['WILLOW',594,2230],['SEA CLIFFS',1020,1480],['SUMMIT',-353,3330],['NORTH PASS',0,1620],['WEST RIDGE',-880,2140],['PINECREST',336,2750],['DOWNTOWN',0,42],['WEST END',-200,-126],['EAST END',210,-126],['SOUTHBANK',0,-294],['BAY BRIDGE',126,345],['OAKWOOD',0,729],['THE HEIGHTS',0,960],['SOUTH QUAY',0,-510],['MARINA WEST',-399,42],['BAYSIDE',420,-212]]){
+  if(s<.084&&!Dispatch.onIsland&&!['PACIFICA INTL','DOWNTOWN','SOUTH BEACH','OAKWOOD','PINECREST','FOX HOLLOW','CAPE AURORA','LUMEN CITY','SEA CLIFFS'].includes(text))continue
   if(scale<.16&&Z<1027&&Z> -940&&abs(X)<700&&!['DOWNTOWN','OAKWOOD','BAY BRIDGE'].includes(text))continue
   if(mapZoom<1.32&&text==='BAY BRIDGE'&&s<.19)continue
   if(abs(x-X)*scale<text.length*3.64+21&&abs(z-Z)*scale<24)
@@ -315,13 +320,14 @@ function drawAtlas(){
 }
 function clearNav(){$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
 function gps(open){
+ if(open&&Dispatch.plane)return Dispatch.open("World")
  cancelAtlas()
  pause(open,open)
  $('gpsPane').hidden=!open
  if(!open){dirty=true;return}
  const mobile=touchMedia.matches||innerHeight<550
- $('landmark').value='';$('landmark').hidden=!!endless
- $('repairGPS').hidden=!!endless
+ $('landmark').value='';$('landmark').hidden=!!endless||Dispatch.onIsland
+ $('repairGPS').hidden=!!endless||Dispatch.onIsland
  $('allMap').textContent=endless?'Region':'Island'
  navigation(true)
  if(destination)fitRoute()
@@ -333,16 +339,16 @@ function gps(open){
 // zoom, safe-area insets, and the phone's pixel ratio.
 function atlasFrame(){
  let r=$('atlas').getBoundingClientRect()
- let base=min(max(1,r.width-24)/3320,max(1,r.height-32)/(endless?3280:9540))
+ let base=min(max(1,r.width-24)/(endless?3320:8800),max(1,r.height-32)/(endless?3280:9540))
  return {r,base,s:mapZoom*base,cx:r.left+r.width/2,cy:r.top+r.height/2}
 }
 function centerMap(X,Z){
- mapX=clamp(X,-1550,1550)
- mapZ=clamp(Z,endless?z-3700:-2960,endless?z+3700:6540)
+ mapX=Dispatch.onIsland?clamp(X,Transit.U-2350,Transit.U+6150):clamp(X,-1550,6470)
+ mapZ=clamp(Z,endless?z-3700:-2960,endless?z+3700:Dispatch.onIsland?7300:6540)
 }
 function entireMap(){
  mapView='island'
- mapZoom=1;mapX=endless?x:0;mapZ=endless?z:1788
+ mapZoom=1;mapX=endless?x:Dispatch.onIsland?Transit.U+1880:2200;mapZ=endless?z:Dispatch.onIsland?3964:1788
  drawAtlas()
 }
 function locateCar(){
@@ -362,6 +368,7 @@ function fitRoute(){
  drawAtlas()
 }
 function choosePin(X,Z){
+ if(Dispatch.onIsland!==(X>Transit.U-2500))return
  // Keep the tapped road under the finger. Fit both ends after rotation.
  mapView='route'
  $('landmark').value=''
@@ -415,6 +422,7 @@ const cancelAtlas=contactSurface($('atlas'),{
  }
 })
 function zoomGPS(k,at){
+ if(mapZoom===1&&k<1&&!endless)return Dispatch.open("World")
  mapView='manual'
  const {s,cx,cy,base}=atlasFrame()
  mapZoom=clamp(mapZoom*k,1,65)

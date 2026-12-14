@@ -4,7 +4,11 @@ const courses=[
  {name:'Bay Bridge Sprint',points:[[0,-252],[0,936]],pace:51},
  {name:'Downtown Circuit',points:[[0,-315],[0,84],[252,84],[252,-420],[0,-420],[0,-315]],pace:32},
  {name:'Oakwood Loop',points:[[0,588],[0,936],[-168,936],[-168,768],[-252,768],[-252,516],[0,516],[0,588]],pace:27},
- {name:'North Freeway',points:[[0,1080],[0,2690]],pace:62}
+ {name:'North Freeway',points:[[0,1080],[0,2690]],pace:62},
+ {name:'Runway 09 · Drag',points:[[2110,3964],[2512.336,3964]],pace:73},
+ {name:'PCA · Runway Mile',points:[[2110,3964],[3719.344,3964]],pace:85},
+ {name:'Summit Ascent',points:[[-887,3240],[-733,3060],[-510,3120],[-228,3030],[0,3220],[294,3120],[500,2810]],pace:27},
+ {name:'Pacifica Endurance',points:[[0,-535],[0,3450]],pace:48}
 ]
 function trackFor(c){
  let raw=c.points,pts=[raw[0]],total=0

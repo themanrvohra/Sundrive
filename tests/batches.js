@@ -16,14 +16,15 @@ function record(n,instances=1){
  let stage=vars.lightPass?'shadow':vars.capturing?'reflection':'view'
  stats[stage]=(stats[stage]||0)+n*instances/3
 }
-const slow=process.argv.includes('--slow-link')
+const upgrade=process.argv.includes('--upgrade'),slow=upgrade||process.argv.includes('--slow-link')
+let checks=0,promoted=false
 let programs=0,resolves=0
 const gl=new Proxy({
  createProgram:()=>++programs,blitFramebuffer:()=>resolves++,
- useProgram:p=>assert(p===1||p===programs),
+ useProgram:p=>{if(upgrade&&p===2)promoted=true;else assert(p===1||p===programs)},
  TEXTURE0:0,NO_ERROR:0,FRAMEBUFFER_COMPLETE:100,
  getParameter:()=>16384,getExtension:k=>slow&&k==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:91}:null,getError:()=>0,
- checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p!==2;assert(p===1||p===programs);return true},getShaderParameter:()=>true,
+ checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p!==2||upgrade&&++checks>=16;assert(p===1||p===programs||upgrade&&p===2);return true},getShaderParameter:()=>true,
  createFramebuffer:()=>({}),createTexture:()=>({}),createBuffer:()=>({length:0}),
  bindFramebuffer:(_,v)=>fb=v,framebufferTexture2D:(a,b,c,t)=>fb.attached=t,
  activeTexture:i=>active=i,bindTexture:(_,v)=>textures[active]=v,
@@ -76,6 +77,7 @@ const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor
 new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','inspect',run)(
  new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('vendor/engine.wasm'))).exports,
  assert,createCanvas,ImageData,surface,()=>stats={},(s,lit)=>{
+  if(upgrade&&s[0]===3)assert(promoted,'full shader never activated')
   assert(stats.view>1000&&stats.reflection>1000)
   assert.strictEqual(!!stats.shadow,lit)
   if(s[0]===2&&!slow)assert(resolves>0)

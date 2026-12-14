@@ -1,10 +1,10 @@
-# Sundrive • Pacifica Island
+# Sundrive • Coast to Coast
 
-Open dist/index.html directly for offline play in a desktop browser. It includes the WebAssembly engine, fonts, procedural assets and all game code. You can keep just that file. The game is single-player free driving.
+Open dist/index.html directly for offline play in a desktop browser. It includes the WebAssembly engine, fonts, procedural assets and all game code. You can keep just that file. Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
-[Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [All 16 cars](docs/Sundrive-Cars.jpg) · [Test notes](docs/Checks.md)
+[Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [Original 16 cars](docs/Sundrive-Cars.jpg) · [Test notes](docs/Checks.md)
 
 ## Startup recovery
 
@@ -24,7 +24,7 @@ Press J to open Explore. Start at Sunset for a free drive or set a 12 or 30 minu
 - WASD or arrows to drive. Brake to a stop, release, then brake again to reverse when Brake hold is on.
 - Space for the handbrake, H for handling, B for manual brake assist, Z and X to shift when manual transmission is selected.
 - C for camera, drag to look, Q to look back, L for headlights, M for sound, N for the horn, V for rain, T for a photo, F to hide the HUD.
-- G for the map and destination list, R to repair and reset, E to service at a garage, Esc or P to open the menu.
+- G for GPS and the world chart, R to reset, E to interact or service, Esc for Settings and P for transport apps.
 - On touch screens, drag the joystick left or right and hold a pedal with your other thumb. Lift your thumb to center the steering. You can switch to arrow buttons in Settings.
 - Tap the minimap or the folded map icon to open GPS. Drag to pan, pinch to zoom and tap a road to pick a destination. Choose Drive to resume. Island shows the whole map and My car zooms back in.
 - On slower devices start with Performance. Try the higher settings if motion stays smooth. WebGL 2 and the software renderer use different lighting and reflection techniques.
@@ -100,4 +100,4 @@ Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.p
 
 On desktop hardware supporting four samples, Auto tier 5 and manual Ultra or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
 
-Version 18 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets can adjust their resolution by up to 10% under load. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.
+Version 19 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets render at the device pixel ratio times the user’s scale setting. The software fallback has a separate pixel budget. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.

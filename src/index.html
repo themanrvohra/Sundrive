@@ -105,7 +105,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sundrive">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#181623"><title>Sundrive — Pacifica Island</title>
+<meta name="theme-color" content="#181623"><title>Sundrive — Coast to Coast</title>
 <style>
 @font-face{font-family:Sport;src:url(data:font/ttf;base64,@src/sport.ttf)}
 @font-face{font-family:Inter;src:url(data:font/ttf;base64,@src/inter.ttf)}
@@ -449,6 +449,7 @@ body.analog #stick~button{display:none}
 #mixer .wide button[aria-pressed=true]{background:#ffc674;color:#181320}
 #safeStart{margin:22px auto 0;padding:0 18px;height:44px;font-weight:600;font-size:14px;border-radius:24px;color:white;background:#211d28a1}
 #phase{display:block;min-height:20px}
+@transport.css
 </style>
 </head>
 <body>
@@ -457,7 +458,9 @@ body.analog #stick~button{display:none}
 <div class="brand">
 <svg viewBox="0 0 56 42" aria-hidden="true"><defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdc5a"/><stop offset="1" stop-color="#ff631d"/></linearGradient></defs><path fill="url(#sun)" d="M9 17a22 22 0 0 1 43 0ZM4 20h47l-2 5H2Zm-2 8h45l-4 4H0Zm6 7h32l-6 4H6Z"/></svg>
 <strong>SUNDRIVE</strong></div>
+<canvas id="flightHUD" aria-label="Flight instruments"></canvas><div id="dispatch" hidden></div><button id="workBar" hidden></button><div id="airStrip" hidden></div><div id="airKeys" hidden></div>
 <nav aria-label="Game controls">
+<button id="phoneOpen" aria-label="Transport apps (P)" title="Work, fleet and flight (P)"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg></button>
 <button id="openGPS" title="GPS map (G)" aria-label="GPS map"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg></button>
 <button id="weather" title="Rain (V)" aria-label="Rain" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 15a4.6 4.6 0 0 1 1.1-9 6.3 6.3 0 0 1 12 1.9 3.7 3.7 0 0 1 1.2 7.2M9 14l-2 5m6-4-2.5 7M17 14l-2 5"/></svg></button>
 <button id="sound" title="Sound (M)" aria-label="Turn on sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
@@ -476,7 +479,7 @@ body.analog #stick~button{display:none}
 <div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
 <div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
-<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="exitGPS" aria-label="Close GPS">✕</button></div>
+<div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="globe">World ↗</button><button id="exitGPS" aria-label="Close GPS">✕</button></div>
 <div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
 <div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
 <div id="hubLabel"><small>PACIFICA  /  FREE DRIVE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
@@ -536,7 +539,7 @@ body.analog #stick~button{display:none}
 <p>Engine volume is saved separately for each car. Switch cars in Garage to adjust another one.</p>
 </details>
 <h2>Graphics</h2><div class="wide" id="modes"><button id="balanced" style="grid-column:1/-1">Auto · Target 60 FPS</button><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
-<p id="renderLabel"></p><p>Manual presets stay selected. Resolution can adjust slightly to keep driving smooth.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
+<p id="renderLabel"></p><p>Manual WebGL presets keep your chosen scale. Auto adjusts detail and resolution.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
 <h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>
@@ -551,7 +554,7 @@ body.analog #stick~button{display:none}
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>
-<a download="Sundrive-Touch.html" id="download" href="./index.html">Download HTML for offline play</a>
+<a download="Sundrive-Islands.html" id="download" href="./index.html">Download HTML for offline play</a>
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small><button id="safeStart">Use safe mode</button></div></div>
@@ -590,6 +593,10 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 @frontier.js
 @marina.js
 @shower.js
+@transit.js
+@aero.js
+@lands.js
+@dispatch.js
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 @game.js

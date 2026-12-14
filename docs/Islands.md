@@ -1,0 +1,51 @@
+# Coast to Coast • Driver and pilot guide
+
+## Try a flight first
+
+Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. The Meridian 7 takes about eight minutes at normal simulation speed on the default assisted route. The Piperfin trainer takes about 22 minutes.
+
+**B** engages autopilot. Keep GPS and auto power enabled. **Space** releases the parking brake. The aircraft taxis along the centerline, accelerates, climbs, cruises, descends, flares and brakes on the destination runway. There is no time skip. Stay in the tab for the crossing. Opening the flight panel or switching away pauses the simulation.
+
+After a successful landing, let the airplane stop, choose **Collect vehicle**, then use **P → Fleet**. **P → World** lets you look up an address or a point of interest. Try Washington Street, Willow Drive, Aspen Heights, Solstice Resort and Ocean Links. To return, route to AUR with **P → Flight**. Travel between islands always requires a flight. A reload mid-flight restores you at the departure airport.
+
+| Flight control | Keyboard |
+| --- | --- |
+| Cold start | O battery, I engine, T tower |
+| Power | Hold W to increase or S to decrease |
+| Pitch and bank | Down pulls up, Up pushes down, Left and Right bank |
+| Rudder and steering | A and D |
+| Aircraft configuration | F flaps, L gear, K lights, X spoilers, R reverse thrust on the ground |
+| Autopilot and brakes | B and Space |
+| Map, view and systems | G, C and P |
+| Sound | M |
+
+The pink approach diamonds on the cockpit display show lateral and vertical error relative to the selected runway. The trainer has fixed gear. For heading and altitude hold, turn off GPS in Flight and set the target values. A nonzero vertical speed overrides altitude hold. Select **Cold & dark** to perform the startup. The flight controls section lets you change keyboard assignments and pick controller axes. On a touchscreen, use the flight buttons or drag the view to steer.
+
+## Start a business
+
+1. Choose **New Career**. Buying a Comet RS leaves $6,500 of the initial $15,000. Accelerated progression starts enabled with 12× job pay and 5× XP. You can change it in **P → Career**.
+2. Open **P → Work**, select SunDash, then **Go online**. The preview shows stops in order. Accept before the 30-second timer ends. The map shows the road route for your current stop.
+3. Stop within eight meters of a marker, then use **E** or tap the action bar. At restaurants, start preparation and collect when ready. Stop again to deliver. A smoother, quicker route helps preserve tips.
+4. Use **P → Fleet** to service vehicles, rent for one job, buy, sell, test-drive or install parts. The **Customize** option opens the main vehicle menu. Press **G** to inspect GPS. The **World** button opens the two-island chart and searchable directory.
+5. Select Parcel for a sorted route, SunRide for passenger requests or Chauffeur for premium trips. For Freight, load at the bay, stop, press **T** to couple, then reverse into the delivery zone. Release the brake before pressing it again for reverse. For Bus, open the doors with **E**, wait for boarding and close them before moving.
+6. Win all eight Pacifica races for a championship bonus. At level 18, drive to flight school, enroll, choose Training and board the Piperfin. Obtain clearance, climb through 400 ft and land at AUR to qualify. At level 40, send spare vehicles on paid runs while you drive.
+
+The game saves progress in this browser. Use **Career → Export** for a backup before changing browsers or moving from a downloaded file to a website. Import the JSON file using the main menu. Free Roam has separate saved progress. No cabin, address, shop or sporting destination requires leaving a vehicle.
+
+## Verification and scope
+
+Build with `bash build.sh` first. The single HTML file is standalone. Deploy the contents of `dist` together for installation and service-worker caching.
+
+| Check | What it exercises |
+| --- | --- |
+| `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
+| `node tests/journey.js --drive` | The built HTML, real road physics via a scripted driver, autopilot, the career interface and local saves |
+| `SCENES=/tmp node tests/journey.js --drive` | Adds sampled software-renderer images and the median of four warm redraws per scene |
+| `node tests/journey.js --record` | WebGL submission structure using a recorder, with position-based road tests |
+| `node tests/batches.js --upgrade` | Delayed full-shader compilation, transition from the fast shader, buffer sizes and texture bindings |
+| `node tests/presets.js` | Manual presets under load and reload, then Auto response |
+| `node tests/motors.js` | Offline synthesis for all 20 road vehicle profiles |
+
+The integration tests require Node with linkedom and @napi-rs/canvas. The audio renders use node-web-audio-api. The driving test uses a seeded accelerated career, traffic off, scripted steering and pedals, sampled scenery and the complete 120 Hz flight simulation. It does not render every frame. Additional staged tests position the vehicle at commercial stops and exercise trailer hitching, backing, doors, fleet assignment and a simulated import file picker.
+
+The two airport reference points are 62,764.416 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.

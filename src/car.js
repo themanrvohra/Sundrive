@@ -591,6 +591,7 @@ function dashUpdate(){
   b.moveTo(X-(H?42:0),Z-(H?0:42));b.lineTo(X+(H?42:0),Z+(H?0:42))
  }
  b.stroke()
+ if(typeof Dispatch!=='undefined')Dispatch.map(b,.96,false)
  // Draw real building footprints around the current block.
  if(!endless&&z<178&&z> -598&&abs(x)<514){
   b.fillStyle='#35404b'

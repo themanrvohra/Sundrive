@@ -12,6 +12,7 @@ const {models,profiles,create,gearFor,ratios}=new Function(`
  ${source}
  return {models,profiles:motorProfiles,create:createPowertrain,gearFor,ratios}
 `)()
+models.push(...['Parcel','Semi','Bus','Links'].map((name,i)=>({name,ev:i===3})))
 const rate=44100
 async function render(i){
  const model=models[i],p=profiles[i]

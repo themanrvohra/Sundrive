@@ -140,6 +140,11 @@ function coastalRoutes(){
  }
 }
 function coastWall(s,a,b){
+ if(s===1&&a<4092&&b>4068){
+  if(a<4068)coastWall(s,a,4068)
+  if(b>4092)coastWall(s,4092,b)
+  return
+ }
  let start=a
  for(let z of pierStops){
   if(z+7<=start||z-7>=b)continue

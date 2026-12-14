@@ -11,7 +11,8 @@ uniform vec3 eye,car;
 uniform vec4 view;
 uniform vec3 lens;
 uniform vec2 heading;
-uniform int mode,low,paintLine;
+uniform int mode,low,paintLine,flying;
+uniform vec2 bank;
 uniform float time;
 uniform vec3 wind;
 uniform int lightPass;
@@ -42,7 +43,8 @@ void main(){
  vec3 p=P-eye;float z=dot(p.xz,view.xy);
  vec3 q=vec3(view.y*p.x-view.x*p.z,view.w*p.y+view.z*z,view.w*z-view.z*p.y);
  
- gl_Position=vec4(q.xy*2.*lens.z/lens.xy,(low==1?1.00029:low==3?1.000037:low==2?1.000047:1.000078)*q.z-.16,q.z);
+ if(flying==1)q.xy=mat2(bank.y,bank.x,-bank.x,bank.y)*q.xy;
+ gl_Position=vec4(q.xy*2.*lens.z/lens.xy,(flying==1?1.000009:low==1?1.00029:low==3?1.000037:low==2?1.000047:1.000078)*q.z-.16,q.z);
  // Separate distant lane paint from the asphalt in the 24-bit depth buffer.
  if(paintLine>0&&mat==(paintLine|256))gl_Position.z-=min(q.z,165.)*2.38e-7;
 }`
@@ -63,7 +65,8 @@ uniform usampler2D shadows,coast;
 uniform highp usampler2DArray alpine;
 uniform sampler2D boxes,env;
 uniform highp sampler2D street,ocean,beams;
-uniform int seaPhase,mirrorOn,pavingID;
+uniform int seaPhase,mirrorOn,pavingID,flying;
+uniform vec2 bank;
 uniform ivec3 roadMaps;
 uniform ivec2 waters;
 uniform float surfaceY;
@@ -83,6 +86,44 @@ uniform float shadowSize;
 uniform float exposure;
 #define sun (cycle.w>0.?solar:vec3(-.113,.165,.9798))
 float sat(float a){return clamp(a,0.,1.);}
+#ifndef QUICK
+// Intersect the view ray with a moving cloud layer. Stop each march at
+// the nearest road, wing, or building so the deck can be flown through.
+vec3 flightCloud(vec3 color,vec3 dir,float farT){
+ if(flying!=1||low==1||farT<40.)return color;
+ bool rainCell=climate==3||climate==4;
+ float base=rainCell?490.:865.,thickness=rainCell?570.:420.;
+ float inv=1./(abs(dir.y)<.0001?.0001:dir.y);
+ vec2 seg=(vec2(base,base+thickness)-eye.y)*inv;
+ float begin=max(0.,min(seg.x,seg.y)),stop=min(min(max(seg.x,seg.y),farT),12500.);
+ if(stop<=begin)return color;
+ int count=low==3?12:low==2?9:6;
+ float stepLen=(stop-begin)/float(count);
+ float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float transmit=1.;
+ vec3 scatter=vec3(0.);
+ vec3 light=climate>=6?vec3(.14,.18,.33):climate==5?vec3(.95,.52,.42):climate==0?vec3(1.,.795,.625):vec3(.95,.985,1.);
+ vec3 dark=climate>=6?vec3(.019,.029,.061):rainCell?vec3(.135,.192,.279):vec3(.32,.369,.46);
+ float sunward=pow(max(0.,dot(dir,sun)),8.);
+ for(int j=0;j<12;j++){
+  if(j>=count||transmit<.035)break;
+  float t=begin+(float(j)+.27+jitter*.46)*stepLen;
+  vec3 q=eye+t*dir;
+  float y=(q.y-base)/thickness;
+  vec2 uv=q.xz*.00021+vec2(.0028,-.00061)*time;
+  vec2 noise=textureLod(maps,vec3(uv+y*.036,1.),1.).rg;
+  float billow=textureLod(maps,vec3(uv*3.1+vec2(-.121,.09)*y,1.),.5).r;
+  float amount=(noise.r-.46)*2.6+(billow-.48)*.75+(rainCell?.32:-.066);
+  amount=max(0.,amount-.42*pow(abs(y*2.-1.),2.))*(1.-smoothstep(7700.,12500.,t));
+  float opacity=1.-exp(-amount*min(420.,stepLen)*.009);
+  float illumination=sat(.35+.73*y-.34*amount+.29*(noise.g-.4)+sunward*.45);
+  if(rainCell)illumination*=.51;
+  scatter+=mix(dark,light,illumination)*opacity*transmit;
+  transmit*=1.-opacity;
+ }
+ return color*transmit+scatter;
+}
+#endif
 vec3 weatherSky(vec3 r,int weather){
  float h=max(0.,r.y);
  vec2 uv=r.xz*vec2(.084,.12)/(h+.048)+vec2(.51+.0015*time,.22);
@@ -253,7 +294,7 @@ vec3 water(vec3 d){
  float front=shore+.86*sin(time*1.33+P.x*.39+P.z*.31)+w.y*5.;
  float foam=(1.-smoothstep(.1,4.9,front))*smoothstep(-.15,.29,w.x+w.y+.16*sin(front*6.-time*2.));
  c=mix(c,climate>=6?vec3(.32,.4,.53):vec3(.82,.94,.94),foam*.65);
- return mix(c,ambientSky(normalize(vec3(d.x,0.,d.z))),smoothstep(120.,810.,distance(P,eye)));
+ return mix(c,ambientSky(normalize(vec3(d.x,0.,d.z))),smoothstep(flying==1?500.:120.,flying==1?9800.:810.,distance(P,eye)));
 }
 uniform int roomFirst,dashSpeed,poolMap;
 vec3 room(vec3 c,vec3 d,int id){
@@ -389,11 +430,13 @@ vec3 coatNormal(vec3 n,vec3 local,vec3 axis,float dist){
 vec3 renderSurface(float sunlit){
  if(mode==2){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
+  if(flying==1)uv=mat2(bank.y,-bank.x,bank.x,bank.y)*uv;
   float z=view.w+uv.y*view.z;
 #ifdef QUICK
   return ambientSky(normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x)));
 #else
-  return sky(normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x)));
+  vec3 ray=normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x));
+  return flightCloud(sky(ray),ray,12500.);
 #endif
  }
  vec3 d=normalize(P-eye);
@@ -573,7 +616,7 @@ vec3 renderSurface(float sunlit){
    c+=vec3(.66,.71,.78)*gain*(climate>=5||tunnel?.88:.27);
   }
  }
- float fog=sat((distance(P,eye)-12.)*(low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048));fog*=1.53-.53*fog;
+ float fog=sat((distance(P,eye)-12.)*(flying==1?.000061:low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048));fog*=1.53-.53*fog;
  if(climate>=6)return mix(c,vec3(.169,.208,.349),sat(fog*1.5));
  if(climate==2){float z=distance(P,eye);return mix(c,vec3(.804,.827,.84),sat(z/(z+93.)*1.33));}
  if(climate==4)return mix(c,vec3(.522,.588,.655),sat(fog*1.65));
@@ -611,8 +654,12 @@ void main(){
   frag=vec4(tint,1.);return;
  }
  vec3 rgb=renderSurface(sunlit);
+#ifndef QUICK
+ if(flying==1&&mode!=2)rgb=flightCloud(rgb,normalize(P-eye),distance(P,eye));
+#endif
  if(climate<2){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
+  if(flying==1)uv=mat2(bank.y,-bank.x,bank.x,bank.y)*uv;
   float z=view.w+uv.y*view.z;
   vec3 r=normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x));
   rgb+=vec3(1.,.495,.125)*.00136/max(.005,1.006-dot(r,sun))*smoothstep(5.,95.,distance(P,eye));
@@ -742,7 +789,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='eye car bodyFrame view lens heading mode paintLine wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
+ const samplers=[],u={},names='eye car bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -770,7 +817,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  }
  gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(tex)
  let ext=gl.getExtension('EXT_texture_filter_anisotropic')
- if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,min(compact?4:8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+ if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
  textureUnit(6,gl.TEXTURE_2D,u.beams)
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,384,384)
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
@@ -836,6 +883,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const mainIndices=gl.createBuffer()
  let clipped=null,mainCount=0
  function cityPass(X,Z,A,B,C){
+  if(X>7800&&!endless)return
   let k=w*.5/f
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mainIndices)
   if(!clipped||abs(X-clipped.X)>6||abs(Z-clipped.Z)>6||abs(A-clipped.A)+abs(B-clipped.B)>.047||abs(abs(C)-clipped.C)>.03||abs(k-clipped.k)>.05||clipped.low!==low||clipped.ultra!==ultra||clipped.superUltra!==superUltra){
@@ -883,6 +931,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
  }
  function gatherReflections(X,Z){
+  if(X>2500&&!endless)return
   for(let item of catalog){
    let list=item.reflections,m=item.margin,reach=(superUltra?206:ultra?154:86)+m
    // The planar pass can reuse the probe list from a chase camera.
@@ -896,6 +945,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
  }
  function scenery(X,Z,A,B,probe=false,shadowReach=0){
+  if(X>(probe?2500:4900)&&!endless)return
   gl.uniform1i(u.mode,3)
   gl.enableVertexAttribArray(4);gl.vertexAttribDivisor(4,1);gl.enableVertexAttribArray(5);gl.vertexAttribDivisor(5,1)
   const pressure=profile()===1?.32:profile()===2?.18:typeof autoRatio==='number'?max(0,1-autoRatio):0
@@ -961,6 +1011,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const solarMap=textureUnit(12,gl.TEXTURE_2D,u.sunlightDepth)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
  let shadowSide=0,shadowOK=true
+ const roadHeight=v=>x>1250&&!endless&&typeof Lands!=='undefined'?Lands.height(x,v):E.ground(v)
  function sunPass(){
   gl.uniform1f(u.shadowSize,0)
   if(!ultra||!shadowOK||climate>=2||rain)return
@@ -979,7 +1030,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   gl.bindTexture(gl.TEXTURE_2D,placeholder)
   gl.uniform1i(u.lightPass,1)
-  const [sx,sz]=projectedSun(),height=E.ground(z)
+  const [sx,sz]=projectedSun(),height=roadHeight(z)
   gl.uniform2f(u.sunSlope,sx,sz)
   gl.clear(gl.DEPTH_BUFFER_BIT)
   for(let k=0;k<2;k++){
@@ -993,11 +1044,14 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.drawElements(gl.TRIANGLES,numIndices,gl.UNSIGNED_INT,0)
    scenery(x,z,0,1,true,extent)
    bind(dyn)
-   for(let i=dynamicStart;i<glassEnd;i+=60000){
+   const shadowEnd=x>1540&&!endless?E.size():glassEnd
+   drawPrefix()
+   for(let i=staticEnd;i<shadowEnd;i+=60000){
     gl.uniform1i(u.mode,0)
-    gl.bufferData(gl.ARRAY_BUFFER,pack(i,min(i+60000,glassEnd),0,0),gl.DYNAMIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER,pack(i,min(i+60000,shadowEnd),0,0),gl.DYNAMIC_DRAW)
     gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())
    }
+   if(typeof Dispatch!=='undefined'&&Dispatch.state.car>=16)continue
    gl.uniform1i(u.mode,1)
    gl.bufferData(gl.ARRAY_BUFFER,pack(...carRanges[vehicle],1,0),gl.DYNAMIC_DRAW)
    gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())
@@ -1006,6 +1060,27 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(u.lightPass,0);gl.uniform1f(u.shadowSize,target)
  }
  let fixed=gl.createBuffer(),dyn=gl.createBuffer(),back=gl.createBuffer()
+ // Reuse the airport and neighborhood mesh across shadow, reflection and
+ // main passes. A new buffer upload is needed only after a cell change.
+ const streamed=gl.createBuffer()
+ let built=-1,staticEnd=0
+ function streamPrefix(){
+  const cache=typeof Lands==='undefined'?null:Lands.cache
+  staticEnd=cache?cache.end:dynamicStart
+  if(!cache||cache.epoch===built)return
+  built=cache.epoch
+  bind(streamed)
+  gl.bufferData(gl.ARRAY_BUFFER,120*(staticEnd-dynamicStart),gl.STATIC_DRAW)
+  for(let i=dynamicStart;i<staticEnd;i+=50000){
+   gl.bufferSubData(gl.ARRAY_BUFFER,120*(i-dynamicStart),pack(i,min(i+50000,staticEnd),0,0))
+  }
+ }
+ function drawPrefix(){
+  if(staticEnd<=dynamicStart)return
+  bind(streamed);gl.uniform1i(u.mode,0)
+  gl.drawArrays(gl.TRIANGLES,0,3*(staticEnd-dynamicStart))
+  bind(dyn)
+ }
  bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*120,gl.STATIC_DRAW)
  for(let i=0;i<trailBase;i+=40000){
   if(i%80000===0)await stage('UPLOADING CITY',96+floor(2*i/trailBase))
@@ -1024,11 +1099,15 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    if(step>=90)throw Error('GPU programs unavailable')
    await stage('FINISHING LIGHTING',97)
   }
-  gl.deleteProgram(prog===full?backup:full)
+  if(prog===full)gl.deleteProgram(backup)
  }else if(!linked(full)){
   gl.deleteProgram(full);prog=quick()
   if(!linked(prog))throw Error(gl.getProgramInfoLog(prog))
  }
+ // A fast shader can cover the first frames while the full program
+ // compiles. Never abandon the full shader just because linking took longer.
+ let upgrading=parallel&&prog===backup
+ function activate(){
  gl.useProgram(prog)
  for(const key of names)u[key]=gl.getUniformLocation(prog,key)
  for(const [key,index] of samplers)gl.uniform1i(u[key],index)
@@ -1036,10 +1115,26 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  gl.uniform1i(u.pavingID,paving)
  gl.uniform3i(u.roadMaps,asphalt,tarRelief,slabRelief)
  gl.uniform2i(u.waters,reedLake,fallingWater)
+ }
+ activate()
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU setup failed')
  surface.hidden=false
  return (X,Y,Z,A,B,C,D,mode,brake)=>{
+  if(upgrading&&ready(full)){
+   upgrading=false
+   if(linked(full)){
+    prog=full;activate();prevProbe=-1;lastSea=null;lastX=1e6
+    gl.deleteProgram(backup)
+   }else gl.deleteProgram(full)
+  }
   const query=timerStart()
+  streamPrefix()
+  const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
+  gl.uniform1i(u.flying,+flying)
+  if(flying){
+   const plane=Dispatch.plane,bank=[0,2,3,4,5].includes(plane.camera)?plane.roll:0
+   gl.uniform2f(u.bank,sin(bank),cos(bank))
+  }
   if(changedPatches.size){
    bind(fixed);gl.activeTexture(gl.TEXTURE7)
    for(let slot of changedPatches){
@@ -1068,8 +1163,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+(surfaceFilm>.01));gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade)
   gl.uniform3f(u.car,x,0,z)
-  let slope=.5*(E.ground(z+1)-E.ground(z-1))
-  gl.uniform3f(u.bodyFrame,roll+shock+curbRoll-slope*sin(yaw),hop+curb+E.ground(z),dive+punch+curbPitch+slope*cos(yaw))
+  let slope=.5*(roadHeight(z+1)-roadHeight(z-1))
+  const east=x>1250&&!endless&&typeof Lands!=='undefined'?.5*(Lands.height(x+1,z)-Lands.height(x-1,z)):0
+  gl.uniform3f(u.bodyFrame,roll+shock+curbRoll-slope*sin(yaw)+east*cos(yaw),hop+curb+roadHeight(z),dive+punch+curbPitch+slope*cos(yaw)+east*sin(yaw))
   if(cam===2&&panelSerial!==lastPanel){
    gl.activeTexture(gl.TEXTURE0)
    upload(panelTex,true)
@@ -1084,7 +1180,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   gl.uniform1i(u.seaPhase,0)
   gl.uniform1i(u.mirrorOn,0);gl.uniform2i(u.signals,lights(0),lights(1))
-  const probeUpdated=prevProbe!==probeSerial
+  const probeUpdated=!flying&&prevProbe!==probeSerial
   if(probeUpdated){
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,placeholder)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target)
@@ -1093,17 +1189,17 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
    if(abs(x-lastX)>11||abs(z-lastZ)>11){
     for(let k=0;k<4;k++){
-     faceCounts[k]=E.faceElements(x,z,k)
+     faceCounts[k]=x>2500&&!endless?0:E.faceElements(x,z,k)
      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faceBuffers[k])
      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(E.memory.buffer,E.elements(),faceCounts[k]),gl.DYNAMIC_DRAW)
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
-    lastX=x;lastZ=z;numIndices=E.collect(x,z)
+    lastX=x;lastZ=z;numIndices=x>2500&&!endless?0:E.collect(x,z)
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(E.memory.buffer,E.elements(),numIndices),gl.DYNAMIC_DRAW)
    }
-   gl.uniform3f(u.eye,x,1.19+E.ground(z),z);gl.uniform3f(u.lens,size,size,size*.5)
-   let r=min(E.size(),dynamicStart+76000)
-   bind(dyn);gl.bufferData(gl.ARRAY_BUFFER,pack(dynamicStart,r,0,0),gl.DYNAMIC_DRAW)
+   gl.uniform3f(u.eye,x,1.19+roadHeight(z),z);gl.uniform3f(u.lens,size,size,size*.5)
+   let r=min(E.size(),staticEnd+76000)
+   bind(dyn);gl.bufferData(gl.ARRAY_BUFFER,pack(staticEnd,r,0,0),gl.DYNAMIC_DRAW)
    gatherReflections(x,z)
    // Clear only the face being replaced. Alternate opposite pairs for
    // higher settings so nearby reflections keep moving every frame.
@@ -1118,7 +1214,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faceBuffers[k])
     bind(fixed);gl.uniform1i(u.mode,0);gl.drawElements(gl.TRIANGLES,faceCounts[k],gl.UNSIGNED_INT,0)
-    bind(dyn);gl.drawArrays(gl.TRIANGLES,0,(r-dynamicStart)*3)
+    drawPrefix();bind(dyn);gl.drawArrays(gl.TRIANGLES,0,(r-staticEnd)*3)
     scenery(x,z,a,b,true)
    }
    if(!full)gl.disable(gl.SCISSOR_TEST)
@@ -1154,8 +1250,8 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   // Reflect only the nearby world above the local road plane. The ocean has
   // its own target and the sloped roads use the direction map instead.
-  let plane=E.ground(z)
-  let reflectRoad=surfaceFilm>.01&&!low&&!interiorZone(x,z)&&!endless&&z<3620&&abs(E.ground(z+25)-E.ground(z-25))<.06
+  let plane=roadHeight(z)
+  let reflectRoad=!flying&&surfaceFilm>.01&&!low&&!interiorZone(x,z)&&!endless&&z<3620&&abs(E.ground(z+25)-E.ground(z-25))<.06
   if(reflectRoad){
    let scale=min(1,(superUltra?1060:ultra?840:balanced?480:640)/w,980/h)
    let tw=max(1,round(w*scale)),th=max(1,round(h*scale))
@@ -1186,7 +1282,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.uniform1i(u.capturing,0)
   }
   gl.uniform2f(u.heading,sin(yaw),cos(yaw))
-  sunPass()
+  if(!flying)sunPass();else gl.uniform1f(u.shadowSize,0)
   const smoothEdges=startEdges()
   gl.uniform1i(u.mirrorOn,+reflectRoad)
   gl.viewport(0,0,w,h)
@@ -1199,7 +1295,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   bind(dyn)
   let glazing=0
   function batch(a,b,m){if(b<=a)return;if(b-a>50000){batch(a,a+50000,m);batch(a+50000,b,m);return;}gl.uniform1i(u.mode,m);gl.bufferData(gl.ARRAY_BUFFER,pack(a,b,m,glazing+Number(m===1&&mode===2)),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,3*E.batchSize())}
-  batch(dynamicStart,E.size(),0)
+  drawPrefix();batch(staticEnd,E.size(),0)
   if(mode!==1)batch(carRanges[vehicle][0],carRanges[vehicle][1],1)
   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
   bind(dyn)

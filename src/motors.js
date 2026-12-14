@@ -17,7 +17,11 @@ const motorProfiles=[
  ['Tri-motor EV',0,85,11.1,1.73,.75,.33],
  ['Naturally aspirated V12',12,1120,9500,865,1,.14,0,.89],
  ['Flat-plane V8',8,1230,9100,730,.96,.08,0,.94],
- ['Axial-flux EV',0,63,13.2,2.08,.63,.44]
+ ['Axial-flux EV',0,63,13.2,2.08,.63,.44],
+ ['Delivery diesel',4,760,4600,274,.24,.5,1.08,.03],
+ ['Heavy diesel',6,548,2400,136,.32,.7,1.34,0],
+ ['City diesel',6,632,2850,189,.28,.59,.82,.02],
+ ['Cart motor',0,51,20.3,1.68,.52,.11]
 ]
 // Fourier series of one complete firing cycle. Unequal bank amplitudes
 // recreate the subharmonics of a split exhaust without a sample loop seam.
@@ -78,7 +82,7 @@ function createPowertrain(ac,out,noise){
   const pitch=157+Math.random()*92
   burst(t,pitch,.165,.38*force);burst(t,2100,.089,.49*force,true)
  }
- function update(index,speed,gas,brake,ratio,rev,sliding,torque,active){
+ function update(index,speed,gas,brake,ratio,rev,sliding,torque,active,exhaust=false){
   const t=ac.currentTime,p=motorProfiles[index],n=p[1]
   const fresh=index!==car||last<0||t-last>.6
   const dt=fresh?.016:clamp(t-last,0,.25)
@@ -105,7 +109,7 @@ function createPowertrain(ac,out,noise){
     target(tones[j].o.frequency,freq[j],t,.039);target(tones[j].g,amp[j],t,.046)
    }
   }else{
-   const [,,idle,limit,res,bright,uneven,turbo,crackle]=p
+   const [,,idle,limit,res,stock,uneven,turbo,overrun]=p,bright=stock+(exhaust?.27:0),crackle=overrun+(exhaust?.34:0)
    const shift=!fresh&&ratio!==gear&&speed>5
    const lift=!fresh&&pedal>.51&&gas<.18&&previousRev>.41&&speed>5
    if(shift&&t-lastEvent>.11){
@@ -135,7 +139,7 @@ function createPowertrain(ac,out,noise){
    target(tail.o.frequency,cycle,t,.017);target(bank.o.frequency,cycle*1.0017,t,.02)
    target(pipe.frequency,245+bright*norm*2200+load*510,t,.043)
    target(intake.frequency,res*(.68+norm*.91)+load*147,t,.04)
-   target(tail.g,level,t,.014);target(bank.g,level*(.41+bright*.47),t,.026)
+   target(tail.g,level*(exhaust?1.22:1),t,.014);target(bank.g,level*(.41+bright*.47),t,.026)
    target(breath.g,.018+.054*norm+.091*load,t,.035)
    boost=smooth(boost,turbo*load*clamp((norm-.26)*1.6,0,1),load>boost?4.2:10,dt)
    target(whistle.o.frequency,760+boost*1320+norm*235,t,.047)

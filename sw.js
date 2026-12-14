@@ -1,5 +1,5 @@
 // A network-first shell. Never cache authentication redirects or outside pages.
-const cacheName='sundrive-auto-v18'
+const cacheName='sundrive-islands-v19'
 const root=new URL('./',self.location.href)
 const assets=['','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','favicon.ico','favicon.svg'].map(p=>new URL(p,root).href)
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
@@ -12,7 +12,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 async function valid(r){
  if(!r.ok||r.redirected)return false
  if(!assets.slice(0,2).includes(r.url))return /image|json|manifest/.test(r.headers.get('Content-Type')||'')
- return (await r.clone().text()).includes('<title>Sundrive — Pacifica Island</title>')
+ return (await r.clone().text()).includes('<title>Sundrive — Coast to Coast</title>')
 }
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||!assets.includes(e.request.url))return

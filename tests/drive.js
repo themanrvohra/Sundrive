@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert')
 const E=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('/tmp/sun.wasm'))).exports
 const read=f=>fs.readFileSync('src/'+f+'.js','utf8')
-const ground=read('world').replace(/function texture[\s\S]*?function noise/,'function texture(p,paint){let id=++ti;new Uint32Array(E.memory.buffer,E.allocTex(id,p),(1<<p)**2).fill(0xff988156);E.mip(id);return id}\nfunction noise')
+const ground=read('world').replace(/function texture[\s\S]*?function noise/,'function texture(p,paint){let id=++ti;images[id]={};new Uint32Array(E.memory.buffer,E.allocTex(id,p),(1<<p)**2).fill(0xff988156);E.mip(id);return id}\nfunction noise')
 let program=read('game').replace(/^await loadStage.*$/gm,'')
 new Function("E","assert","fs",ground+read('geometry')+read('car')+read('impacts')+read('actors')+read('events')+read('physics')+read('gps').split('function pathMap')[0]+read('region')+read('districts')+read('frontier')+program.slice(program.indexOf('world();'),program.indexOf('let hardware'))+program.slice(program.indexOf('let x=2.57'),program.indexOf('function resize'))+program.slice(program.indexOf('function collision('),program.indexOf('function draw()'))+`
 const $=()=>({});let low=false,ultra=false,ac=null;w=1280;f=720
@@ -339,7 +339,7 @@ for(let c of courses){
  for(let j=0;j<120;j++)advanceRace(r,1/60)
  assert(r.bots[0].d===9&&r.gate===0)
  race=r;E.rewind(dynamicStart);raceObjects();assert(E.size()>dynamicStart+3000);race=null
- for(let j=0;j<6000&&!r.finished;j++){
+ for(let j=0;j<60*(6+r.total/18)&&!r.finished;j++){
   ;[x,z,yaw]=racePoint(r,max(0,r.time)*18,-2.55)
   advanceRace(r,1/60)
  }
@@ -351,7 +351,7 @@ for(let c of courses){
   ;[x,z,yaw]=racePoint(solo,0)
   for(let j=0;j<120;j++)advanceRace(solo,1/60)
   assert(!solo.points&&!solo.gate&&!solo.peak)
-  for(let j=0;j<4800&&!solo.finished;j++){
+  for(let j=0;j<60*(6+solo.total/speed)&&!solo.finished;j++){
    ;[x,z,yaw]=racePoint(solo,max(0,solo.time)*speed,0)
    advanceRace(solo,1/60)
   }

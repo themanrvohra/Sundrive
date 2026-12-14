@@ -15,12 +15,13 @@ from pathlib import Path
 import base64,re
 seen=set()
 data=Path('src/index.html').read_text()
-for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js','events.js','contacts.js','motors.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','game.js']:
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js','events.js','contacts.js','motors.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','lands.js','dispatch.js','game.js']:
  src=Path('src/'+f).read_text()
  for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
   if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)
   seen.add(ident)
  data=data.replace('@'+f,src)
+data=data.replace('@transport.css',Path('src/transport.css').read_text())
 for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg']:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 Path('dist/index.html').write_text(data)

@@ -150,6 +150,7 @@ async function checkAudio(){
  frame()
  assert($('load').hidden)
  assert.equal(marker,null)
+ const startButton=$('dispatch').querySelector('button');if(startButton){startButton.click();assert($('dispatch').hidden);frame()}
  if(process.argv.includes('--audio'))return await checkAudio()
  assert(finger('start',1,133,310,stick))
  assert(finger('start',2,778,310,gas))

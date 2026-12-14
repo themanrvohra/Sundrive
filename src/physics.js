@@ -236,7 +236,8 @@ function step(dt){
  if(gasBrake){pressure=max(0,pressure-gasBrake*dt/3.3);boostDelay=1.25}
  else if(boostDelay>0)boostDelay-=dt
  else if(!brake)pressure=min(1,pressure+dt/10)
- const slope=z>1118||z< -2820?(E.ground(z+1)-E.ground(z-1))*.5*cos(yaw):0
+ const slope=x>1250&&!endless&&typeof Lands!=='undefined'&&Lands.extension(x,z)?
+  .5*(Lands.height(x+sin(yaw),z+cos(yaw))-Lands.height(x-sin(yaw),z-cos(yaw))):z>1118||z< -2820?(E.ground(z+1)-E.ground(z-1))*.5*cos(yaw):0
  const accel=(F+R)/m-sgn*(loss+scrub)-9.81*slope-gasBrake*(9.4-.75*effort)
  let next=clamp(speed+dt*accel,min(speed,-12),max(speed,top))
  // Fictional cold-gas launch. One boost per standing start.

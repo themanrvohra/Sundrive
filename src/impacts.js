@@ -125,6 +125,7 @@ function contacts(dt){
   }
   onImpact(a,f,nx,nz,approach)
  }
+ if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve)
  if(endless)trailContacts(solve)
  else for(let b of cells.get(cellID(floor(x/24),floor(z/24)))||[])solve(b,false)
  if(traffic){for(let b of parkedCars)solve(b,true);for(let b of localTraffic)solve(b,true)}

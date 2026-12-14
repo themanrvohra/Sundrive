@@ -15,6 +15,7 @@ function closestRoad(X,Z,all=false){
  return {s,u,d:sqrt(d)}
 }
 function paved(X,Z){
+ if(X>1235&&typeof Lands!=="undefined"&&Lands.surface(X,Z))return true
  if(!onHighway(X,Z))return true
  if(abs(X-940)<27&&abs(Z-2099)<18.5||poiPaved(X,Z)||inAlley(X,Z)||abs(X)>=1492&&abs(X)<1598&&pierStops.some(t=>abs(Z-t)<7))return true
  if(depots.some(b=>abs(X-b.x)<25&&abs(Z-b.z)<24||abs(X-b.x)<8&&abs(Z-b.z+24)<6.1))return true
