@@ -663,5 +663,96 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign}){
    }
   }
  }
- return {init,boulevardEdges,controlTower,airportLife,access,terminal,garage,elevation,panel,gantry,post,parkway,boulevard,garden,surfaceLot,crossing}
+ function rail(X){
+  const b=Z+491
+  box(X,H+9.61,b,3716,.83,7.76,0xbab6ae)
+  box(X,H+10.44,b,3716,.17,6.86,0x5f6366)
+  for(let s of [-1,1]){
+   box(X,H+10.55,b+s*1.1,3716,.18,.21,0x41444b)
+   box(X,H+10.36,b+s*3.6,3716,1.04,.23,0x9c9f9f)
+   box(X,H+11.36,b+s*3.6,3716,.13,.31,0x4f5864)
+  }
+  for(let j=-28;j<=28;j++){
+   // Offset the pylons around all five garage entrances.
+   const u=X+64*j+25
+   if(abs(u-X)>1790||abs(u-X-480*round((u-X)/480))<14||abs(u-X-300)<25||abs(u-X+1330)<21)continue
+   box(u,H,b,1.94,9.65,1.75,0xb4b3aa)
+   hit(u,b,1.94,1.75)
+   if(near(u,b,405)){
+    box(u,H,b,2.69,.77,2.68,0x777981)
+    for(let k of [-1,1]){
+     rod([u,H+6.72,b],[u,H+9.56,b+k*3.14],.87,.73,0xc8c6c0,6)
+     box(u,H+9.42,b+k*1.9,5.81,.19,.37,white)
+     box(u,H+9.36,b+k*1.9,4.13,.08,.23,0xfbdfa8,solid)
+    }
+   }
+  }
+  for(let j=-2;j<=2;j++){
+   const u=X+j*480
+   if(!near(u,b,1570))continue
+   const c=airlines[j+2]
+   box(u,H+10.53,b-4.69,102,1.36,5.48,0xa9afbc)
+   box(u,H+10.29,b-4.79,102,.4,5.7,c)
+   const pt=(k,q)=>[u+q,H+14.5+4*sin(PI*k/12),b-1+7.7*cos(PI*k/12)]
+   for(let l=0;l<12;l++){
+    quad(pt(l,-52),pt(l,52),pt(l+1,52),pt(l+1,-52),l%3?0x90a7ac:0xd4d7d4)
+    if(near(u,b,328))for(let f=-52;f<=52;f+=13){
+     line(pt(l,f),pt(l+1,f),.114,white)
+    }
+   }
+   for(let k of [-1,1]){
+    const v=b+k*4.73-1
+    for(let n=-4;n<=4;n++)box(u+n*12,H+11.11,v,.23,4.73,.24,0x555b65)
+    const a=u+30*k
+    box(a,H+10.64,b-12.15,10,.92,15,slate)
+    box(a,H+11.51,b-13.79,9.6,3.08,16,0x91a6b4,glass[5],1,.28)
+    box(a,H+14.5,b-13.71,10,.38,16.5,white)
+   }
+   sign(u,H+12.4,b-8.75,22,2.21,49)
+   panel(u,H+11.51,b+5.12,15.73,3.69,12+j,2)
+  }
+ }
+ function train(X){
+  // 36 seconds between stations with a seven-second dwell. A smooth
+  // turnaround avoids flipping the train at either end of its route.
+  const sec=clock%344,step=floor(sec/43)
+  const t=clamp((sec%43-7)/36,0,1),r=step+t*t*(3-2*t)
+  const a=X+480*(2-abs(4-r)),v=Z+491
+  if(!near(a,v,1440))return
+  const doors=clamp(min(sec%43-1,6-sec%43),0,1)
+  for(let j=0;j<4;j++){
+   const u=a+20*(j-1.5)
+   box(u,H+11.04,v,19.11,.43,2.78,slate)
+   if(near(u,v,300))for(let b of [-6.34,6.34]){
+    box(u+b,H+10.84,v,3.43,.35,2.21,0x1c2125)
+    for(let f of [-1,1])rod([u+b+f,H+11.004,v-1.28],[u+b+f,H+11.004,v+1.28],.29,.29,0x2d3239,8)
+   }
+   box(u,H+11.39,v,19.73,2.59,3.6,white)
+   box(u,H+13.96,v,19.31,.22,3.49,silver)
+   box(u,H+14.1,v,7,.44,2.34,0x65676a)
+   for(let s of [-1,1]){
+    const side=v+s*1.812
+    front(u,H+12.13,side,19.58,1.52,0x24405a)
+    front(u,H+11.81,side,19.67,.32,0xde8741,solid)
+    if(!near(u,v,300))continue
+    for(let n=-4;n<=4;n++)if(abs(n)!==2){
+     front(u+n*2.14,H+12.23,side+s*.01,1.92,1.2,0x9baeb3,glass[4],.17,.146)
+    }else{
+     const a=u+n*2.14
+     front(a,H+11.4,side+s*.01,2.04,2.34,0x182335)
+     for(let q of [-1,1]){
+      const b=a+q*(.51+(s<0?doors*.92:0))
+      front(b,H+11.4,side+s*.027,.97,2.34,0xdbdee1)
+      front(b,H+12.25,side+s*.042,.72,1.18,0x213446)
+     }
+    }
+    if(j===0||j===3){
+     let r=j===0?-1:1
+     box(u+9.86*r,H+12.13,v,.095,1.59,3.46,0x1c2b37)
+     box(u+9.92*r,H+11.61,v+s*1.31,.13,.22,.32,r===(step<4?1:-1)?white:0xff3527,solid)
+    }
+   }
+  }
+ }
+ return {init,rail,train,boulevardEdges,controlTower,airportLife,access,terminal,garage,elevation,panel,gantry,post,parkway,boulevard,garden,surfaceLot,crossing}
 }

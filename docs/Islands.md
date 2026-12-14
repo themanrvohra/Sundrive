@@ -1,5 +1,7 @@
 # Coast to Coast • Driver and pilot guide
 
+[See the airport road, terminal screenshots and measured test results](Airport.md)
+
 ## Try a flight first
 
 Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. The Meridian 7 takes about eight minutes at normal simulation speed on the default assisted route. The Piperfin trainer takes about 22 minutes.

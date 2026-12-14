@@ -286,18 +286,37 @@ const Lands=(()=>{
  }
  function departures(X){
   const V=Z+436
-  for(let k=-11;k<=11;k++){
-   const a=X+k*144,b=a+144,u=H+elevated(a,V),v=H+elevated(b,V)
-   if(k>=10||k===-11)continue
-   for(let side of [-1,1]){
-    const z=V+side*9.2
-    quad([a,u,z],[a,u+.93,z],[b,v+.93,z],[b,v,z],0xd5c6b7)
+  // Match the four lanes on both approach curves. Draw every stripe on
+  // the actual ramp plane so paint and reflectors follow the grade.
+  const deck=(a,b,u,v)=>{
+   const pt=(t,d,y)=>[a+(b-a)*t,u+(v-u)*t+y,V+d]
+   const band=(d,w,h,c,f=0,g=1)=>quad(pt(f,d-w,h),pt(f,d+w,h),pt(g,d+w,h),pt(g,d-w,h),c,256)
+   const nearDeck=near((a+b)*.5,V,535)
+   quad(pt(0,-9.2,0),pt(0,9.2,0),pt(1,9.2,0),pt(1,-9.2,0),0xb1b3b7,road|asphalt,2.36,abs(a-b)/8)
+   for(let r of [-1,1]){
+    const face=(d,e,h,j,col)=>quad(pt(0,d*r,h),pt(1,d*r,h),pt(1,e*r,j),pt(0,e*r,j),col)
+    face(8.84,9.06,0,.38,0x969493)
+    face(9.06,9.1,.38,.84,0xc4bfb9)
+    face(9.1,9.49,.84,.84,0xe5dfd3)
+    face(9.49,9.49,.84,-.58,0x8b8989)
+    band(r*.15,.065,.052,gold)
+    band(r*8.39,.081,.055,cream)
+    if(!nearDeck)continue
+    line(pt(0,9.29*r,1.14),pt(1,9.29*r,1.14),.068,0x50535a)
+    let count=round(abs(b-a)/12)
+    for(let j=0;j<count;j++){
+     const t=j/count
+     band(4.26*r,.079,.059,cream,t,t+.35/count)
+     line(pt(t,9.29*r,.8),pt(t,9.29*r,1.14),.065,0x525761)
+     box(...pt(t,9.02*r,.55),.21,.11,.047,0xffb141,solid)
+     box(...pt(t,.15*r,.059),.114,.023,.107,0xffd467,solid)
+    }
    }
-   quad([a,u,V-9.2],[a,u,V+9.2],[b,v,V+9.2],[b,v,V-9.2],0xcecece,road|asphalt,2,14)
-   for(let j=0;j<8;j++){
-    const x=a+18*j,h=u+(v-u)*j/8
-    quad([x,h+.049,V-.12],[x+9,h+(v-u)/16+.049,V-.12],[x+9,h+(v-u)/16+.049,V+.12],[x,h+.049,V+.12],cream,solid)
-   }
+   if(nearDeck)band(0,8.83,.018,0x49494c,0,.086/abs(b-a))
+  }
+  for(let k=-10;k<10;k++){
+   const a=X+k*144,b=a+144
+   deck(a,b,H+6.9,H+6.9)
    for(let j=0;j<4;j++)for(let r of [-1,1]){
     let x=a+36*j,z=V+r*9.2
     box(x,H,z,1.5,6.9,1.1,0xa29e92)
@@ -310,12 +329,7 @@ const Lands=(()=>{
   for(const k of [-1,1]){
    for(let j=0;j<7;j++){
     const a=X+(1440+j*30)*k,b=a+30*k,u=H+elevated(a,V),v=H+elevated(b,V)
-    quad([a,u,V-9.2],[a,u,V+9.2],[b,v,V+9.2],[b,v,V-9.2],0xcecece,road|asphalt,2,3)
-    for(let r of [-1,1]){
-     const z=V+9.2*r
-     quad([a,u,z],[a,u+.92,z],[b,v+.92,z],[b,v,z],cream)
-    }
-    line([a,u+.056,V],[b,v+.056,V],.081,gold,solid)
+    deck(a,b,u,v)
    }
    for(let r of [-1,1]){
     if(k<0)sites.push({x:X,z:V+r*9.45,w:1650,d:.18})
@@ -487,8 +501,7 @@ const Lands=(()=>{
   }
   portal.controlTower(X)
   for(const s of [-1,1])portal.boulevardEdges(X,s,i)
-  box(X,H+10,Z+495,3830,1,6,0xe5dac5)
-  for(let j=-22;j<=22;j++)box(X+j*86,H,Z+495,1.7,10,3,0xc3b7ae)
+  portal.rail(X)
  }
  function airside(i){
   const X=field(i)
@@ -496,11 +509,7 @@ const Lands=(()=>{
    const [v,len]=Aviation.runways[j]
    if(Dispatch.plane?.lane!==j)pattern(X,Z+v,len,i,j)
   }
-  for(let j=0;j<4;j++){
-   let u=X+sin(clock*.018)*1760+j*20
-   box(u,H+11,Z+495,19.7,3,3.8,cream)
-   box(u,H+12,Z+495,19.8,1.18,3.88,teal)
-  }
+  portal.train(X)
   portal.airportLife(X,i)
   gateTraffic(X,i)
   for(let n=0;n<19;n++){
@@ -1094,6 +1103,139 @@ const Lands=(()=>{
    pavilion(u+(j===9?15:0),v+(j===9?0:j===15?10:-10),j)
   }
  }
+ // North bank seen from Washington Street. These distant buildings are
+ // scenery across the shipping channel, outside the street network.
+ function northBank(){
+  if(!Dispatch.plane&&!near(U+2950,Z+3200,low?907:2100))return
+  if(E.size()>1692500)return
+  const F=Z+3550
+  for(let n=-5;n<=6;n++){
+   let u=U+2910+n*184,v=F+cos(n*.8)*43
+   box(u,-7,v+218,185,10,480,0x8f827b,paving,28,7)
+   box(u,3,v+212,185,.7,470,0xb8ac95)
+   for(let r=0;r<2;r++)for(let b=0;b<3;b++){
+    let k=110+13*n+r*7+b*3,m=abs(k)%7
+    let a=u+(b-1)*59+(r?13:0),q=v+24+r*87+sin(k*2)*17
+    if(r&&(b===1||k%5===1))continue
+    let h=(r?67:23)+(1+sin(k*3.61))*(r?44:18)+cos(n)*12
+    if(!r&&b===2&&n%3===1)h+=62
+    let c=[0x8c969d,0xb2a699,0x80909c,0x8195a8][k%4],w=32+(m%4)*3
+    box(a,3.5,q,w,h,51,c,r?glass[m]:facades[k%4],4,h/13)
+    box(a,h+3.51,q,w+1,1.7,52,0xcaaf99)
+    box(a,h+5.2,q,w*.6,4+m*1.4,29,0x85939a,glass[m],3,1)
+    if(m===4&&h>65){
+     box(a,h+14.7,q,10,11,12,0x85888d)
+     rod([a,h+24,q],[a,h+57,q],1.9,.27,0xaeb0af)
+     box(a,h+57,q,.88,1.03,.88,0xeb272a,solid)
+    }
+   }
+   // A finger pier with mooring posts and a compact ferry shed.
+   box(u,-6,v-76,32,3.9,121,0x7f7266)
+   for(let s of [-1,1]){
+    for(let j=0;j<7;j++)box(u+s*15,-6,v-26-j*18,1.25,6.4,1.44,0x352e2b)
+    box(u+s*14,-2.1,v-34,2,5.8,20,0xb8aa96)
+   }
+   box(u,3.6,v-34,32,1,23,0x607887)
+  }
+  // Three cantilevered overlooks and their piles below the promenade.
+  for(let t=0;t<3;t++){
+   const u=U+2560+320*t,v=Z+3260
+   if(!near(u,v,690))continue
+   rect(u,v-25,7,31,H+.053,0xbab0a5,paving,1.5,6)
+   for(let s of [-1,1]){
+    rect(u+4.55*s,v-25,2.05,31,H+.055,0xbb8f7d,paving,1,7)
+    for(let j=0;j<3;j++){
+     const X=u+s*5.85,q=v-16-j*11
+     box(X,H,q,1.58,.54,2.07,0x706158,paving)
+     box(X,H+.54,q,1.5,.8,1.96,0x75923d,hedging)
+    }
+   }
+   box(u,H-1.6,v+44,16,1.63,88,0xbd9e7b,cedar,3,14)
+   box(u,H-2.1,v+95,43,2.15,26,0x977652,cedar,8,4)
+   for(let side of [-1,1]){
+    box(u+side*7.8,H+1,v+41,.16,.13,82,navy)
+    for(let i=0;i<11;i++)box(u+side*7.8,H,v+i*8,.13,1,.16,navy)
+    for(let i=0;i<5;i++){
+     const a=u+side*(i===4?17:6),b=v+15+21*i
+     rod([a,-7,b],[a,H-1,b],1.25,1.16,0x6c6b66,7)
+     box(a,H-3,b,4,1.49,3,0x897765)
+    }
+    box(u+side*13,H,v+89,.6,7.8,.63,cream)
+   }
+   box(u,H+7.6,v+89,32,.6,11,0xb9aa92)
+   sign(u,H+4.85,v+88.61,18,2.3,40)
+   for(let j=-5;j<=5;j++)box(u+j*3,H+7.98,v+89,.21,.23,12,navy)
+  }
+ }
+ // Geometry follows the actual perimeter, leaving the roads and the airfield
+ // connection open. Use an along-shore coordinate and an inland offset.
+ function waterfront(){
+  const over=!!Dispatch.plane
+  const dark=0x29383a
+  const edge=(across,dir,outer,a,b)=>{
+   const cross=across?z-Z:x-U,here=across?x-U:z-Z
+   if(!over&&(abs(outer-cross)>850||here<a-850||here>b+850))return
+   const point=(t,d)=>across?[U+t,Z+outer-dir*d]:[U+outer-dir*d,Z+t]
+   const block=(t,d,len,w,y,h,c,m=0)=>{
+    const [A,B]=point(t,d)
+    box(A,H+y,B,across?len:w,h,across?w:len,c,m,across?len/5:w/5,across?w/5:len/5)
+   }
+   let mid=(a+b)*.5,len=b-a
+   // Terraced breakwater, retaining wall and pedestrian esplanade.
+   block(mid,0,len,3,-43,42.96,0x807871,paving)
+   block(mid,-3,len,6,-43,35,0x77716b,paving)
+   block(mid,-10,len,11,-43,24,0x695f57,paving)
+   block(mid,-21,len,15,-43,11,0x565759,paving)
+   block(mid,6,len,11,-.14,.2,0xd9c6ad,paving)
+   block(mid,1,len,1.1,0,.59,0x9b8980,paving)
+   block(mid,1,len,1.26,.59,.1,0xeddcc7)
+   block(mid,1,len,.085,1.12,.078,dark)
+   if(abs(outer-cross)>680||here<a-680||here>b+680)return
+   margin=min(1700000,E.size()+(low?12500:21800))
+   // Interleave nearby details before distant ones at low settings.
+   const center=round(here/32)
+   for(let j=0;j<35&&E.size()<margin-450;j++){
+    let k=center+(j%2?1:-1)*ceil(j/2),t=k*32
+    if(t<a+15||t>b-15)continue
+    const [A,B]=point(t,22)
+    const close=near(A,B,157)
+    let palm=across&&t>4740
+    if(close||near(A,B,265)){
+     treeAt(...point(t-7,15.4),palm?12:9+sin(k)*2,palm)
+     treeAt(...point(t+10,29+cos(k)*5),10+cos(k*8)*3)
+     if(close&&k%2)treeAt(...point(t-2,38),5.4)
+    }
+    if(abs(k)%5===1){
+     // Open-sided waterfront shelters with masonry piers and a slatted roof.
+     block(t,18,13.2,11.4,-.21,.36,0xc9baac,paving)
+     for(let l of [-5,5])for(let q of [14,22]){
+      block(t+l,q,.53,.53,.15,3.52,brick)
+      hit(...point(t+l,q),.53,.53)
+     }
+     block(t,18,12,10,3.53,.19,dark)
+     block(t,18,12.5,10.4,3.72,.105,0xad704b)
+     if(close)for(let l=-5;l<=5;l++)block(t+l,18,.118,10.74,3.84,.14,0x503d2b)
+    }
+    if(!close)continue
+    for(let h=-15;h<16;h+=2)block(t+h,1,.072,.072,.675,.48,dark)
+    for(let d of [1.73,10.9])block(t,d,32,.22,.062,.016,0x896752)
+    const [L,R]=point(t-12,10.4)
+    rod([L,H,R],[L,H+4.4,R],.109,.062,dark,7)
+    rod([L,H+4.4,R],[L,H+4.65,R],.32,.18,0xffdc98,8,solid)
+    rod([L,H+4.65,R],[L,H+4.77,R],.36,.058,dark,8)
+    for(let l of [-.82,.82])block(t+l,9.1,.073,.57,.08,.49,dark)
+    for(let h=0;h<4;h++)block(t,8.9+h*.141,2.24,.128,.51,.075,0x945833)
+    for(let h=0;h<3;h++)block(t,9.42,2.24,.09,.61+h*.136,.118,0x985934)
+    block(t-7,15.4,6.6,3.66,.01,.32,0x7a715f,paving)
+    block(t-7,15.4,6.27,3.32,.33,.35,0x536d3b,lawn)
+   }
+  }
+  edge(true,1,3260,2320,6150)
+  edge(true,-1,-3260,2320,6150)
+  edge(false,1,6150,-3260,3260)
+  edge(false,-1,2320,-3260,-2100)
+  edge(false,-1,2320,2205,3260)
+ }
  function island(){
   rect(U+4235,Z,3830,6520,H-.02,0x7b9864,lawn,383,650)
   const flying=!!Dispatch.plane,aerial=flying&&Dispatch.plane.alt>160
@@ -1103,7 +1245,8 @@ const Lands=(()=>{
   for(let j=0;j<=23;j++)roadLine(U+2400+j*160,Z+(j>15?320:0),17,j>15?5776:6416)
   for(let j=-20;j<=20;j++){
    const short=j< -16&&j> -20
-   roadLine(U+(short?3550:4200),Z+j*160,short?2500:3800,17)
+   const left=j>=-13&&j<=13?2300:2392,right=short?4800:6088
+   roadLine(U+(left+right)*.5,Z+j*160,right-left,17)
   }
   for(const [u,v,a,b] of Transit.parkRoads)roadLine(U+(u+a)/2,Z+(v+b)/2,17,abs(v-b))
   if(!aerial)crossStreets(round((x-U)/160),round((z-Z)/160))
@@ -1135,6 +1278,8 @@ const Lands=(()=>{
   }
   if(near(U+5330,Z-2820,1300))links()
   if(near(U+5910,Z-2800,1370))resort()
+  waterfront()
+  northBank()
   horizon.emit(done,flying?17600:low?859:superUltra?4450:ultra?3240:2080,1719000)
  }
  // One mast at each corner. Use the same light phases and lamp material

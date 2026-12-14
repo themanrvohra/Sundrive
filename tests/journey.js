@@ -113,6 +113,26 @@ async function journey(){
   let seed=12345
   Math.random=()=>{seed=seed*16807%2147483647;return seed/2147483647}
  }
+ if(process.argv.includes('--approach')){
+  assert(process.env.SCENES,'Set SCENES to an existing image directory')
+  // Staged driver-eye regression views, independent from the driving tests.
+  const road=[
+   [1248,4056,.21,'cape'],[1290,4078,1.571,'causeway'],[1630,4078,1.571,'bridge'],
+   [1930,4078,1.571,'academy-turn'],[2092,4153,0,'school'],[2090,4216,0,'academy'],
+   [2170,4078,1.52,'curve'],[2226,4101,.85,'bend'],[2252,4242,0,'split'],
+   [2287,4386,1.06,'merge'],[2380,4398,1.57,'climb'],[2690,4397,1.57,'parking'],
+   [3060,4398,1.57,'upper'],[3100,4426,1.57,'lower'],[3122,4510,3.04,'station'],
+   [4000,4426,1.57,'international'],[4052,4398,1.57,'check-in'],[2020,4082,-1.57,'return']
+  ]
+  for(let [x,z,a,id] of road){go({x,z},a);capture(id)}
+  s.island=1;s.unlocked=true
+  for(let [x,z,a,id] of [[2558,3163,0,'washington'],[2460,3203,1.27,'promenade'],[2389,2640,-1.06,'harbor'],
+   [6078,-2013,1.13,'east-shore'],[2562,3102,0,'high-street'],[3690,-3130,3.14,'park'],
+   [1964,118,-1.47,'aurelia-curve'],[2010,201,0,'aurelia-school']]){
+   go({x:T.U+x,z:T.Z+z},a);capture(id)
+  }
+  return
+ }
  function resume(){
   D.persist()
   const saved=JSON.parse(cache.get(saveKey))
