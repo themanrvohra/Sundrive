@@ -1,0 +1,724 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/license",
+  "assets": {
+    "aerial_asphalt_01": {
+      "title": "Aerial Asphalt 01",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/aerial_asphalt_01",
+      "category": "Material",
+      "files": {
+        "aerial_asphalt_01.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_asphalt_01/aerial_asphalt_01_diff_1k.jpg",
+          "sha256": "28bfd71288b364f825e0feb750e487410422d80bf3c31d32da01cae3bf085b58"
+        },
+        "aerial_asphalt_01_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_asphalt_01/aerial_asphalt_01_nor_gl_1k.jpg",
+          "sha256": "7a58cb4460f75b66359b8e19bc92585554a79c2b0009e2b9e21eccac0a58d3f6"
+        },
+        "aerial_asphalt_01_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_asphalt_01/aerial_asphalt_01_arm_1k.jpg",
+          "sha256": "95eb82c215b9a3e24cc637a7f1ad514a45d6e188d2c121f5a38315ddff03fbf6"
+        }
+      }
+    },
+    "asphalt_07": {
+      "title": "Asphalt 07",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/asphalt_07",
+      "category": "Material",
+      "files": {
+        "asphalt_07.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_07/asphalt_07_diff_1k.jpg",
+          "sha256": "ac1dd04834e969f76c63773fd3ce7fba75727e36abd4bddb2fbeb06098e0f810"
+        },
+        "asphalt_07_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_07/asphalt_07_nor_gl_1k.jpg",
+          "sha256": "63543f5c0cee136adfb748622227a11ce53d4de0bf65eb23098a0711de353893"
+        },
+        "asphalt_07_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_07/asphalt_07_arm_1k.jpg",
+          "sha256": "f2dd36fc9ec982642a6e079ba76f33805d5d20adb9a19e46a0ed88dc445e6d0e"
+        }
+      }
+    },
+    "asphalt_track": {
+      "title": "Asphalt Track",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/asphalt_track",
+      "category": "Material",
+      "files": {
+        "asphalt_track.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_track/asphalt_track_diff_1k.jpg",
+          "sha256": "05c4e79cd99160075969d37bfc6ef72be262153a410bb45510b2c23f7303894c"
+        }
+      }
+    },
+    "brick_wall_08": {
+      "title": "Brick Wall 08",
+      "artists": [
+        "Amal Kumar"
+      ],
+      "page": "https://polyhaven.com/a/brick_wall_08",
+      "category": "Material",
+      "files": {
+        "brick_wall_08.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_08/brick_wall_08_diff_1k.jpg",
+          "sha256": "e20bb6a284e612c4b3fd67e501fb1578705de3559872434e98be832c42671b85"
+        }
+      }
+    },
+    "brushed_concrete": {
+      "title": "Brushed Concrete ",
+      "artists": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/brushed_concrete",
+      "category": "Material",
+      "files": {
+        "brushed_concrete.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brushed_concrete/brushed_concrete_diff_1k.jpg",
+          "sha256": "4054ed6eb65cd063356ffb4a88706b7d7b78c5435051c48bf0ee64290f04bc8c"
+        },
+        "brushed_concrete_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brushed_concrete/brushed_concrete_nor_gl_1k.jpg",
+          "sha256": "f4953a881f34627cefcc22f780d392314635e31bb41f75cf3888a5af55c21820"
+        },
+        "brushed_concrete_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brushed_concrete/brushed_concrete_arm_1k.jpg",
+          "sha256": "374e4408acfb0bb4512f904f6fd3ae1006195ed12f2e258625b5b8b3a91f6528"
+        }
+      }
+    },
+    "coast_rocks_03": {
+      "title": "Coast Rocks 03",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/coast_rocks_03",
+      "category": "Landscape model",
+      "files": {
+        "coast_rocks_03.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coast_rocks_03/coast_rocks_03_1k.gltf",
+          "sha256": "50a6df79bc54a54019b818d2a3d831da40dad09519658259236e0ea1b191d8e5"
+        },
+        "coast_rocks_03.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/coast_rocks_03/coast_rocks_03.bin",
+          "sha256": "3936cfa8f679c237a1d9479a471c5008a219e7803aba142f2748ce6dbec54ca5"
+        }
+      }
+    },
+    "coast_sand_02": {
+      "title": "Coast Sand 02",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/coast_sand_02",
+      "category": "Material",
+      "files": {
+        "coast_sand_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_02/coast_sand_02_diff_1k.jpg",
+          "sha256": "6854bc49936d7b2971b579095c21342ad2c8fd1495aa3382b840335202964f53"
+        },
+        "coast_sand_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_02/coast_sand_02_nor_gl_1k.jpg",
+          "sha256": "285a9b5c7f39215a1446c51a69d81228a01277ebafc48b9aeebd115066b4f796"
+        }
+      }
+    },
+    "concrete_pavement_02": {
+      "title": "Concrete Pavement 02",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/concrete_pavement_02",
+      "category": "Material",
+      "files": {
+        "concrete_pavement_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+          "sha256": "e129ee6b59b6ed7f65b4c4c5ba9eb583d13d040ec26bef5d5d4e0080fe342e7a"
+        },
+        "concrete_pavement_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_nor_gl_1k.jpg",
+          "sha256": "26c09320b3373da7f55edb8165562f16d36c07161c9c715787a09daf5910450c"
+        },
+        "concrete_pavement_02_arm.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_arm_1k.jpg",
+          "sha256": "544908f84d1ba795a5a7cc843dbf9b35a91d7e24e8c4127a41ae4bdebc06ca80"
+        }
+      }
+    },
+    "concrete_tile_facade": {
+      "title": "Concrete Tile Facade",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/concrete_tile_facade",
+      "category": "Material",
+      "files": {
+        "concrete_tile_facade.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_tile_facade/concrete_tile_facade_diff_1k.jpg",
+          "sha256": "5ee9dbcaf3351b3d8193a5bd9e024adb484a078a60acf90eb240f7aaae1b53cd"
+        }
+      }
+    },
+    "dark_brick_wall": {
+      "title": "Dark Brick Wall",
+      "artists": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/dark_brick_wall",
+      "category": "Material",
+      "files": {
+        "dark_brick_wall.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_brick_wall/dark_brick_wall_diff_1k.jpg",
+          "sha256": "5ec2718d497fadae9492d0b6977a1de3f0867c9ccbf65a835f9bbe48d632a228"
+        },
+        "dark_brick_wall_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_brick_wall/dark_brick_wall_nor_gl_1k.jpg",
+          "sha256": "89b4b43655f87ca41734021986ff6261b41e624108eeb17ac24ea67593cb5858"
+        }
+      }
+    },
+    "exterior_aircon_unit": {
+      "title": "Exterior Aircon Unit",
+      "artists": [
+        "Monsta3D"
+      ],
+      "page": "https://polyhaven.com/a/exterior_aircon_unit",
+      "category": "Street model",
+      "files": {
+        "exterior_aircon_unit.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/exterior_aircon_unit/exterior_aircon_unit_1k.gltf",
+          "sha256": "f19d85c76948903047c2846068aeaa376d5e956a410675268cb6cb6aac5d97c2"
+        },
+        "exterior_aircon_unit.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/exterior_aircon_unit/exterior_aircon_unit.bin",
+          "sha256": "b4b9ad082bdaa8f8b437bc14d9981caeaf318334499d4bf65d616fb2ec0c5ca8"
+        },
+        "exterior_aircon_unit_01_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_01_diff_1k.jpg",
+          "sha256": "2ae5005b4836d2c91d1e712d9acf425c7dcc4973b7c0fc6f23da9afaa6381da6"
+        }
+      }
+    },
+    "fern_02": {
+      "title": "Fern 02",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/fern_02",
+      "category": "Landscape model",
+      "files": {
+        "fern_02_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_alpha_1k.jpg",
+          "sha256": "4d8c4d57373651e500f1a3b2071cd59d2d9cc031bc30ff73bc8a5d2b2c91571a"
+        },
+        "fern_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+          "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+        },
+        "fern_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+          "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+        },
+        "fern_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+          "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+        }
+      }
+    },
+    "fire_hydrant": {
+      "title": "Fire Hydrant",
+      "artists": [
+        "Gonçalo Felício"
+      ],
+      "page": "https://polyhaven.com/a/fire_hydrant",
+      "category": "Street model",
+      "files": {
+        "fire_hydrant.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fire_hydrant/fire_hydrant_1k.gltf",
+          "sha256": "aaca81b2904e6e5f1fb10a854c7b9a921232624387d1f8757b5c6bdaedcd9eb0"
+        },
+        "fire_hydrant.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fire_hydrant/fire_hydrant.bin",
+          "sha256": "a3c7ed023bc4aff190902764326e7f83ae1a108f6bac2a1b637c38a8e03eb516"
+        },
+        "fire_hydrant_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fire_hydrant/fire_hydrant_diff_1k.jpg",
+          "sha256": "a3d0b8b6fcd8a39c8d5067f8ef95e3290053131887398f89baf57c1f8d24ab45"
+        }
+      }
+    },
+    "flower_ursinia": {
+      "title": "Flower Ursinia",
+      "artists": [
+        "Jenelle van Heerden",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/flower_ursinia",
+      "category": "Landscape model",
+      "files": {
+        "flower_ursinia_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_ursinia/flower_ursinia_alpha_1k.jpg",
+          "sha256": "9bc28f9f7d611b5d85effecce14983ff390f246b01f1d58abb03340b59d39782"
+        },
+        "flower_ursinia.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_ursinia/flower_ursinia_1k.gltf",
+          "sha256": "aaa44302d04f39f03773db09deb561113213ef97155cec7d3744a079bc07b580"
+        },
+        "flower_ursinia.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_ursinia/flower_ursinia.bin",
+          "sha256": "40ff08d800264713ef4895c01fbb1cdf1979d8d27a80e392e8669623da2c2ab8"
+        },
+        "flower_ursinia_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_ursinia/flower_ursinia_diff_1k.jpg",
+          "sha256": "469ecb556fc52bdc140905cfa31694743971866ddd647fffb2b65b8336cbea66"
+        }
+      }
+    },
+    "grass_ground": {
+      "title": "Grass Ground",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/grass_ground",
+      "category": "Material",
+      "files": {
+        "grass_ground.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+          "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b"
+        },
+        "grass_ground_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_gl_1k.jpg",
+          "sha256": "7000e2ccd479bb7b66dcdf4faef7b47554324566886314ca620cbf03e274e826"
+        }
+      }
+    },
+    "grass_medium_02": {
+      "title": "Grass Medium 02",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/grass_medium_02",
+      "category": "Landscape model",
+      "files": {
+        "grass_medium_02_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_02/grass_medium_02_alpha_1k.jpg",
+          "sha256": "5d832bb55433c8f401b314d5b7676b427e86ed74f4feb124bfae1581e38a772c"
+        },
+        "grass_medium_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_02/grass_medium_02_1k.gltf",
+          "sha256": "7037f8d2dfc6aeec0bf72f4eeb96cfa3f6b3a5e6c6f0bc5de537c055b2fd5d04"
+        },
+        "grass_medium_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/grass_medium_02/grass_medium_02.bin",
+          "sha256": "aa8493bc1544a89e08bf440c7ba361042bfe6ea48b1fefc7e4af2dfff42fdf4a"
+        },
+        "grass_medium_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_02/grass_medium_02_diff_1k.jpg",
+          "sha256": "91ae99005b449011aceb207a68a937258fd9bfd66ff367d344c50398b1df389c"
+        }
+      }
+    },
+    "grey_roof_tiles_02": {
+      "title": "Grey Roof Tiles 02",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/grey_roof_tiles_02",
+      "category": "Material",
+      "files": {
+        "grey_roof_tiles_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_diff_1k.jpg",
+          "sha256": "3f001b2f07b5b1f4f8475187ed8fde2699319b15dfcf72ea4741570679560fe7"
+        },
+        "grey_roof_tiles_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_nor_gl_1k.jpg",
+          "sha256": "94a3f9eebe085b0df60efb34dff132caf85bc77b66c8d50c44404cdcbc5c67e7"
+        }
+      }
+    },
+    "island_tree_01": {
+      "title": "Island Tree 01",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/island_tree_01",
+      "category": "Landscape model",
+      "files": {
+        "island_tree_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/island_tree_01/island_tree_01_1k.gltf",
+          "sha256": "78e905a40670bfabb2760601d4d9a6c17193a50d68e6271c66893eb7bd75906d"
+        },
+        "island_tree_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/island_tree_01/island_tree_01.bin",
+          "sha256": "1faa817b46e24ed6fc90d3ec72188a0dc5ac75e82c89b3dd3c5fdaecf7cc005c"
+        }
+      }
+    },
+    "lambis_shell": {
+      "title": "Lambis Shell",
+      "artists": [
+        "Kuutti Siitonen"
+      ],
+      "page": "https://polyhaven.com/a/lambis_shell",
+      "category": "Landscape model",
+      "files": {
+        "lambis_shell.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lambis_shell/lambis_shell_1k.gltf",
+          "sha256": "3fbfbe990b12f33af079671bc9ea9b1dd46b50f823692b72aa0d89fe850328e3"
+        },
+        "lambis_shell.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/lambis_shell/lambis_shell.bin",
+          "sha256": "3129e3a175dbeba8375b21b8f5dec3b559a173f116dc4c402d79afd8751df7aa"
+        },
+        "lambis_shell_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lambis_shell/lambis_shell_diff_1k.jpg",
+          "sha256": "0b9296a51b8a157fff2245fced2a7723db9db4c7ea3e976802e1f9d3f93b7cc8"
+        }
+      }
+    },
+    "leafy_grass": {
+      "title": "Leafy Grass",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/leafy_grass",
+      "category": "Material",
+      "files": {
+        "leafy_grass.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+          "sha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a"
+        }
+      }
+    },
+    "modular_urban_apartments_facade": {
+      "title": "Modular Urban Apartments Facade",
+      "artists": [
+        "James Ray Cock"
+      ],
+      "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
+      "category": "Street model",
+      "files": {
+        "modular_urban_apartments_facade.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf",
+          "sha256": "1a5a17dffd27fb9e1236dea7e51c4e0393a9d88ed0885a0621e67a37f80b27eb"
+        },
+        "modular_urban_apartments_facade.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
+          "sha256": "f041e71b6bd31864f20dd64d3a82519454a603c300686161e0349ff44f838bf2"
+        },
+        "modular_urban_apartments_facade_objects_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_1k.jpg",
+          "sha256": "038083f96e63d92e6a30685f1a7f5b5b01a6448118dfecd6ed364d31088db7df"
+        },
+        "modular_urban_apartments_facade_trim_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_1k.jpg",
+          "sha256": "10097392fa107eb3723fff229f1f9522dedd2f91e4bdc3eaac884325d42ddf8e"
+        }
+      }
+    },
+    "outdoor_table_chair_set_01": {
+      "title": "Outdoor Table Chair Set 01",
+      "artists": [
+        "James Ray Cock"
+      ],
+      "page": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "category": "Street model",
+      "files": {
+        "outdoor_table_chair_set_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_1k.gltf",
+          "sha256": "1b718deb56a9f07b260a5f95926fb7caa5fd27918cacca283414c840e46415f2"
+        },
+        "outdoor_table_chair_set_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/outdoor_table_chair_set_01/outdoor_table_chair_set_01.bin",
+          "sha256": "d62458c79c6c902d1195bff875e42bf7579c6b309c6b96f9cd7543af43170220"
+        },
+        "outdoor_table_chair_set_01_chair_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_diff_1k.jpg",
+          "sha256": "60ed02a2c36098069235ad82937b2602e8940346f1d6a75c6386e78e03dbacb3"
+        },
+        "outdoor_table_chair_set_01_table_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_diff_1k.jpg",
+          "sha256": "7743a55a3a646ebdd9969e72594cb8b94e318d38956f2172a5e6934609a68bf4"
+        }
+      }
+    },
+    "palm_bark": {
+      "title": "Palm Bark",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/palm_bark",
+      "category": "Material",
+      "files": {
+        "palm_bark.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_diff_1k.jpg",
+          "sha256": "80cbe5ee11af799db082cdb342601a70b81a5f54b98eb587e87dcb5bf5e1f395"
+        },
+        "palm_bark_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_nor_gl_1k.jpg",
+          "sha256": "4b558654ea5f92e61fe5be5d3df2f79aedd7e5f0e230a08954c1794a6a20dc25"
+        }
+      }
+    },
+    "pine_sapling_small": {
+      "title": "Pine Sapling Small",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/pine_sapling_small",
+      "category": "Landscape model",
+      "files": {
+        "pine_sapling_small.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pine_sapling_small/pine_sapling_small_1k.gltf",
+          "sha256": "f358c01926861dd082f32dba60f7c9fba232b585a985cf38c0d2229eecf4bc48"
+        },
+        "pine_sapling_small.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/pine_sapling_small/pine_sapling_small.bin",
+          "sha256": "b4d2fc73d53f1d8717eb5ef9a2c66957d2a53152787e543aace88fcd6fca94ef"
+        }
+      }
+    },
+    "planter_box_02": {
+      "title": "Planter Box 02",
+      "artists": [
+        "James Ray Cock"
+      ],
+      "page": "https://polyhaven.com/a/planter_box_02",
+      "category": "Street model",
+      "files": {
+        "planter_box_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_box_02/planter_box_02_1k.gltf",
+          "sha256": "9ae29e813136cb056c672edbc5833ff5af2042b3cd15abc652e9d3fc338dca71"
+        },
+        "planter_box_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/planter_box_02/planter_box_02.bin",
+          "sha256": "eedaf12238996e02f5aa8e44515ec8746cc1bac19cb3480a5914a7b4ea20dcda"
+        },
+        "planter_box_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_box_02/planter_box_02_diff_1k.jpg",
+          "sha256": "0500b512d922e2dc311fb4d1bd23dd982732f1ed2d79264f608487e69ef193c1"
+        }
+      }
+    },
+    "rock_face_04": {
+      "title": "Rock Face 04",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/rock_face_04",
+      "category": "Material",
+      "files": {
+        "rock_face_04.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_04/rock_face_04_diff_1k.jpg",
+          "sha256": "c6be671d52946f04a270ba721b0dc5b00a3cd0ad88bd812c205fadcf642b1a75"
+        },
+        "rock_face_04_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_04/rock_face_04_nor_gl_1k.jpg",
+          "sha256": "11bff093f11f837fdb7667a40098d7b9ace0413cd480114c1063c5c48cb6fd47"
+        }
+      }
+    },
+    "sand_02": {
+      "title": "Sand 02",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/sand_02",
+      "category": "Material",
+      "files": {
+        "sand_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sand_02/sand_02_diff_1k.jpg",
+          "sha256": "1429b1930308f623f3d9ff56315b0c894004731c239019353ff9bfefabe70ee9"
+        }
+      }
+    },
+    "sand_rocks_small_01": {
+      "title": "Sand Rocks Small 01",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/sand_rocks_small_01",
+      "category": "Landscape model",
+      "files": {
+        "sand_rocks_small_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/sand_rocks_small_01/sand_rocks_small_01_1k.gltf",
+          "sha256": "8d5dd6fc49f00646f3df1cee18c731c72b843fc9d448830bac5f151180a63d0e"
+        },
+        "sand_rocks_small_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/sand_rocks_small_01/sand_rocks_small_01.bin",
+          "sha256": "77ea63c7cb39654b3e804f3b3a3dafdb5a39ff828192465276908dc3a963a44e"
+        }
+      }
+    },
+    "shrub_03": {
+      "title": "Shrub 03",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/shrub_03",
+      "category": "Landscape model",
+      "files": {
+        "shrub_03_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_03/shrub_03_alpha_1k.jpg",
+          "sha256": "a696908aa8144a2697eb528815acf103ac6c5e3511aace8383f771b2f9c4ade8"
+        },
+        "shrub_03.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_03/shrub_03_1k.gltf",
+          "sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+        },
+        "shrub_03.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin",
+          "sha256": "bf4df21e6d2a2bc5f00b4c9142f776171fe7da00cf960001825748067af542b6"
+        },
+        "shrub_03_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_03/shrub_03_diff_1k.jpg",
+          "sha256": "3cadc7aba46d3aabbd7d6d2b1d04aa32e2a7da0bc87c2d38ef3cb1ee42cb03ec"
+        }
+      }
+    },
+    "sparse_grass": {
+      "title": "Sparse Grass",
+      "artists": [
+        "Amal Kumar"
+      ],
+      "page": "https://polyhaven.com/a/sparse_grass",
+      "category": "Material",
+      "files": {
+        "sparse_grass.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sparse_grass/sparse_grass_diff_1k.jpg",
+          "sha256": "ae94f2b34597b9108eefd88217f55eccaec6d6b382e858a478ee92df90e66617"
+        }
+      }
+    },
+    "street_lamp_01": {
+      "title": "Street Lamp 01",
+      "artists": [
+        "Josh Dean"
+      ],
+      "page": "https://polyhaven.com/a/street_lamp_01",
+      "category": "Street model",
+      "files": {
+        "street_lamp_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
+          "sha256": "5d0358ede168b5e04547780b99d8e6d651cbe644e468e67cb505019047cbd5c8"
+        },
+        "street_lamp_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin",
+          "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401"
+        },
+        "street_lamp_01_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg",
+          "sha256": "3e9d3471b33eb1f8075ed741c2b1932103598626d057ca12ef38005ea5fcb165"
+        }
+      }
+    },
+    "tree_bark_03": {
+      "title": "Tree Bark 03",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/tree_bark_03",
+      "category": "Material",
+      "files": {
+        "tree_bark_03.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_diff_1k.jpg",
+          "sha256": "2b48c669a1787d708b1c10b3c726fddf9007099d5eb8873e316d388a8079a12b"
+        },
+        "tree_bark_03_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_nor_gl_1k.jpg",
+          "sha256": "36d355a7cb1d5158aa4ae8d36792ec1a4e47434063d7d13d0c56dfeb805c237f"
+        }
+      }
+    },
+    "tree_small_02": {
+      "title": "Tree Small 02",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/tree_small_02",
+      "category": "Landscape model",
+      "files": {
+        "tree_small_02_alpha.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg",
+          "sha256": "66d49e18d043c483d0f4a8638f379ec164e30a61e9c10e60384e72815ca0bb40"
+        },
+        "tree_small_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tree_small_02/tree_small_02_1k.gltf",
+          "sha256": "3062a709614c05b80fdc1e56583998bc3cb1027b0d52f956c8ecfb882ff8ca6d"
+        },
+        "tree_small_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_small_02/tree_small_02.bin",
+          "sha256": "8da6c3c389ad8748286d1b7488cd827f75ebdad9d8f59ef7dfb0916df5edc634"
+        },
+        "tree_small_02_leaves_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg",
+          "sha256": "261e7d7a5ac7d2e16ea8823ff8510be8f3f615999724232994039ad2885e5c36"
+        }
+      }
+    },
+    "utility_box_02": {
+      "title": "Utility Box 02",
+      "artists": [
+        "James Ray Cock"
+      ],
+      "page": "https://polyhaven.com/a/utility_box_02",
+      "category": "Street model",
+      "files": {
+        "utility_box_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/utility_box_02/utility_box_02_1k.gltf",
+          "sha256": "d3f87ce0852709498602f6a096be99a9e13f0ac2619f99edcebad9e89f9faf00"
+        },
+        "utility_box_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/utility_box_02/utility_box_02.bin",
+          "sha256": "0f0a3f8ecc0358e36e97120aa752c2456a78bf922671e6f77e402b0aa58ecfce"
+        },
+        "utility_box_02_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/utility_box_02/utility_box_02_diff_1k.jpg",
+          "sha256": "78a0c93b1d8d394beee5989c0d3470a9c8c4e902f708acf3c11cd4edafbe08b1"
+        }
+      }
+    },
+    "wooden_picnic_table": {
+      "title": "Wooden Picnic Table",
+      "artists": [
+        "Ulan Cabanilla"
+      ],
+      "page": "https://polyhaven.com/a/wooden_picnic_table",
+      "category": "Street model",
+      "files": {
+        "wooden_picnic_table.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_picnic_table/wooden_picnic_table_1k.gltf",
+          "sha256": "6b0dd9916fd87dba2e5baad06e20c0badf68bc68a5761a13854fa9a215c6bd50"
+        },
+        "wooden_picnic_table.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/wooden_picnic_table/wooden_picnic_table.bin",
+          "sha256": "1efd51c292843194fbd709452d56d06c9ddc770f43a013db57ca79bfc2731b01"
+        },
+        "wooden_picnic_table_bottom_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_picnic_table/wooden_picnic_table_bottom_diff_1k.jpg",
+          "sha256": "887b9a57213f87196fb090419e14d00095af8fa56c93ca6cd7d0d70ef4e5fd27"
+        },
+        "wooden_picnic_table_top_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_picnic_table/wooden_picnic_table_top_diff_1k.jpg",
+          "sha256": "4aefdef35bf343410dbebd8577dfc968f1d6420ccddc601b19912e84b2accc0a"
+        }
+      }
+    }
+  }
+}

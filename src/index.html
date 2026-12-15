@@ -215,7 +215,15 @@ details{margin-top:16px}summary{cursor:pointer;color:#e7e8ef}
 #skyModes,#modes{display:grid;grid-template-columns:repeat(3,1fr)}
 #skyModes button{gap:6px}
 #skyModes svg{width:18px;height:18px;stroke-width:1.6}
-#modes{grid-template-columns:1fr 1fr}
+#modes{grid-template-columns:1fr 1fr}#customPanel [aria-pressed=true]{color:#111;background:#ffbd67}
+#physicsMode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#tireGrades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+#tireGrades span{display:grid;gap:6px;text-align:center;align-items:center;border:1px solid #ffffff19;background:#090d1799;border-radius:12px;padding:9px 2px;font-variant-numeric:tabular-nums}
+#tireGrades b{font-size:10px;color:#a4b5d0}
+#tireGrades strong{font-size:19px;line-height:1.2;color:#f6f7fa}
+#tireGrades small{color:#71e1ca;font-size:11px}
+#tireGrades .worn :is(strong,small){color:#ff906d}
+#carCondition{color:#d7e0e9;font-size:11px;line-height:1.6}
 #controlNote,#renderLabel{font:12px/1.5 Inter;color:#c6cade;margin:9px 0 0}
 #pausePane .wide button{font-size:13px}
 #pausePane .wide{gap:7px}
@@ -442,6 +450,16 @@ body.analog #stick~button{display:none}
 }
 #pausePane #mixer{margin:0;border:0;padding:0;border-bottom:1px solid #ffffff21}
 #mixer summary{font-weight:600;padding:14px 0;touch-action:manipulation}
+#mixer .bank-info{display:flex;align-items:center;gap:10px;margin:12px 0 8px}
+#mixer .bank-info button{min-width:133px;padding:0 9px;font-size:12px;min-height:36px}
+#mixer .bank-info button[aria-pressed=true]{background:#84e5c71a;border-color:#84e5c76b;color:#a8f6df}
+#mixer .bank-info span{color:#b8cadd;font-size:12px}
+#mixer details a{color:#a4e6ff;overflow-wrap:anywhere}
+#mixer details p{margin:8px 0}
+#mixTracks{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+#mixTracks .setting{align-items:baseline;line-height:1.3;overflow-wrap:anywhere}
+#mixTracks .mixStrip:first-child{grid-column:1/-1}
+@media(max-width:385px){#mixTracks{grid-template-columns:1fr}#mixer .bank-info{flex-wrap:wrap}}
 #mixStatus{float:right;color:#ffc674;font-size:13px}
 #mixer .setting{margin:9px 0 0;font-size:14px;gap:8px}
 #pages #mixer input{margin:0;height:34px;display:block}
@@ -509,7 +527,7 @@ body.showroom #pausePane .panel{gap:11px;padding:clamp(14px,2.1vw,25px);backgrou
 #pausePane #editionStatus{margin:0;color:#e0e8f6;font:600 12px/1.5 Inter;letter-spacing:.015em;min-height:0}
 #showroomPage #catalog #editions{max-height:none;overflow:visible;gap:8px}
 #pausePane #showroomPage #editions button{align-self:stretch;justify-content:flex-start;line-height:1.18;padding:0 0 9px;border-radius:9px;overflow:hidden;gap:4px;background:#1e2836;border:1px solid #394456}
-#editions button .carArt{display:block;width:100%;aspect-ratio:2/1;background:#394456 url("data:image/webp;base64,@src/gallery.webp") var(--col) var(--row)/900% 700% no-repeat}
+#editions button .carArt{display:block;width:100%;aspect-ratio:2/1;background:#394456 url("data:image/webp;base64,@src/gallery.webp") var(--col) var(--row)/900% var(--sheetRows) no-repeat}
 #editions button .modelName,#editions button small{padding:0 7px}
 #editions button small{color:#b2c0d0;margin-top:3px;font-size:9px}
 #pausePane #showroomPage #editions button:hover{border-color:#a6b7cb}
@@ -538,6 +556,11 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
  body.showroom #pages :is(#leather,#finish,#alloy,#tint) button{padding:0;font-size:11px}
  body.showroom #pages .wide{gap:4px}
 }
+#pausePane #pages #finish,#extras{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#extras{grid-template-columns:1fr 1fr;margin-top:14px}
+#extras label{display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:11px;font-size:12px;font-weight:650;color:#ececf2;background:#ffffff0c}
+#extras input[type=color]{background:none;border:0;width:38px;height:30px;padding:0;margin-left:auto;cursor:pointer}
+#extras input[type=checkbox]{accent-color:#ffbd67;margin:0}
 </style></head>
 <body>
 <canvas id="gpu" hidden></canvas><canvas id="screen" aria-label="Sundrive open world driving game"></canvas>
@@ -589,7 +612,8 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <button class="big" id="photo">Save photo</button>
 </div>
 <details id="modelNotes"><summary>Model credits &amp; career unlocks</summary>
-<p>57 community models and three SunDrive builds. Free Roam includes every car. Career models share ownership and upgrades with their Fleet counterpart. Concepts and tuned specifications are fictional. Driver views use a custom functional dashboard.</p>
+<p>Aircraft and airport meshes include adaptations of <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">A320, A350, A380, B737 and B787 by amvlab</a> and <a href="https://sketchfab.com/3d-models/boeing-747-d234e311a36f475395ed44d3b9518ff5" target="_blank" rel="noopener">Boeing 747 by amanda_98</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://www.innerscene.com/tools/library/3d-parts/tag/aircraft" target="_blank" rel="noopener">Innerscene</a> CC0 models. Simplified, re-scaled, rigged and repainted for Sundrive.</p>
+<p>100 community models and three SunDrive builds. Free Roam includes every car. Career models share ownership and upgrades with their Fleet counterpart. Concepts and tuned specifications are fictional. Driver views use a custom functional dashboard.</p>
 <p><a href="https://skfb.ly/ovA69" target="_blank" rel="noopener">Lamborghini Aventador with Interior</a> by BlackCube · <a href="https://skfb.ly/oRnMV" target="_blank" rel="noopener">Ferrari f40</a> by Black Snow · <a href="https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b" target="_blank" rel="noopener">BMW M4 Competition M Package</a> by 𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™.</p>
 <p>All three under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Meshes simplified, rescaled, recolored and rigged for SunDrive. Unofficial fan models. Additional meshes below adapted and rigged under each listed license.</p><p>570s-2016.bin · &quot;2016 McLaren 570S Coupe&quot; (https://skfb.ly/prYpp) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>artura-2023.bin · &quot;2023 McLaren Artura&quot; (https://skfb.ly/pqQZX) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
@@ -600,7 +624,6 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <p>f430.bin · &quot;2005 Ferrari F430&quot; (https://skfb.ly/prtB6) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>f488.bin · &quot;2019 Ferrari 488 Pista Spider&quot; (https://skfb.ly/prvMq) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>f812.bin · &quot;2017 Cavallo 812 Superfast&quot; (https://skfb.ly/pDuES) by Galaxy Car Showroom is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
-<p>ferzor.bin · &quot;Lamborghini - Ferzor&quot; (https://skfb.ly/otQHV) by SINNIK is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>gallardo.bin · &quot;Lamborghini Gallardo 2010&quot; (https://skfb.ly/6R8VY) by Artem P is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>gt-2020.bin · &quot;2020 McLaren GT&quot; (https://skfb.ly/psILo) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>huracan.bin · &quot;2019 Lamborghini Huracán EVO&quot; (https://skfb.ly/pBZKS) by Galaxy Car Showroom is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
@@ -646,19 +669,77 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <p>tucson.bin · <a href="https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589" target="_blank" rel="noopener">2015 Hyundai Tucson</a> by razor24 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 <p>quattro.bin · <a href="https://sketchfab.com/3d-models/b9ccdd8ddc154ee99ab153794042fd07" target="_blank" rel="noopener">1980 Audi Ur Quattro</a> by Robert Doman · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 <p>gullwing.bin · <a href="https://sketchfab.com/3d-models/505241c829c540a4921533000736904e" target="_blank" rel="noopener">Mercedes-Benz 300 SL Gullwing</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>Additional models adapted for this update via Objaverse. Each mesh was fitted, simplified, recolored and rigged for the game and remains under its linked license. Vehicle performance and trim are game estimates.</p>
+<p>bronco.bin · <a href="https://sketchfab.com/3d-models/0876db48ce354f3a81f6cbd307b0324e" target="_blank" rel="noopener">2021 Ford Bronco Wildtrak</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>chiron.bin · <a href="https://sketchfab.com/3d-models/0bc2e020f1af4ffaa8074ed09ba0f811" target="_blank" rel="noopener">Bugatti Chiron</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>gls.bin · <a href="https://sketchfab.com/3d-models/1827be72ffd44b51870aecf67e6cca71" target="_blank" rel="noopener">Mercedes Benz GLS 520</a> by chbennington475 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>navigator.bin · <a href="https://sketchfab.com/3d-models/1da79a33e49d4d2eabc5b5cbac578adf" target="_blank" rel="noopener">2019 Lincoln Navigator</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>kona.bin · <a href="https://sketchfab.com/3d-models/20896e8928d943dabcaaf67dbb53c9da" target="_blank" rel="noopener">2019 Hyundai Kona</a> by RADMATTER12 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>riviera.bin · <a href="https://sketchfab.com/3d-models/268d8b02b7e6424cb624ca3718b5cc27" target="_blank" rel="noopener">1971 Buick Riviera Custom</a> by everhard · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>duster.bin · <a href="https://sketchfab.com/3d-models/30bc2e09de66426bb67be72c95fa2476" target="_blank" rel="noopener">2011 Dacia (Renault) Duster</a> by razor24 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>grsupra.bin · <a href="https://sketchfab.com/3d-models/3721f30145c142f299b7f697d2a82869" target="_blank" rel="noopener">2020-toyota-supra-gr</a> by lukas.ohmer · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>expedition.bin · <a href="https://sketchfab.com/3d-models/726cf283cc6b409b8351a03a6da90209" target="_blank" rel="noopener">2020 Ford Expedition</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>gt3.bin · <a href="https://sketchfab.com/3d-models/78d5c47ab2554c2592b7e499179a0792" target="_blank" rel="noopener">Porsche 911 GT3</a> by ChevroletSS · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>taycan.bin · <a href="https://sketchfab.com/3d-models/875072396ef541e3b106152e6dea6978" target="_blank" rel="noopener">2020 Porsche Taycan</a> by martin002 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>rrvogue.bin · <a href="https://sketchfab.com/3d-models/a85ccd028acb406793603ae8b2a5e696" target="_blank" rel="noopener">Range Rover</a> by tosbin · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>i8.bin · <a href="https://sketchfab.com/3d-models/be86c11531c0485990aff2b79fdbe997" target="_blank" rel="noopener">2019 BMW i8 Roadster</a> by Anders Chin · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>etron.bin · <a href="https://sketchfab.com/3d-models/d4332b131b834fd09197b4665e1ce99a" target="_blank" rel="noopener">2020 Audi E Tron</a> by Lqquis (lugerdev) · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>rrsport.bin · <a href="https://sketchfab.com/3d-models/d82c3429fd994265b15cc13a3432fdcb" target="_blank" rel="noopener">Range Rover Sport SVR</a> by 506609 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>x5m.bin · <a href="https://sketchfab.com/3d-models/e0cb9b7d5f934b30bcc4bc4da154e3f8" target="_blank" rel="noopener">2020-bmw-x5-m-competition</a> by Shawn 684 M · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>rogue.bin · <a href="https://sketchfab.com/3d-models/e32dd7e919b84cf09ed542adaa0a2dd3" target="_blank" rel="noopener">2014 Nissan Rogue (X- Trail)</a> by Carz_s13 · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+<p>p1.bin · <a href="https://sketchfab.com/3d-models/e791b5aee5c6497c83994f4e5f1db84b" target="_blank" rel="noopener">McLaren P1</a> by hartwelkisaka · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>c8.bin · <a href="https://sketchfab.com/3d-models/e9406c1c582f47299d0729c385ff332f" target="_blank" rel="noopener">2019 Chevrolet Corvette C8 Stingray</a> by 592818 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ct5.bin · <a href="https://sketchfab.com/3d-models/fee53419bf07472abec92f155de467a7" target="_blank" rel="noopener">Cadillac CT5</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>venue.bin · <a href="https://sketchfab.com/3d-models/90472979c9a24f31a432b58c06381085" target="_blank" rel="noopener">2020 Hyundai Venue</a> by Carz_s13 · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+<p>hilux.bin · <a href="https://sketchfab.com/3d-models/0234ebed01ee4b87affed0e58673247e" target="_blank" rel="noopener">Toyota Hilux 2007</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>model-s.bin · <a href="https://sketchfab.com/3d-models/05fc567cc4e644d5bd3098cb521ab609" target="_blank" rel="noopener">Tesla Model S</a> by Sengchor · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>jetta.bin · <a href="https://sketchfab.com/3d-models/0d194df27b3742be9e76bee46f04bf92" target="_blank" rel="noopener">Volkswagen jetta 2.0 TDI</a> by giuffridamassimino · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>xc90.bin · <a href="https://sketchfab.com/3d-models/10f799e0228d4720837b10746fb7669b" target="_blank" rel="noopener">Volvo XC90</a> by Staks · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ghost.bin · <a href="https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62" target="_blank" rel="noopener">Rolls Royce Ghost</a> by kurojishi · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>gtblack.bin · <a href="https://sketchfab.com/3d-models/20db8f28297044ecb864c2e9e9dc19ad" target="_blank" rel="noopener">Mercedes-AMG GT Black Series 2021</a> by GY4N Models · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ke80.bin · <a href="https://sketchfab.com/3d-models/2b30faa611e64177a94a69098d27d1fb" target="_blank" rel="noopener">Toyota Corolla (KE80)</a> by remtromol · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>fortuner.bin · <a href="https://sketchfab.com/3d-models/3d9701bc2610466198f2cea996bd0fdc" target="_blank" rel="noopener">2020 Toyota Fortuner Legender</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>lc500.bin · <a href="https://sketchfab.com/3d-models/3f6118da005a457a9ce6d737e5d1e37d" target="_blank" rel="noopener">Lexus LC-500</a> by Socksthecat · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>cobra.bin · <a href="https://sketchfab.com/3d-models/452789440b5e46c682cb827eaed538d2" target="_blank" rel="noopener">Shelby Cobra 427</a> by dmitry04 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>stockcar.bin · <a href="https://sketchfab.com/3d-models/6d426f7505044e1c8ab52d1fe9657d97" target="_blank" rel="noopener">Nascar-2016-toyota-camry</a> by lukas.ohmer · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>e36.bin · <a href="https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac" target="_blank" rel="noopener">BMW E36 M3</a> by Martin Trafas · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>one1.bin · <a href="https://sketchfab.com/3d-models/882076231aee470fb3417aa7605818d6" target="_blank" rel="noopener">Koenigsegg One1</a> by 592818 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>db11.bin · <a href="https://sketchfab.com/3d-models/936854ba7dde46f09a47d355d433808c" target="_blank" rel="noopener">2017 Aston Martin DB11 [5.2L Twin-Turbo V12]</a> by Hari · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>a45.bin · <a href="https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc" target="_blank" rel="noopener">Mercedes-Benz A45 AMG 2018</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>shelby.bin · <a href="https://sketchfab.com/3d-models/b60b3a520c024fd69416d56a71900626" target="_blank" rel="noopener">Ford Mustang Shelby 2012</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>senna.bin · <a href="https://sketchfab.com/3d-models/bd892e8f8802436fb85e58e1cd4214fa" target="_blank" rel="noopener">2020 Mc Laren Senna GTR</a> by 592818 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>demon.bin · <a href="https://sketchfab.com/3d-models/c91bea8c7d114555a0d5ca400dc17db6" target="_blank" rel="noopener">dodge challenger demon  (FREE MODEL)</a> by javadbayat · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>cinque.bin · <a href="https://sketchfab.com/3d-models/d00ae7697a704afda5efbfdf5aab0b1b" target="_blank" rel="noopener">Fiat 500</a> by Sdeto · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>mx5.bin · <a href="https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041" target="_blank" rel="noopener">Mazda Miata MX-5 NA</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>s13.bin · <a href="https://sketchfab.com/3d-models/e398ad20e83d42e581ab43438d5b6e49" target="_blank" rel="noopener">Nissan Silvia S13</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>eg6.bin · <a href="https://sketchfab.com/3d-models/f81da34570b145deb463fa091604d251" target="_blank" rel="noopener">1991 Honda Civic EG6</a> by rifdanzz · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ae86.bin · <a href="https://sketchfab.com/3d-models/fe02fba6302e450ea8424591493341ea" target="_blank" rel="noopener">Toyota Corolla AE86 Trueno</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 </details>
 <div class="row wide" id="garage" style="display:none"></div><p id="spec"></p>
 <p id="launchInfo" hidden>Gas boost · Hold accelerate from rest for a 0–60 mph launch in 0.6 s.</p>
 <div id="styleTools" hidden>
-<h2>Body finish</h2><div class="row wide" id="finish"><button aria-pressed="true">Gloss</button><button>Satin</button><button>Matte</button><button>Vanta</button><button>Carbon</button></div>
+<h2>Body finish</h2><div class="row wide" id="finish"><button aria-pressed="true">Gloss</button><button>Satin</button><button>Matte</button><button>Vanta</button><button>Carbon</button><button>Metallic</button><button>Pearl</button><button>Forged</button><button>Chrome</button></div>
 <h2>Paint · <span id="shadeName"></span></h2><div class="row" id="colors"></div>
+<div id="extras">
+<label>Custom RGB<input type="color" id="rgbBody" aria-label="Custom body color" value="#357fc0"></label>
+<label><input type="checkbox" id="duoFlag">Two-tone<input type="color" id="duoPicker" aria-label="Upper body color"></label>
+<label><input type="checkbox" id="trimFlag">Trim<input type="color" id="trimPicker" aria-label="Exterior trim color"></label>
+<label><input type="checkbox" id="clampsFlag">Calipers<input type="color" id="clampsPicker" aria-label="Brake caliper color"></label>
+</div>
 <h2>Window tint</h2><div class="row wide" id="tint"><button>Clear glass</button><button>Smoke</button><button>Privacy</button></div>
 
 <h2>Upholstery</h2><div class="row wide" id="leather"><button>Stock</button><button>Onyx</button><button>Wine</button><button>Ivory</button><button>Tan</button></div>
 <h2>Wheel finish</h2><div class="row wide" id="alloy"><button>Silver</button><button>Black</button><button>Bronze</button><button>Chrome</button></div>
 </div>
 </section>
-<section hidden><h2>Handling</h2><div class="row wide" id="driveMode"><button>Street</button><button>Sport</button><button>Drift</button></div>
+<section hidden><h2>Driving physics</h2>
+<div class="row wide" id="physicsMode"><button>Arcade</button><button>Balanced</button><button>Realistic</button><button>Simulation</button></div>
+<p id="physicsNote"></p>
+<details><summary>Vehicle condition</summary>
+<div id="tireGrades"><span><b>FL</b><strong></strong><small></small></span><span><b>FR</b><strong></strong><small></small></span><span><b>RL</b><strong></strong><small></small></span><span><b>RR</b><strong></strong><small></small></span></div>
+<p id="impactDetail"></p><p id="carCondition"></p>
+</details>
+<h2>Handling</h2><div class="row wide" id="driveMode"><button>Street</button><button>Sport</button><button>Drift</button></div>
 <p id="controlNote"></p><h2>Gas brake assist</h2><div id="assist" class="row wide"><button>Off</button><button>Auto</button><button>Manual</button></div><p id="boostNote"></p>
 
 <h2>Reverse after stopping</h2><div class="row wide" id="hold"><button>Press again</button><button>Keep holding</button></div><p id="holdNote"></p>
@@ -675,7 +756,20 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <label class="setting">Road motion <output id="ridePct"></output></label><input aria-label="Road motion" id="rideAmt" type="range" min="0" max="120" step="5" value="85">
 <h2>Transmission</h2><div class="row wide" id="shift"><button>Automatic</button><button>Manual</button></div><p id="shiftNote"></p>
 </section>
-<section hidden><h2>Driving events</h2><div id="challenge" class="wide"><button>Race</button><button>Time trial</button><button>Drift</button><button>Speed trap</button></div><p id="eventRule"></p><div id="races"></div><button class="big" id="quitRace" hidden>Leave race</button>
+<section hidden><button class="big" id="quitRace" hidden>Leave race</button>
+<h2>Pacifica International Raceway</h2>
+<div id="pirCourse" class="row wide"><button>Grand Prix</button><button>Ridge</button><button>Club</button></div>
+<p id="pirLap"></p>
+<div id="pirLaps" class="row wide"><button>1 lap</button><button>3 laps</button><button>5 laps</button></div>
+<div id="pirGrid" class="row wide"><button>4 cars</button><button>12 cars</button><button>24 cars</button></div>
+<div id="pirStart" class="row wide"><button>Standing</button><button>Rolling</button></div>
+<div id="pirLine" class="row wide"><button>Racing line</button><button>No guide</button></div>
+<div class="row wide"><button id="pirPractice">Practice</button><button id="pirTime">Time trial</button><button id="pirQualify">Qualify</button></div>
+<button id="pirLaunch" class="big">Start race</button>
+<p>Qualify to set a grid position. Stop in the pit lane by the numbered garages for tires, fuel and repairs. Choose weather below.</p>
+<h2>Meridian Links</h2><div class="row wide"><button id="pirClub">Clubhouse</button><button id="pirCart">Drive cart</button></div>
+<p>18 holes · Par 72 · 7,017 yd. Drive the paths in Free Drive or bring a Links Cart for club trips in Career.</p>
+<h2>Driving events</h2><div id="challenge" class="wide"><button>Race</button><button>Time trial</button><button>Drift</button><button>Speed trap</button></div><p id="eventRule"></p><div id="races"></div>
 <h2>Endless drives</h2><div id="endless" class="row wide"><button>Urban</button><button>Suburban</button><button>Rural</button></div>
 <h2>Pacifica Island</h2><div class="row wide" id="starts"><button id="town">Downtown</button><button id="bay">Bridge</button><button id="hills">Suburbs</button></div>
 
@@ -696,12 +790,15 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <details id="mixer"><summary>Sound &amp; volume <span id="mixStatus"></span></summary>
 <div class="row wide"><button id="muteMix">Mute</button><button id="testMotor">Rev car</button><button id="testRain">Test rain</button></div>
 <label class="setting">Master volume <output id="volumePct"></output></label><input aria-label="Master volume" id="volumeAmt" type="range" min="0" max="100" step="2" value="72">
+<div class="bank-info"><button id="sampleMode" aria-pressed="true">Recorded + synth</button><span id="bankState">Loads on demand</span></div>
 <div id="mixTracks"></div>
-<p>Engine volume is saved separately for each car. Switch cars in Garage to adjust another one.</p>
+<p>Engine volume follows your car. Exhaust, turbo and transmission adjust the layers within it. Set each aircraft’s trim in Flight.</p>
+@audio-credits.html
 </details>
-<h2>Graphics</h2><div class="wide" id="modes"><button id="balanced" style="grid-column:1/-1">Auto · Target 60 FPS</button><button id="super">Super Ultra</button><button id="ultra">Ultra</button><button class="active" id="hi">High detail</button><button id="lo">Performance</button></div>
-<p id="renderLabel"></p><p>Manual WebGL presets keep your chosen scale. Auto adjusts detail and resolution.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
-<label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="100" step="5" value="100">
+<h2>Graphics</h2><div class="wide" id="modes"><button id="safeMode">Safe</button><button id="lite">Low</button><button id="lo">Performance</button><button id="regular">Balanced</button><button id="hi">High</button><button id="ultra">Ultra High</button><button id="super">Extra High</button><button id="cinema">Cinematic</button><button id="userQuality">Custom</button><button id="balanced">Auto · 60 FPS</button></div>
+<div id="customPanel" hidden><h2>Scene detail</h2><div class="row wide"><button id="q_lo">Lite</button><button id="q_regular">Mid</button><button id="q_hi">High</button><button id="q_ultra">Ultra</button><button id="q_super">Max</button></div></div>
+<p id="renderLabel"></p><p>Only Auto changes quality while you drive. The resolution slider adjusts the selected preset.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
+<label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="125" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
 <h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>
 <h2>Touch controls</h2><div class="row wide" id="pads"><button>Auto</button><button>Joystick</button><button>Arrows</button><button>Off</button></div>
@@ -737,16 +834,30 @@ async function loadStage(label,progress){
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
 }
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
+// Decode the local atlas while preparing the engine.
+let landscapeAtlas=null,tilesReady
+if(typeof Image==='function'){
+ const tiles=new Image()
+ tiles.src='data:image/webp;base64,@src/landscape.webp'
+ if(tiles.decode)tilesReady=tiles.decode().then(()=>tiles,()=>null)
+}
 const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=>c.charCodeAt(0)))).instance.exports
+if(tilesReady){landscapeAtlas=await tilesReady;tilesReady=null}
+const botanicalFile='@src/botany.bin'
 @world.js
+await loadStage('DRAWING FOLIAGE',7)
 @geometry.js
+await loadStage('FINISHING MATERIALS',12)
 @car.js
 @physics.js
 @impacts.js
+@roadfleet.js
+@footpaths.js
 @actors.js
 @events.js
 @contacts.js
 @motors.js
+@resonance.js
 @gps.js
 @gpu.js
 @region.js
@@ -759,9 +870,12 @@ const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=
 @propulsion.js
 @horizon.js
 @approach.js
+@aircraft.js
 @lands.js
 @collection.js
 @dispatch.js
+@links-cart.js
+@peninsula.js
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 @game.js

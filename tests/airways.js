@@ -5,7 +5,7 @@ const {T,A}=new Function(fs.readFileSync('src/transit.js','utf8')+fs.readFileSyn
 let flights=0,maxTracking=0,worstTouch=0,slowest=0,highTaxi=0
 assert.equal(A.routeLength(0).toFixed(3),T.gap.toFixed(3))
 for(let via=1;via<=2;via++){
- assert(A.routeLength(via)>T.gap+700)
+ assert(A.routeLength(via)>T.gap+10)
  for(const m of A.types)for(const from of [0,1]){
   const p=A.apron(A.start(m.id,from))
   p.payload=m.mass*.055
@@ -17,7 +17,7 @@ for(let via=1;via<=2;via++){
    if(i%90===0){
     fixes.add(A.nextFix(p).name)
     if(p.taxi)highTaxi=Math.max(highTaxi,Math.abs(p.centerError))
-    if(p.airborne&&p.remaining<T.gap-4200){
+    if(p.airborne&&p.remaining<T.gap-60){
      peak=Math.max(Math.abs(p.z-p.center),peak)
      if(error<Math.abs(p.crossTrack)){error=Math.abs(p.crossTrack);remaining=p.remaining}
     }
@@ -25,7 +25,7 @@ for(let via=1;via<=2;via++){
   }
   assert(p.secured&&!p.failed&&p.landed===1-from,[via,m.name,from,p.failed,p.phase,p.x,p.z,error,remaining].join(' '))
   assert(fixes.has(via===1?'NORTH':'SOUTH')&&fixes.has('MERGE'),m.name)
-  assert(peak>3500&&p.distance>A.routeLength(via),m.name+' skipped the ocean fix')
+  assert(peak>65&&p.distance>A.routeLength(via),m.name+' skipped the ocean fix')
   maxTracking=Math.max(error,maxTracking)
   slowest=Math.max(p.elapsed,slowest)
   worstTouch=Math.max(p.impact,worstTouch)
@@ -33,4 +33,4 @@ for(let via=1;via<=2;via++){
  }
 }
 console.log({flights,maxTracking,highTaxi,worstTouch,slowest})
-assert(highTaxi<3&&maxTracking<500&&worstTouch<3)
+assert(highTaxi<3&&maxTracking<95&&worstTouch<3)

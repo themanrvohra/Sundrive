@@ -1,0 +1,662 @@
+{
+  "0876db": {
+    "uid": "0876db48ce354f3a81f6cbd307b0324e",
+    "name": "2021 Ford Bronco Wildtrak",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/0876db48ce354f3a81f6cbd307b0324e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-031/0876db48ce354f3a81f6cbd307b0324e.glb",
+    "sha256": "9e1ac3bbbb17aa0a17064324e7aca9de6d0f13d08c89aa88cea88867d2ffae11",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2021-ford-bronco-wildtrak-0876db48ce354f3a81f6cbd307b0324e",
+      "title": "2021 Ford Bronco Wildtrak"
+    }
+  },
+  "0bc2e0": {
+    "uid": "0bc2e020f1af4ffaa8074ed09ba0f811",
+    "name": "Bugatti Chiron",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/0bc2e020f1af4ffaa8074ed09ba0f811",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-013/0bc2e020f1af4ffaa8074ed09ba0f811.glb",
+    "sha256": "aed5cc54ce7b1b5cc05240649278a19333933e7ce8077118d26057268b24adff",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bugatti-chiron-0bc2e020f1af4ffaa8074ed09ba0f811",
+      "title": "Bugatti Chiron"
+    }
+  },
+  "1827be": {
+    "uid": "1827be72ffd44b51870aecf67e6cca71",
+    "name": "Mercedes Benz GLS 520",
+    "author": "chbennington475",
+    "url": "https://sketchfab.com/3d-models/1827be72ffd44b51870aecf67e6cca71",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-005/1827be72ffd44b51870aecf67e6cca71.glb",
+    "sha256": "cbc174685cfce23f4a9174ec76ef27991edfb5b9ca9e40f3c8e242b18c6b2442",
+    "glb_credit": {
+      "author": "chbennington475 (https://sketchfab.com/chbennington475)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mercedes-benz-gls-520-1827be72ffd44b51870aecf67e6cca71",
+      "title": "Mercedes Benz GLS 520"
+    }
+  },
+  "1da79a": {
+    "uid": "1da79a33e49d4d2eabc5b5cbac578adf",
+    "name": "2019 Lincoln Navigator",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/1da79a33e49d4d2eabc5b5cbac578adf",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-032/1da79a33e49d4d2eabc5b5cbac578adf.glb",
+    "sha256": "b690bb74b22b269507969a3ddeaa89add443c4f4c39d183e8f2ef95e15a69609",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2019-lincoln-navigator-1da79a33e49d4d2eabc5b5cbac578adf",
+      "title": "2019 Lincoln Navigator"
+    }
+  },
+  "20896e": {
+    "uid": "20896e8928d943dabcaaf67dbb53c9da",
+    "name": "2019 Hyundai Kona",
+    "author": "RADMATTER12",
+    "url": "https://sketchfab.com/3d-models/20896e8928d943dabcaaf67dbb53c9da",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-024/20896e8928d943dabcaaf67dbb53c9da.glb",
+    "sha256": "4654d9ded7b654f7a79e958aaecfeb36bf8654eccd80e354bd340ad758b06639",
+    "glb_credit": {
+      "author": "RADMATTER12 (https://sketchfab.com/RADMATTER12)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2019-hyundai-kona-20896e8928d943dabcaaf67dbb53c9da",
+      "title": "2019 Hyundai Kona"
+    }
+  },
+  "268d8b": {
+    "uid": "268d8b02b7e6424cb624ca3718b5cc27",
+    "name": "1971 Buick Riviera Custom",
+    "author": "everhard",
+    "url": "https://sketchfab.com/3d-models/268d8b02b7e6424cb624ca3718b5cc27",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-020/268d8b02b7e6424cb624ca3718b5cc27.glb",
+    "sha256": "3f9fb4b65d48bfa145fb94cd86a64db99a89dc8dcacba887f9122c0f0bd15364",
+    "glb_credit": {
+      "author": "everhard (https://sketchfab.com/everhard)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1971-buick-riviera-custom-268d8b02b7e6424cb624ca3718b5cc27",
+      "title": "1971 Buick Riviera Custom"
+    }
+  },
+  "30bc2e": {
+    "uid": "30bc2e09de66426bb67be72c95fa2476",
+    "name": "2011 Dacia (Renault) Duster",
+    "author": "razor24",
+    "url": "https://sketchfab.com/3d-models/30bc2e09de66426bb67be72c95fa2476",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-020/30bc2e09de66426bb67be72c95fa2476.glb",
+    "sha256": "96253aa272e8c20965400ddbe99608ec3ecc8268f63a2810197c0f1be891247b",
+    "glb_credit": {
+      "author": "razor24 (https://sketchfab.com/razor24)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2011-dacia-renault-duster-30bc2e09de66426bb67be72c95fa2476",
+      "title": "2011 Dacia (Renault) Duster"
+    }
+  },
+  "3721f3": {
+    "uid": "3721f30145c142f299b7f697d2a82869",
+    "name": "2020-toyota-supra-gr",
+    "author": "lukas.ohmer",
+    "url": "https://sketchfab.com/3d-models/3721f30145c142f299b7f697d2a82869",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-040/3721f30145c142f299b7f697d2a82869.glb",
+    "sha256": "6c4c62ba195ccded27b6588375dc4e7a48761590c81e80927de0086e2d7770cf",
+    "glb_credit": {
+      "author": "lukas.ohmer (https://sketchfab.com/lukas.ohmer)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-toyota-supra-gr-3721f30145c142f299b7f697d2a82869",
+      "title": "2020-toyota-supra-gr"
+    }
+  },
+  "726cf2": {
+    "uid": "726cf283cc6b409b8351a03a6da90209",
+    "name": "2020 Ford Expedition",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/726cf283cc6b409b8351a03a6da90209",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-033/726cf283cc6b409b8351a03a6da90209.glb",
+    "sha256": "77226fd7f5b61d982253e14862ba44d4ca82663dc2e2fd3e96e790d97ee23ab3",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-ford-expedition-726cf283cc6b409b8351a03a6da90209",
+      "title": "2020 Ford Expedition"
+    }
+  },
+  "78d5c4": {
+    "uid": "78d5c47ab2554c2592b7e499179a0792",
+    "name": "Porsche 911 GT3",
+    "author": "ChevroletSS",
+    "url": "https://sketchfab.com/3d-models/78d5c47ab2554c2592b7e499179a0792",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-046/78d5c47ab2554c2592b7e499179a0792.glb",
+    "sha256": "2c8ecc16ff979bd09aaac8eca6775cc838fdbc2ca618c24db704aced69c00d32",
+    "glb_credit": {
+      "author": "ChevroletSS (https://sketchfab.com/ChevroletSS)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792",
+      "title": "Porsche 911 GT3"
+    }
+  },
+  "875072": {
+    "uid": "875072396ef541e3b106152e6dea6978",
+    "name": "2020 Porsche Taycan",
+    "author": "martin002",
+    "url": "https://sketchfab.com/3d-models/875072396ef541e3b106152e6dea6978",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-014/875072396ef541e3b106152e6dea6978.glb",
+    "sha256": "b93347425d0c30c55647742dc77d0a4e9bec7ec8c423a8214a655928a213d0c6",
+    "glb_credit": {
+      "author": "martin002 (https://sketchfab.com/martin002)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-porsche-taycan-875072396ef541e3b106152e6dea6978",
+      "title": "2020 Porsche Taycan"
+    }
+  },
+  "a85ccd": {
+    "uid": "a85ccd028acb406793603ae8b2a5e696",
+    "name": "Range Rover",
+    "author": "tosbin",
+    "url": "https://sketchfab.com/3d-models/a85ccd028acb406793603ae8b2a5e696",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-056/a85ccd028acb406793603ae8b2a5e696.glb",
+    "sha256": "4e51d84915a6a5cd2703dfcb45f85ac1db082abd20b2bd58d559c9273b08b123",
+    "glb_credit": {
+      "author": "tosbin (https://sketchfab.com/tosbin)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/range-rover-a85ccd028acb406793603ae8b2a5e696",
+      "title": "Range Rover"
+    }
+  },
+  "be86c1": {
+    "uid": "be86c11531c0485990aff2b79fdbe997",
+    "name": "2019 BMW i8 Roadster",
+    "author": "Anders Chin",
+    "url": "https://sketchfab.com/3d-models/be86c11531c0485990aff2b79fdbe997",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-026/be86c11531c0485990aff2b79fdbe997.glb",
+    "sha256": "51d625e175f9f5cec77f7b490b63b05c981e1c908dd76b9f8c940dbe02e3c09c",
+    "glb_credit": {
+      "author": "Anders Chin (https://sketchfab.com/Anders.Chin)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2019-bmw-i8-roadster-be86c11531c0485990aff2b79fdbe997",
+      "title": "2019 BMW i8 Roadster"
+    }
+  },
+  "d4332b": {
+    "uid": "d4332b131b834fd09197b4665e1ce99a",
+    "name": "2020 Audi E Tron",
+    "author": "Lqquis",
+    "url": "https://sketchfab.com/3d-models/d4332b131b834fd09197b4665e1ce99a",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-037/d4332b131b834fd09197b4665e1ce99a.glb",
+    "sha256": "0a12b63ef6a51a14929c963803c5650809daf09639b87062dd1a0c0046e3418d",
+    "glb_credit": {
+      "author": "lugerdev (https://sketchfab.com/lugerdev)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-audi-e-tron-d4332b131b834fd09197b4665e1ce99a",
+      "title": "2020 Audi E Tron"
+    }
+  },
+  "d82c34": {
+    "uid": "d82c3429fd994265b15cc13a3432fdcb",
+    "name": "Range Rover Sport SVR",
+    "author": "506609",
+    "url": "https://sketchfab.com/3d-models/d82c3429fd994265b15cc13a3432fdcb",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-048/d82c3429fd994265b15cc13a3432fdcb.glb",
+    "sha256": "ca89ada88399d4de9fb5c94dfbeb6398731bb423ab4783ce0fe7442edab1be4e",
+    "glb_credit": {
+      "author": "506609 (https://sketchfab.com/506609)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/range-rover-sport-svr-d82c3429fd994265b15cc13a3432fdcb",
+      "title": "Range Rover Sport SVR"
+    }
+  },
+  "e0cb9b": {
+    "uid": "e0cb9b7d5f934b30bcc4bc4da154e3f8",
+    "name": "2020-bmw-x5-m-competition",
+    "author": "Shawn 684 M",
+    "url": "https://sketchfab.com/3d-models/e0cb9b7d5f934b30bcc4bc4da154e3f8",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-002/e0cb9b7d5f934b30bcc4bc4da154e3f8.glb",
+    "sha256": "4acd04b2f224348f48600349af573174be46491772d0ed3ca31e3e95c36947f1",
+    "glb_credit": {
+      "author": "Shawn 684 M (https://sketchfab.com/adim09)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-bmw-x5-m-competition-e0cb9b7d5f934b30bcc4bc4da154e3f8",
+      "title": "2020-bmw-x5-m-competition"
+    }
+  },
+  "e32dd7": {
+    "uid": "e32dd7e919b84cf09ed542adaa0a2dd3",
+    "name": "2014 Nissan Rogue (X- Trail)",
+    "author": "Carz_s13",
+    "url": "https://sketchfab.com/3d-models/e32dd7e919b84cf09ed542adaa0a2dd3",
+    "license": "by-sa",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-035/e32dd7e919b84cf09ed542adaa0a2dd3.glb",
+    "sha256": "682f3e1f56c9cf78ecdf8e2420a8e06521f2b921a3c4733e1c11434488e9cb43",
+    "glb_credit": {
+      "author": "Carz_s13 (https://sketchfab.com/carzgfx)",
+      "license": "CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2014-nissan-rogue-x-trail-e32dd7e919b84cf09ed542adaa0a2dd3",
+      "title": "2014 Nissan Rogue (X- Trail)"
+    }
+  },
+  "e791b5": {
+    "uid": "e791b5aee5c6497c83994f4e5f1db84b",
+    "name": "McLaren P1",
+    "author": "hartwelkisaka",
+    "url": "https://sketchfab.com/3d-models/e791b5aee5c6497c83994f4e5f1db84b",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-037/e791b5aee5c6497c83994f4e5f1db84b.glb",
+    "sha256": "25506d474d5a0b6d6cf65f2e082f3bf3bc4b6e795cee3adb5113ad165d0d534d",
+    "glb_credit": {
+      "author": "hartwelkisaka (https://sketchfab.com/hartwelkisaka)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mclaren-p1-e791b5aee5c6497c83994f4e5f1db84b",
+      "title": "McLaren P1"
+    }
+  },
+  "e9406c": {
+    "uid": "e9406c1c582f47299d0729c385ff332f",
+    "name": "2019 Chevrolet Corvette C8 Stingray",
+    "author": "592818",
+    "url": "https://sketchfab.com/3d-models/e9406c1c582f47299d0729c385ff332f",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-039/e9406c1c582f47299d0729c385ff332f.glb",
+    "sha256": "718348602cd901444982528963d92e49e5f6f89858b1ad7f98e3cf38a892d076",
+    "glb_credit": {
+      "author": "592818 (https://sketchfab.com/592818)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2019-chevrolet-corvette-c8-stingray-e9406c1c582f47299d0729c385ff332f",
+      "title": "2019 Chevrolet Corvette C8 Stingray"
+    }
+  },
+  "fee534": {
+    "uid": "fee53419bf07472abec92f155de467a7",
+    "name": "Cadillac CT5",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/fee53419bf07472abec92f155de467a7",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-046/fee53419bf07472abec92f155de467a7.glb",
+    "sha256": "3eaca9287d8ee596db560dda1f20d5f1a7c5c330aa8da7850c62b6cfe7651f81",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/cadillac-ct5-fee53419bf07472abec92f155de467a7",
+      "title": "Cadillac CT5"
+    }
+  },
+  "904729": {
+    "uid": "90472979c9a24f31a432b58c06381085",
+    "name": "2020 Hyundai Venue",
+    "author": "Carz_s13",
+    "url": "https://sketchfab.com/3d-models/90472979c9a24f31a432b58c06381085",
+    "license": "by-sa",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-046/90472979c9a24f31a432b58c06381085.glb",
+    "sha256": "eaddb8d2902216e4cad11b9feb07ac6acf904f20645f62722f1c071c45e65ce3",
+    "glb_credit": {
+      "author": "Carz_s13 (https://sketchfab.com/carzgfx)",
+      "license": "CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-hyundai-venue-90472979c9a24f31a432b58c06381085",
+      "title": "2020 Hyundai Venue"
+    }
+  },
+  "0234eb": {
+    "uid": "0234ebed01ee4b87affed0e58673247e",
+    "name": "Toyota Hilux 2007",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/0234ebed01ee4b87affed0e58673247e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-035/0234ebed01ee4b87affed0e58673247e.glb",
+    "sha256": "7c887108a3b89652fc9f03f29c41a93cebea22721691ffae1b9d691697e10306",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/toyota-hilux-2007-0234ebed01ee4b87affed0e58673247e",
+      "title": "Toyota Hilux 2007"
+    }
+  },
+  "05fc56": {
+    "uid": "05fc567cc4e644d5bd3098cb521ab609",
+    "name": "Tesla Model S",
+    "author": "Sengchor",
+    "url": "https://sketchfab.com/3d-models/05fc567cc4e644d5bd3098cb521ab609",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-084/05fc567cc4e644d5bd3098cb521ab609.glb",
+    "sha256": "9e70111eb06bb3a39cb7c80269a286de8287a6b848e346c53a461addd0e15987",
+    "glb_credit": {
+      "author": "Sengchor (https://sketchfab.com/Sengchor)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/tesla-model-s-05fc567cc4e644d5bd3098cb521ab609",
+      "title": "Tesla Model S"
+    }
+  },
+  "0d194d": {
+    "uid": "0d194df27b3742be9e76bee46f04bf92",
+    "name": "Volkswagen jetta 2.0 TDI",
+    "author": "giuffridamassimino",
+    "url": "https://sketchfab.com/3d-models/0d194df27b3742be9e76bee46f04bf92",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-065/0d194df27b3742be9e76bee46f04bf92.glb",
+    "sha256": "5248d632aff1e6d26a03faa6e864bb70e4a95e1e4f5dcc2f688009c5e76d90a9",
+    "glb_credit": {
+      "author": "giuffridamassimino (https://sketchfab.com/giuffridamassimino)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/volkswagen-jetta-20-tdi-0d194df27b3742be9e76bee46f04bf92",
+      "title": "Volkswagen jetta 2.0 TDI"
+    }
+  },
+  "10f799": {
+    "uid": "10f799e0228d4720837b10746fb7669b",
+    "name": "Volvo XC90",
+    "author": "Staks",
+    "url": "https://sketchfab.com/3d-models/10f799e0228d4720837b10746fb7669b",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-087/10f799e0228d4720837b10746fb7669b.glb",
+    "sha256": "2576740468837aa20456a28e78a4f4f327d5ad2b413b9819260a5863ee3fde97",
+    "glb_credit": {
+      "author": "Staks (https://sketchfab.com/staks.ru)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/volvo-xc90-10f799e0228d4720837b10746fb7669b",
+      "title": "Volvo XC90"
+    }
+  },
+  "1f614e": {
+    "uid": "1f614e803fc24946b83bdc2dd9926d62",
+    "name": "Rolls Royce Ghost",
+    "author": "kurojishi",
+    "url": "https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/1f614e803fc24946b83bdc2dd9926d62.glb",
+    "sha256": "1c3a37be6a72bb94b799db7a2fceb22ea3510a05391b0e7e06ed40962170e3c7",
+    "glb_credit": {
+      "author": "kurojishi (https://sketchfab.com/kurojishi)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/rolls-royce-ghost-1f614e803fc24946b83bdc2dd9926d62",
+      "title": "Rolls Royce Ghost"
+    }
+  },
+  "20db8f": {
+    "uid": "20db8f28297044ecb864c2e9e9dc19ad",
+    "name": "Mercedes-AMG GT Black Series 2021",
+    "author": "GY4N Models",
+    "url": "https://sketchfab.com/3d-models/20db8f28297044ecb864c2e9e9dc19ad",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-079/20db8f28297044ecb864c2e9e9dc19ad.glb",
+    "sha256": "f39bbb179ca6ad16d92ed7dca1c87cd3539c7e9ec38e5a4f59ec952a7445cd37",
+    "glb_credit": {
+      "author": "GY4N (https://sketchfab.com/GY4N)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mercedes-amg-gt-black-series-2021-20db8f28297044ecb864c2e9e9dc19ad",
+      "title": "Mercedes-AMG GT Black Series 2021"
+    }
+  },
+  "2b30fa": {
+    "uid": "2b30faa611e64177a94a69098d27d1fb",
+    "name": "Toyota Corolla (KE80)",
+    "author": "remtromol",
+    "url": "https://sketchfab.com/3d-models/2b30faa611e64177a94a69098d27d1fb",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-066/2b30faa611e64177a94a69098d27d1fb.glb",
+    "sha256": "639d3a6472b8ac845b7e211e14b2b84d319a7d437f9c5d0a76861c5c4d180f06",
+    "glb_credit": {
+      "author": "remtromol (https://sketchfab.com/remtromol)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/toyota-corolla-ke80-2b30faa611e64177a94a69098d27d1fb",
+      "title": "Toyota Corolla (KE80)"
+    }
+  },
+  "3d9701": {
+    "uid": "3d9701bc2610466198f2cea996bd0fdc",
+    "name": "2020 Toyota Fortuner Legender",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/3d9701bc2610466198f2cea996bd0fdc",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-063/3d9701bc2610466198f2cea996bd0fdc.glb",
+    "sha256": "02c3fb14d3ce5739ac79671379fde261c7710c6c46feddffb3bd773c1c137b46",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-toyota-fortuner-legender-3d9701bc2610466198f2cea996bd0fdc",
+      "title": "2020 Toyota Fortuner Legender"
+    }
+  },
+  "3f6118": {
+    "uid": "3f6118da005a457a9ce6d737e5d1e37d",
+    "name": "Lexus LC-500",
+    "author": "Socksthecat",
+    "url": "https://sketchfab.com/3d-models/3f6118da005a457a9ce6d737e5d1e37d",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-059/3f6118da005a457a9ce6d737e5d1e37d.glb",
+    "sha256": "52ba5acdeac32bd7c80c5959bcd5f85d778c0d4ce4182a18066cd72734a8c0f1",
+    "glb_credit": {
+      "author": "Socksthecat (https://sketchfab.com/Socksthecat)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/lexus-lc-500-3f6118da005a457a9ce6d737e5d1e37d",
+      "title": "Lexus LC-500"
+    }
+  },
+  "452789": {
+    "uid": "452789440b5e46c682cb827eaed538d2",
+    "name": "Shelby Cobra 427",
+    "author": "dmitry04",
+    "url": "https://sketchfab.com/3d-models/452789440b5e46c682cb827eaed538d2",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-055/452789440b5e46c682cb827eaed538d2.glb",
+    "sha256": "339c216183d28c4a807a1db2f9f7cc5b2db922195b85c104aefc22cbdc5a1188",
+    "glb_credit": {
+      "author": "dmitry04 (https://sketchfab.com/dmitry04)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/shelby-cobra-427-452789440b5e46c682cb827eaed538d2",
+      "title": "Shelby Cobra 427"
+    }
+  },
+  "6d426f": {
+    "uid": "6d426f7505044e1c8ab52d1fe9657d97",
+    "name": "Nascar-2016-toyota-camry",
+    "author": "lukas.ohmer",
+    "url": "https://sketchfab.com/3d-models/6d426f7505044e1c8ab52d1fe9657d97",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/6d426f7505044e1c8ab52d1fe9657d97.glb",
+    "sha256": "8f6a60e6a18317656995f04eb0d9dc70a27540823e3d37c69b51ad546a5eac19",
+    "glb_credit": {
+      "author": "lukas.ohmer (https://sketchfab.com/lukas.ohmer)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nascar-2016-toyota-camry-6d426f7505044e1c8ab52d1fe9657d97",
+      "title": "Nascar-2016-toyota-camry"
+    }
+  },
+  "762b90": {
+    "uid": "762b90efd3dc413cb61c3e3c8097b8ac",
+    "name": "BMW E36 M3",
+    "author": "Martin Trafas",
+    "url": "https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-029/762b90efd3dc413cb61c3e3c8097b8ac.glb",
+    "sha256": "39347b4b1cff7df44670fe154d5cbe05758ed2d3ef798492b68559882f82f344",
+    "glb_credit": {
+      "author": "Martin Trafas (https://sketchfab.com/Bexxie)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac",
+      "title": "BMW E36 M3"
+    }
+  },
+  "882076": {
+    "uid": "882076231aee470fb3417aa7605818d6",
+    "name": "Koenigsegg One1",
+    "author": "592818",
+    "url": "https://sketchfab.com/3d-models/882076231aee470fb3417aa7605818d6",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-095/882076231aee470fb3417aa7605818d6.glb",
+    "sha256": "fa3d9a8d9c70b2eb83f0a996f1e33bc673ee2bb24b3c5a09d264177eeaeeaf7f",
+    "glb_credit": {
+      "author": "592818 (https://sketchfab.com/592818)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/koenigsegg-one1-882076231aee470fb3417aa7605818d6",
+      "title": "Koenigsegg One1"
+    }
+  },
+  "936854": {
+    "uid": "936854ba7dde46f09a47d355d433808c",
+    "name": "2017 Aston Martin DB11 [5.2L Twin-Turbo V12]",
+    "author": "Hari",
+    "url": "https://sketchfab.com/3d-models/936854ba7dde46f09a47d355d433808c",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-074/936854ba7dde46f09a47d355d433808c.glb",
+    "sha256": "1af0aa86bf059064e3761278d8941eb016dc6fbabcca542922a768ca60647722",
+    "glb_credit": {
+      "author": "Hari (https://sketchfab.com/Hari31)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2017-aston-martin-db11-52l-twin-turbo-v12-936854ba7dde46f09a47d355d433808c",
+      "title": "2017 Aston Martin DB11 [5.2L Twin-Turbo V12]"
+    }
+  },
+  "9482f2": {
+    "uid": "9482f251f9c34a6e91d7777db5934cfc",
+    "name": "Mercedes-Benz A45 AMG 2018",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-105/9482f251f9c34a6e91d7777db5934cfc.glb",
+    "sha256": "3e5caa8e65e3e5325822de9c5ff7198cd4959b38f452de6fc9a75e8b9d8e2a78",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mercedes-benz-a45-amg-2018-9482f251f9c34a6e91d7777db5934cfc",
+      "title": "Mercedes-Benz A45 AMG 2018"
+    }
+  },
+  "b60b3a": {
+    "uid": "b60b3a520c024fd69416d56a71900626",
+    "name": "Ford Mustang Shelby 2012",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/b60b3a520c024fd69416d56a71900626",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-044/b60b3a520c024fd69416d56a71900626.glb",
+    "sha256": "e09fee066897a7eeda4bcf5243cddb0ba051ab28cdfec2eb9d4617bd70e29e9b",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-mustang-shelby-2012-b60b3a520c024fd69416d56a71900626",
+      "title": "Ford Mustang Shelby 2012"
+    }
+  },
+  "bd892e": {
+    "uid": "bd892e8f8802436fb85e58e1cd4214fa",
+    "name": "2020 Mc Laren Senna GTR",
+    "author": "592818",
+    "url": "https://sketchfab.com/3d-models/bd892e8f8802436fb85e58e1cd4214fa",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-090/bd892e8f8802436fb85e58e1cd4214fa.glb",
+    "sha256": "cc987f309584698617ad17b40c490b90f36f98df6da3e02697e67cfea2b23e38",
+    "glb_credit": {
+      "author": "592818 (https://sketchfab.com/592818)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-mc-laren-senna-gtr-bd892e8f8802436fb85e58e1cd4214fa",
+      "title": "2020 Mc Laren Senna GTR"
+    }
+  },
+  "c91bea": {
+    "uid": "c91bea8c7d114555a0d5ca400dc17db6",
+    "name": "dodge challenger demon  (FREE MODEL)",
+    "author": "javadbayat",
+    "url": "https://sketchfab.com/3d-models/c91bea8c7d114555a0d5ca400dc17db6",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-070/c91bea8c7d114555a0d5ca400dc17db6.glb",
+    "sha256": "e6ed47d2ac3e3148f10d297629ddbcff8cf404501242e03ce2910e28316d6ec3",
+    "glb_credit": {
+      "author": "javadbayat (https://sketchfab.com/javadbayat)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/dodge-challenger-demon-free-model-c91bea8c7d114555a0d5ca400dc17db6",
+      "title": "dodge challenger demon  (FREE MODEL)"
+    }
+  },
+  "d00ae7": {
+    "uid": "d00ae7697a704afda5efbfdf5aab0b1b",
+    "name": "Fiat 500",
+    "author": "Sdeto",
+    "url": "https://sketchfab.com/3d-models/d00ae7697a704afda5efbfdf5aab0b1b",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-084/d00ae7697a704afda5efbfdf5aab0b1b.glb",
+    "sha256": "99b7a416d6b052207e06d41112d30f7a5766d2acc40f4441fc97c09dfe10b28f",
+    "glb_credit": {
+      "author": "Sdeto (https://sketchfab.com/Sdeto)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/fiat-500-d00ae7697a704afda5efbfdf5aab0b1b",
+      "title": "Fiat 500"
+    }
+  },
+  "d51fcd": {
+    "uid": "d51fcd44b74f4daf8012c41e0400c041",
+    "name": "Mazda Miata MX-5 NA",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-108/d51fcd44b74f4daf8012c41e0400c041.glb",
+    "sha256": "56e6c972b7236fff190d8bee36d32bbe3f3f17a89a00be7b9b6ce5681e569cf6",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041",
+      "title": "Mazda Miata MX-5 NA"
+    }
+  },
+  "e398ad": {
+    "uid": "e398ad20e83d42e581ab43438d5b6e49",
+    "name": "Nissan Silvia S13",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/e398ad20e83d42e581ab43438d5b6e49",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-072/e398ad20e83d42e581ab43438d5b6e49.glb",
+    "sha256": "9c151150b06e5d179237becd92befc34ee1f9d3eb36e6e09ab366e71498c1973",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nissan-silvia-s13-e398ad20e83d42e581ab43438d5b6e49",
+      "title": "Nissan Silvia S13"
+    }
+  },
+  "f81da3": {
+    "uid": "f81da34570b145deb463fa091604d251",
+    "name": "1991 Honda Civic EG6",
+    "author": "rifdanzz",
+    "url": "https://sketchfab.com/3d-models/f81da34570b145deb463fa091604d251",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-110/f81da34570b145deb463fa091604d251.glb",
+    "sha256": "0bf94a7d3d3f6dd574a64b15c08820735cdaf78a7213d4d747af438a886d3710",
+    "glb_credit": {
+      "author": "rifdanzz (https://sketchfab.com/rifdanzz)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1991-honda-civic-eg6-f81da34570b145deb463fa091604d251",
+      "title": "1991 Honda Civic EG6"
+    }
+  },
+  "fe02fb": {
+    "uid": "fe02fba6302e450ea8424591493341ea",
+    "name": "Toyota Corolla AE86 Trueno",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/fe02fba6302e450ea8424591493341ea",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-023/fe02fba6302e450ea8424591493341ea.glb",
+    "sha256": "4cb174eb7aa032be6e845aa867f5aa310c9d641933c527070769b020f39ba1ce",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/toyota-corolla-ae86-trueno-fe02fba6302e450ea8424591493341ea",
+      "title": "Toyota Corolla AE86 Trueno"
+    }
+  }
+}

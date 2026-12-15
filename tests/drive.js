@@ -3,7 +3,7 @@ const E=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('/tmp/su
 const read=f=>fs.readFileSync('src/'+f+'.js','utf8')
 const ground=read('world').replace(/function texture[\s\S]*?function noise/,'function texture(p,paint){let id=++ti;images[id]={};new Uint32Array(E.memory.buffer,E.allocTex(id,p),(1<<p)**2).fill(0xff988156);E.mip(id);return id}\nfunction noise')
 let program=read('game').replace(/^await loadStage.*$/gm,'')
-new Function("E","assert","fs",ground+read('geometry')+read('car')+read('impacts')+read('actors')+read('events')+read('physics')+read('collection')+program.slice(program.indexOf('function onUpperRoad()'),program.indexOf('function paintScene()'))+read('gps').split('function pathMap')[0]+read('region')+read('districts')+read('frontier')+program.slice(program.indexOf('world();'),program.indexOf('let hardware'))+program.slice(program.indexOf('let x=2.57'),program.indexOf('function resize'))+program.slice(program.indexOf('function collision('),program.indexOf('function draw()'))+`
+new Function("E","assert","fs",ground+read('geometry')+read('car')+read('impacts')+read('roadfleet')+read('footpaths')+read('actors')+read('events')+read('physics')+read('collection')+program.slice(program.indexOf('function onUpperRoad()'),program.indexOf('function paintScene()'))+read('gps').split('function pathMap')[0]+read('region')+read('districts')+read('frontier')+program.slice(program.indexOf('world();'),program.indexOf('let hardware'))+program.slice(program.indexOf('let x=2.57'),program.indexOf('function resize'))+program.slice(program.indexOf('function collision('),program.indexOf('function draw()'))+`
 const $=()=>({});let low=false,ultra=false,ac=null;w=1280;f=720
 console.log({worldEnd,dynamicStart,carRanges})
 console.log('World',nodes.length,edges.length,edges.reduce((tot,e)=>tot+metric(...e),0),forest.length,ti)
@@ -143,7 +143,7 @@ let peaks=0;for(let [tx,tz] of [[-126,42],[0,40],[253,836],[84,-86],[163,721],[0
    actors(sin(a),cos(a));furnish();vegetation(sin(a),cos(a));peaks=max(peaks,E.size())
  }
 }
-console.log('Peak scene size',peaks,'of',1790000)
+console.log('Peak scene size',peaks,'of',2010000)
 x=2.57;z=31;vehicle=0;rain=false;actors();furnish();vegetation(0,1)
 let then=performance.now()
 for(let i=0;i<4;i++)E.capture(i,x,z,dynamicStart,E.size(),0)

@@ -1,9 +1,16 @@
 // No browser, clock, network, or optional dependencies. Use the shipping flight integrator.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {T,A}=new Function(fs.readFileSync('src/transit.js','utf8')+fs.readFileSync('src/aero.js','utf8')+';return {T:Transit,A:Aviation}')()
-assert(Math.abs(T.U-T.P-39*1609.344)<1e-8)
+assert(Math.abs(T.U-T.P-5*1609.344)<1e-8)
 assert(T.shops.length>=40&&T.homes.filter(p=>p.i===1).length>3000)
 assert.equal(A.runways.length,4)
+assert.deepEqual(A.runways.map(([z,l,w])=>[Math.round(l/.3048),Math.round(w/.3048)]),[[14500,200],[12000,200],[10000,150],[8400,150]])
+for(const [z,l,w] of A.runways)for(const side of [0,1]){
+ const X=T.field(side)
+ assert.equal(A.runway(X+l/2-.01,T.Z+z+w/2-.01),side)
+ assert.equal(A.runway(X+l/2+.01,T.Z+z),-1)
+ assert.equal(A.runway(X,T.Z+z-w/2-.01),-1)
+}
 assert.equal(T.fairways.length,18)
 assert.equal(new Set(T.fairways.map(p=>p.slice(0,2).join(','))).size,18)
 assert.equal(T.tour.length,6)
@@ -25,7 +32,7 @@ for(const from of [0,1])for(const m of A.types)for(let lane=0;lane<4;lane++){
   phases.add(p.phase)
  }
  assert(p.taxiStep===2&&!p.taxi,m.name+' taxi '+p.failed+' '+p.x+' '+p.z)
- assert(p.airborne&&p.maxAlt>200&&p.fuel<m.tank,[m.name,lane,p.failed,p.x,p.z].join(' '))
+ assert(p.airborne&&p.maxAlt>(m.id===0?122:100)&&p.fuel<m.tank,[m.name,lane,p.failed,p.x,p.z].join(' '))
  assert(p.distance>=T.gap&&p.elapsed>T.gap/(m.cruise*1.2))
  assert(p.secured&&p.landed===1-from&&!p.failed,m.name+' '+lane+' '+p.failed)
  for(const name of ['Taxi','Takeoff','Climb','Final','Rollout','Parked'])assert(phases.has(name),name+' '+m.name)

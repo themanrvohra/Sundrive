@@ -3,9 +3,7 @@ const lights=axis=>{let t=(clock+axis*12)%24;return t<8.8?0:t<10.6?1:2}
 const carColors=[0x414955,0x993734,0x43819d,0xccc6bd,0xe6a323,0x29323d,0xc9cdcc,0x194244]
 function makeTraffic(){
  trafficHardware()
- for(let detail of [true,false])for(let [i,c] of carColors.entries())for(let braking of [false,true]){
-  let start=E.size();sedan(0,0,c,1,braking,detail);fleet.push([start,E.size()])
- }
+ bakeRoadFleet()
  // Each boulevard is a loop with a semicircular turn at either end.
  function lane(axis,base,start,end,offset,density,limit){
   let length=end-start,total=2*(length+PI*offset)
@@ -31,7 +29,7 @@ function makeTraffic(){
  }
  for(let [X,Z,h,w] of [...streets,...trailheads.flatMap(([x,z])=>[[x,z-36,true,11,1],[x,z+36,true,11,1],[x-36,z,false,11,1],[x+36,z,false,11,1]])]){
   let n=Z>1027?5:w>15?3:1
-  for(let i=0;i<n;i++)people.push({X,Z,h,w,s:rnd()<.5?-1:1,phase:rnd()*114,rate:1.05+.6*rnd(),size:.91+rnd()*.16,shirt:pick([0xcb6846,0x3b4e60,0x38685f,0xebe5de,0x342c43,0xd7b34c,0xc7dafa]),skin:pick([0x87543e,0xce8f6b,0xf4c7a3,0x754536]),pants:pick([0x31344b,0x222a2c,0x466688,0x725453])})
+  for(let i=0;i<n;i++)people.push({X,Z,h,w,cross:i===2&&w===20&&Z<145&&Z> -575&&abs(X)<486&&(abs(X+Z)/42)%3===1,s:rnd()<.5?-1:1,phase:rnd()*114,rate:1.05+.6*rnd(),size:.91+rnd()*.16,shirt:pick([0xcb6846,0x3b4e60,0x38685f,0xebe5de,0x342c43,0xd7b34c,0xc7dafa]),skin:pick([0x87543e,0xce8f6b,0xf4c7a3,0x754536]),pants:pick([0x31344b,0x222a2c,0x466688,0x725453])})
  }
 }
 function locate(b){
@@ -166,106 +164,57 @@ function animateTraffic(dt){
  }
  localTraffic=movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28)
 }
+// Pose samples come from the two CC0 skinned walkers. Cache one writable
+// scratch buffer per rig/LOD, shared across the entire crowd.
+const townRig=streetClips.map(pair=>pair.map(raw=>{
+ const src=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer
+ const [n,count]=new Uint16Array(src,0,2),end=4+n*6*29
+ return {points:new Int16Array(src,4,n*3*29),idx:new Uint16Array(src,end,count*3),mat:new Uint8Array(src,end+6*count,count),p:new Float32Array(n*3)}
+}))
+function stepRig(b,close,distance,style,hair,progress,motion){
+ let {points,idx,mat,p}=townRig[(floor(b.phase*11)%2)][close?0:1]
+ let u=progress*(b.jog?3.74:4.72)%14,j=floor(u),f=u-j,base=b.jog?15:1
+ let o1=p.length*(base+j),o2=p.length*(base+(j+1)%14)
+ for(let i=0;i<p.length;i++)p[i]=.001*(points[i]*(1-motion)+motion*(points[o1+i]*(1-f)+points[o2+i]*f))
+ const colors=[b.shirt,b.pants,b.skin,hair,style%2?0xe4ded4:0x232029,0x211812]
+ for(let i=0,h=0;i<mat.length;i++,h+=3){
+  let a=idx[h]*3,c=idx[h+1]*3,d=idx[h+2]*3
+  E.tri(p[a],p[a+1],p[a+2],0,0,p[c],p[c+1],p[c+2],1,0,p[d],p[d+1],p[d+2],1,1,colors[mat[i]],0,0,0,0)
+ }
+ const limbs=[]
+ if(distance<60||rain)for(let offset=p.length-36;offset<p.length;offset+=18){
+  const v=i=>p.subarray(offset+i*3,offset+i*3+3)
+  limbs.push({ankle:v(0),knee:v(1),hip:v(2),shoulder:v(3),elbow:v(4),hand:v(5)})
+ }
+ return limbs
+}
 function pedestrian(b){
- let progress=(clock*b.rate+b.phase)%112,t=28-abs(56-progress),s=progress<56?1:-1,side=b.beach?0:b.pier?(b.jog?-20.1:-18.23):b.Z>1027?b.s*13:b.s*(b.w>15?13.17:9.01)
- let X=b.X+(b.h?t:side),Z=b.Z+(b.h?side:t)
+ const timer=(clock*b.rate+b.phase)%118
+ let progress=min(timer,56)+clamp(timer-59,0,56)
+ let motion=clamp((timer%59<56?min(timer%59,56-timer%59):0)*2.4,0,1)
+ const side=b.beach?0:b.pier?(b.jog?-20.1:-18.23):b.Z>1027?b.s*13:b.s*(b.w>15?13.17:9.01)
+ let t=28-abs(56-progress),X=b.X+(b.h?t:side),Z=b.Z+(b.h?side:t)
+ let turn=.5+.5*clamp((timer-57.5)/1,-1,1)-.5-.5*clamp((timer-116.5)/1,-1,1)
+ let a=(b.h?PI/2:0)+PI*turn
+ if(b.cross){
+  // Walk parallel to green traffic, wait at the curb on the other phase.
+  const phase=(clock+(b.h?0:12))%48,elapsed=phase%24
+  const sign=phase<24?1:-1,q=clamp((elapsed-.22)/10.85,0,1)
+  t=sign*(q-.5)*23.8
+  X=b.X+(b.h?b.s*29.98:t);Z=b.Z+(b.h?t:b.s*29.98)
+  progress=(sign>0?q:1+q)*23.8;motion=clamp(min(q,1-q)*18,0,1)
+  a=(b.h?0:PI/2)+(sign>0?0:PI)+clamp((elapsed-21)/1.7,0,1)*PI
+ }
  if((X-x)**2+(Z-z)**2>(superUltra?185:ultra?150:102)**2||!b.outer&&Z<1027&&(abs(X)>512||abs(Z)>1026||Z< -597||Z>177&&Z<510))return
- let distance=hypot(X-x,Z-z),near=distance<(low?20:ultra?70:49),close=distance<(low?9:ultra?32:22),n=close?14:near?9:6
- // Step aside smoothly on the sidewalk.
+ let distance=hypot(X-x,Z-z),near=distance<(low?20:ultra?70:49),close=distance<(low?13:ultra?38:28)
  let shift=clamp((7-distance)*.19,0,.87)*b.s
- if(b.h)Z+=shift;else X+=shift
- let q=progress*(b.jog?3.43:4.47),swing=sin(q),bob=(b.jog?.077:.026)*(1-swing*swing),k=b.size
- let first=E.size(),style=floor(b.phase)%4,hair=[0x322420,0x8f5033,0x221922,0xb78047][style]
- shell([[.77+bob,.156,.11],[.896+bob,.172,.117],[1.067+bob,.144,.107],[1.279+bob,.194,.138,0,.025],[1.372+bob,.183,.103],[1.417+bob,.089,.08]],b.shirt,n)
- rod([0,1.375+bob,0],[0,1.491+bob,.024],.065,.059,b.skin,n)
- if(near){
-  let firstHead=E.size()
-  faceDetail(0,1.551+bob,.035,b.skin,hair,style,0,close?14:9)
-  if(close){
-   if(style===3||style===0){
-    for(let s of [-1,1]){
-     oval(.046*s,1.562+bob,.139,.041,.022,.009,0x171f30,12,6)
-     line([.08*s,1.567+bob,.122],[.099*s,1.58+bob,.03],.0034,0x11141b)
-     line([.028*s,1.573+bob,.146],[.054*s,1.577+bob,.146],.0018,0x8b95aa)
-    }
-    line([-.015,1.565+bob,.145],[.015,1.565+bob,.145],.003,0x151520)
-   }else{
-    for(let s of [-1,1])oval(.027*s,1.499+bob,.137,.028,.015,.012,shadeColor(b.skin,.92),7,4)
-   }
-   for(let i=0;i<12;i++){
-    let a=i*tau/12
-    oval(.079*sin(a),1.624+bob+.014*sin(a*4),.018+.084*cos(a),.034,.055,.038,shadeColor(hair,.75+.32*cos(3*a)),6,4)
-   }
-   let angle=.153*sin(clock*1.181+b.phase)+.05*swing
-   E.pose(firstHead,0,0,0,sin(angle),cos(angle))
-   // Jacket seams, collar, pockets and buttons.
-   let seam=shadeColor(b.shirt,.64)
-   for(let a of [-1,1]){
-    line([a*.104,1.377+bob,.084],[0,1.292+bob,.156],.01,seam)
-    line([a*.088,1.382+bob,.094],[0,1.3+bob,.16],.006,shadeColor(b.shirt,1.34))
-    line([a*.119,.895+bob,.085],[a*.062,.826+bob,.116],.006,seam)
-    line([a*.032,1.217+bob,.152],[a*.135,1.213+bob,.119],.004,seam)
-   }
-   if(style!==2){
-    line([0,1.282+bob,.164],[0,1.035+bob,.109],.003,seam)
-    line([0,1.035+bob,.109],[0,.79+bob,.115],.003,seam)
-    for(let j=0;j<5;j++)oval(0,.892+bob+j*.089,.118+.004*j*j*.83,.006,.006,.005,0xddd6ba,5,3)
-   }
-   if(style===3){
-    rod([.096,1.364+bob,.075],[-.164,1.01+bob,.051],.021,.021,0x614529,6)
-    oval(-.166,.944+bob,.031,.066,.127,.152,0x85523b,12,7)
-   }
-  }
-  if(style===1||style===3)oval(0,1.48+bob,-.065,.105,.184,.066,hair,8,5)
-  if(style===0){
-   oval(0,1.139+bob,-.154,.137,.202,.109,0x232430,8,6)
-   for(let i of [-1,1])rod([.142*i,1.368+bob,.012],[.127*i,1.137+bob,.138],.016,.019,ink)
-  }
-  if(style===2)rod([0,1.394+bob,0],[0,1.412+bob,0],.1,.091,0xf4f4ef,10)
- }else{
-  oval(0,1.554+bob,.029,.111,.14,.119,b.skin,6,4)
-  oval(0,1.624+bob,.013,.121,.09,.131,hair,6,3)
- }
- const gait=[]
- for(let a of [-1,1]){
-  let moving=max(0,cos(q)*a)
-  let v=swing*a,t=.092*a,foot=.075+(b.jog?.291:.149)*moving**1.8,l=[t,.45+bob+.02*moving,.135*v+.053+.148*moving],ankle=[t,foot,(b.jog?.413:.292)*v-(b.jog?.17:.047)*moving]
-  if(close){
-   let calf=l.map((n,j)=>n*.68+ankle[j]*.32)
-   let mid=l.map((n,j)=>n*.48+[t,.849+bob,0][j]*.52)
-   rod([t,.85+bob,0],mid,.103,.101,b.pants,n);rod(mid,l,.099,.076,b.pants,n)
-   rod(l,calf,.074,.082,b.pants,n);rod(calf,ankle,.082,.052,b.pants,n)
-   for(let j=0;j<3;j++){
-    let A=[t,foot+.074+j*.025,ankle[2]+j*.011],B=[t,A[1]+.018,A[2]+.003]
-    rod(A,B,.062+j*.003,.059+j*.003,shadeColor(b.pants,.9+.116*j),9)
-   }
-   for(let j=0;j<4;j++)line([t-.037,foot+.035-j*.002,ankle[2]+.043+.022*j],[t+.037,foot+.035-j*.002,ankle[2]+.043+.022*j],.003,0xd2c3b0)
-  }else{
-  rod([t,.864+bob,0],l,.093,.073,b.pants,n);rod(l,ankle,.074,.05,b.pants,n)}
-  let shoe=style%2?0xe0dccc:0x242326
-  oval(t,foot-.018,ankle[2]+.056,.067,.056,.135,shoe,n,4)
-  if(near)oval(t,foot-.052,ankle[2]+.062,.068,.017,.138,0x978b80,7,3)
-  let shoulder=[a*.172,1.312+bob,0],elbow=[a*.246,1.055+bob,-v*.136-.044],p=rain&&a>0?[.26,1.153+bob,.14]:b.jog?[a*.215,1.165+bob-.156*v,.15-.21*v]:[a*.224,.834+bob+.033*v*v,-v*.253+.086]
-  gait.push({ankle,knee:l,hip:[t,.849+bob,0],shoulder,elbow,hand:p})
-  oval(...shoulder,.086,.074,.093,b.shirt,n,4)
-  rod(shoulder,elbow,.079,.055,b.shirt,n)
-  rod(elbow,p,.058,.032,style===0?b.shirt:b.skin,n)
-  oval(...p,.041,.07,.047,b.skin,n,3)
-  if(close){
-   let u=p.map((v,j)=>v*.812+.188*elbow[j])
-   rod(elbow,u,.063,.038,style===0?b.shirt:b.skin,n)
-   oval(...elbow,.058,.062,.061,b.shirt,n,5)
-   if(a>0){
-    let cuff=p.map((v,j)=>v*.778+.222*elbow[j])
-    rod(cuff,u,.043,.044,0x172027,12)
-    oval(u[0]+.036,u[1],u[2],.007,.022,.024,silver,8,4)
-   }
-   for(let i=0;i<4;i++)oval(p[0]+a*.01,p[1]-.049,p[2]-.026+i*.015,.012,.036,.01,b.skin,6,4)
-  }
-  if(near)oval(...l,.074,.083,.074,b.pants,6,4)
- }
+ if(!b.cross){if(b.h)Z+=shift;else X+=shift}
+ let q=progress*4.47,bob=.02*sin(2*q)*motion,k=b.size
+ let first=E.size(),style=floor(b.phase)%4,hair=[0x322420,0x824935,0x221922,0xb78047][style]
+ let gait=stepRig(b,close,distance,style,hair,progress,motion)
  if(rain){
-  line([.26,.87,.14],[.26,1.94,.14],.014,metal)
+  const hand=gait[0].hand
+  line(hand,[.19,1.99,.061],.012,metal)
   let k=near?32:12,color=[0x30415c,0xd68027,0xb83e38,0x165766][style]
   for(let j=0;j<k;j++){
    let pt=(a,t)=>[.184+.666*t*cos(a),1.833+.263*(1-t*t)+.035*t*cos(a*8),.061+.656*t*sin(a)]
@@ -277,9 +226,8 @@ function pedestrian(b){
    if(near)line(pt(a,1),pt(c,1),.007,0xe6e3d7)
   }
  }
- let turn=.5+.5*clamp((progress-56)/.53,-1,1)-.5-.5*clamp((progress-111.47)/.53,-1,1)
- let a=(b.h?PI/2:0)+PI*turn+.033*sin(q+.7)
- let floorY=b.beach?-.064:b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
+ a+=.033*sin(q+.7)*motion+.05*(1-motion)*sin(clock*1.29+b.phase)
+ let floorY=b.cross?.027+.137*clamp((abs(t)-9.89)*2,0,1):b.beach?-.064:b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
  E.pose(first,X,floorY,Z,sin(a)*k,cos(a)*k)
  if(distance<60)walkerShade(X,Z,a,k,gait,bob,distance)
 }
@@ -558,25 +506,79 @@ function rollTraffic(b,prevX,prevZ,prevA,dt){
 }
 function trafficWheel(b,i){
  let k=i%2?1:-1,t=b.turn||0
- return i<2?0:clamp(Math.atan2(t*2.886,1-k*.864*t),-.64,.64)
+ return i<2?0:clamp(Math.atan2(t*(b.donor?.wb||2.886),1-k*(b.donor?.hub||.864)*t),-.64,.64)
+}
+// One immutable pair of templates per donor. Their paint, brake lamps and
+// turn indicators are bound per instance, never duplicated per paint choice.
+function bakeRoadFleet(){
+ for(const [id,lods] of Object.entries(npcBodies)){
+  const donor=collection.find(c=>c.id===id)
+  const {radius,wb,hub,len}=donor.spec
+  const ranges=[]
+  for(const [lod,pack] of lods.entries()){
+   const bytes=Uint8Array.from(atob(pack),c=>c.charCodeAt(0)),dv=new DataView(bytes.buffer)
+   const n=dv.getUint16(0,true),f=dv.getUint16(2,true),first=E.size(),verts=[]
+   for(let v=0;v<n;v++){
+    const p=4+6*v,q=4+6*n+3*v
+    verts.push([dv.getInt16(p,true)/4000,dv.getInt16(p+2,true)/4000,dv.getInt16(p+4,true)/4000,
+     dv.getInt8(q)/126,dv.getInt8(q+1)/126,dv.getInt8(q+2)/126])
+   }
+   for(let j=0;j<f;j++){
+    const o=4+9*n+6*j,m=bytes[4+9*n+6*f+j]
+    let a=verts[dv.getUint16(o,true)],b=verts[dv.getUint16(o+2,true)],c=verts[dv.getUint16(o+4,true)]
+    const mat=m===0?paintMat|solid:m===1?tintMat|solid:m<10?paintMat|plastic:32768|65536|m-10
+    const tint=[0xffffff,0x223546,0x1b1d24,0xa9afb8,0x8d1621,0x7a828f][m]??0x181a21
+    E.tri(a[0],a[1],a[2],a[3],a[4],b[0],b[1],b[2],b[3],b[4],c[0],c[1],c[2],c[3],c[4],tint,mat,a[5],b[5],c[5])
+   }
+   ranges.push([first,E.size()])
+  }
+  fleet.push({id,ranges,radius,wb,hub,len})
+ }
+}
+const streetMix=[
+ [0,1,2,3,4,5,6,7,7,0,5,2,4,13], // core
+ [2,3,6,7,8,2,1,3,5,6,0,2],      // residential
+ [10,4,11,1,12,8,10,4,1,11],     // estates
+ [3,8,9,5,6,9,8,2,9,14,13,2],   // country roads
+ [5,4,2,3,5,7,5,1,2,3,4],        // terminal
+ [11,12,13,14,0,1]                // circuits
+]
+function streetVehicle(b,parked){
+ if(b.donor)return b.donor
+ const X=b.x,Z=b.z,seed=b.modelSeed??(parked?Math.round(241*X+17*Z):b.p!=null?Math.round(b.p*53)+17*b.color:b.color)
+ const offset=typeof Transit==="undefined"?X-12146.72:X-Transit.U,east=offset>2100
+ const district=b.rival||b.d!=null&&!parked?5:X>1680&&!east?4:east?(offset>4880?2:offset>3460?1:0):
+   Z>1150?3:Z>509&&abs(X)>550?2:Z>509?1:0
+ const pool=streetMix[district]
+ return b.donor=fleet[pool[abs(b.rival||seed||0)%pool.length]]
 }
 function showTraffic(b,far,parked){
- let a=b.a+b.oa,A=sin(a),B=cos(a),X=b.x+b.ox,Z=b.z+b.oz
- const body=fleet[far+(parked?(carColors.indexOf(b.c)>=0?2*carColors.indexOf(b.c):b.c%16&14):b.color*2+(b.braking?1:0))]
- E.instance(...body,X,Z,A,B)
- if(!far&&b.indicator&&clock% .72<.36){
-  let u=b.indicator*.797
-  for(let l of [-2.33,2.34]){
-   let q=X+B*u+A*l,p=Z-B*u+B*l
-   line([q-B*.078,.704,p+A*.078],[q+B*.078,.704,p-A*.078],.026,0xffa02c,solid)
-  }
- }
- let frames=rollingRims[far?1:0]
+ const a=b.a+(b.oa||0),A=sin(a),B=cos(a),X=b.x+(b.ox||0),Z=b.z+(b.oz||0)
+ const car=streetVehicle(b,parked),range=(X-x)**2+(Z-z)**2
+ const close=range<(low?23:ultra?63:46)**2&&E.size()<1705000
+ const tint=b.rivalPaint??(parked?b.c:carColors[b.color%8])??0xcbcbd3
+ const tick=b.indicator&&clock%.72<.36?b.indicator:0
+ const dir=+!!(climate>=2||rain||interiorZone(X,Z))
+ const [begin,end]=car.ranges[close?0:1]
+ if(E.size()+end-begin+1300>1765000)return
+ const bob=parked?0:clamp((b.v||0)*.00046,0,.012)*sin((X+Z)*.37)
+ E.motorBody(begin,end,X,Z,A,B,tint,+!!b.braking,tick,dir,bob)
+ const frames=rollingRims[close?0:1]
+ const scale=car.radius/.338
  for(let i=0;i<4;i++){
-  let k=i%2?1:-1,u=k*.864,v=i<2?-1.443:1.443
-  let yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
-  let phase=(round(-k*spin*5*frames.length/tau)%frames.length+frames.length)%frames.length
-  E.instance(...frames[phase],X+B*u+A*v,Z+B*v-A*u,k*sin(yaw),k*cos(yaw))
+  const k=i%2?1:-1,u=k*car.hub,v=(i<2?-1:1)*car.wb*.5
+  const yaw=a+trafficWheel(b,i),spin=(b.rolls?.[i]||0)/scale
+  const phase=(round(-k*spin*5*frames.length/tau)%frames.length+frames.length)%frames.length
+  E.instance(...frames[phase],X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale)
+ }
+ if(!parked&&close&&range<32*32){
+  // Driver silhouette under the donor's roofline.
+  const start=E.size(),headY=car.id==='sprinter'?1.68:car.radius+.81+(car.id==='f488'||car.id==='nine11'?-.22:0)
+  const u=-.37
+  oval(u,headY-.27,.02,.193,.229,.144,0x222934,6,4)
+  oval(u,headY,.058,.096,.129,.105,0x895c4a,8,5)
+  oval(u,headY+.066,.036,.099,.084,.104,0x282120,7,4)
+  E.pose(start,X,bob,Z,A,B)
  }
 }
 

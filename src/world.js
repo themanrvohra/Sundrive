@@ -6,15 +6,25 @@ const images=[],rayBoxes=[],parkedCars=[];let ti=0
 function texture(p,paint,live=false){
  const c=document.createElement('canvas'),n=c.width=c.height=1<<p,i=++ti
  const b=c.getContext('2d',{willReadFrequently:true})
- paint(b,n)
+ // Pure pixel generators can skip the canvas write and subsequent readback.
+ const raw=paint(b,n)
  const ptr=E.allocTex(i,p)
- new Uint8Array(E.memory.buffer,ptr,4*n*n).set(b.getImageData(0,0,n,n).data)
+ new Uint8Array(E.memory.buffer,ptr,4*n*n).set(raw instanceof Uint8ClampedArray?raw:b.getImageData(0,0,n,n).data)
  E.mip(i)
  // Static texels already live in the WASM mip chain. Release the drawing
  // surface immediately instead of keeping every backing store until 94%.
  images[i]=live?c:{width:n}
  if(!live){c.width=1;c.height=1}
  return i
+}
+// Scan tiles are indexed in tools/landscape.py. If WebP decoding is
+// unavailable the deterministic canvas painter still supplies every layer.
+function surfaceScan(b,n,tile,opacity=1,repeat=1){
+ if(typeof landscapeAtlas==='undefined'||!landscapeAtlas)return false
+ const x=(tile%4)*512,y=(tile>>2)*512
+ b.save();b.globalAlpha=opacity
+ for(let i=0;i<repeat;i++)for(let j=0;j<repeat;j++)b.drawImage(landscapeAtlas,x,y,512,512,i*n/repeat,j*n/repeat,n/repeat,n/repeat)
+ b.restore();return true
 }
 function noise(b,n,fn){
  let im=b.createImageData(n,n),a=im.data
@@ -27,17 +37,25 @@ function cloudNoise(n,f){
  return (x,y)=>{x*=f/n;y*=f/n;let a=floor(x),b=floor(y);x-=a;y-=b;x=x*x*(3-2*x);y=y*y*(3-2*y);return ((1-x)*l(a,b)+x*l(a+1,b))*(1-y)+((1-x)*l(a,b+1)+x*l(a+1,b+1))*y}
 }
 const clouds=texture(9,(b,n)=>{
- let f=[8,16,32,64,128,256].map(v=>cloudNoise(n,v))
- // Sample the cloud field toward the sun to shade its underside and rim.
- let density=new Float32Array(n*n)
- for(let j=0;j<n;j++)for(let i=0;i<n;i++)density[j*n+i]=f.reduce((v,k,t)=>v+(k(i,j)-.5)*123*.56**t,114)
- noise(b,n,(x,y)=>{
-  const at=(u,v)=>density[(u&511)+(v&511)*n],d=at(x,y)
-  let l=d-.51*at(x-1,y+3)-.3*at(x-2,y+8)-.19*at(x-4,y+17)
+ const fields=[8,16,32,64,128,256].map(v=>cloudNoise(n,v))
+ const weights=fields.map((_,i)=>.56**i)
+ // Keep the same arithmetic and world seed without one callback, array and
+ // nested function per texel or a power operation per octave.
+ const density=new Float32Array(n*n),pixels=new Uint8ClampedArray(n*n*4)
+ for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++){
+  let sum=114
+  for(let t=0;t<fields.length;t++)sum+=(fields[t](i,j)-.5)*123*weights[t]
+  density[k++]=sum
+ }
+ const at=(u,v)=>density[(u&511)+(v&511)*n]
+ for(let y=0,k=0;y<n;y++)for(let x=0;x<n;x++,k+=4){
+  const d=at(x,y),l=d-.51*at(x-1,y+3)-.3*at(x-2,y+8)-.19*at(x-4,y+17)
   let star=Math.imul((x+y*n)^17891,73856093)>>>0
   star=Math.imul(star^(star>>>15),2246822519)>>>0
-  return [d,141+2.6*l-.51*(d-119),star%881===0?142+(star%113):0]
- })
+  pixels[k]=d;pixels[k+1]=141+2.6*l-.51*(d-119)
+  pixels[k+2]=star%881===0?142+(star%113):0;pixels[k+3]=255
+ }
+ return pixels
 })
 // The noise octaves wrap at the tile edges. Build once and keep the
 // world's random stream independent of the texture resolution.
@@ -47,6 +65,7 @@ function grainFields(n,key,frequencies){
  return fields
 }
 function streetFinish(b,n){
+ if(surfaceScan(b,n,0))return
  const R=randomStream(93841),[stain,patch,grit]=grainFields(n,452,[4,13,96])
  noise(b,n,(x,y)=>{
   let a=stain(x,y),p=patch(x,y),k=grit(x,y),v=34+14*a+10*p+18*k+R()*22
@@ -78,6 +97,7 @@ function streetFinish(b,n){
  }
 }
 function stoneWalk(b,n){
+ if(surfaceScan(b,n,2))return
  const R=randomStream(775),[wash,cloud,fine]=grainFields(n,892,[5,18,81])
  let colors=Array.from({length:16},()=>R()*13-6)
  noise(b,n,(x,y)=>{
@@ -91,6 +111,7 @@ function stoneWalk(b,n){
  for(let j=0;j<220;j++){b.fillStyle='#47393219';b.beginPath();b.arc(R()*n,R()*n,.4+R()*2.6,0,tau);b.fill()}
 }
 function grassFinish(b,n,rural=false){
+ if(surfaceScan(b,n,rural?4:5))return
  let R=randomStream(3511),[lo,mi,hi]=grainFields(n,218,[5,19,56])
  noise(b,n,(x,y)=>{
   let p=lo(x,y),k=mi(x,y),l=hi(x,y)
@@ -139,13 +160,22 @@ function backbar(b,n,kind=0){
  for(let i=0;i<64;i++)tile(i*8,375,7.5,137,i%3?'#674431':'#79533a')
  tile(0,373,n,8,'#281c18');tile(0,369,n,5,'#efe0c0');tile(0,490,n,22,'#2e2321')
 }
+// Skip the discarded draws used to align older world seeds. Squaring the
+// affine recurrence advances the exact uint32 generator in O(log n).
+function skipWorldRandom(n){
+ let a=1664525,c=1013904223
+ for(;n;n>>>=1){
+  if(n&1)seed=(Math.imul(seed,a)+c)>>>0
+  c=Math.imul(c,a+1);a=Math.imul(a,a)
+ }
+}
 const asphalt=texture(9,(b,n)=>{
  // Retain the original map seed for old save coordinates.
- for(let i=0;i<144+3249+512*512+450*4+5*26;i++)rnd()
+ skipWorldRandom(144+3249+512*512+450*4+5*26)
  streetFinish(b,n)
 })
-const lawn=texture(8,(b,n)=>{for(let i=0;i<65536;i++)rnd();grassFinish(b,n)})
-const paving=texture(9,(b,n)=>{for(let i=0;i<65536;i++)rnd();stoneWalk(b,n)})
+const lawn=texture(8,(b,n)=>{skipWorldRandom(65536);grassFinish(b,n)})
+const paving=texture(9,(b,n)=>{skipWorldRandom(65536);stoneWalk(b,n)})
 // The window openings and transoms follow room() in both renderers. The
 // sandstone and brick piers on materials 9 and 12 take up more of each bay.
 const glass=[]
@@ -158,6 +188,7 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
  function tile(c,x,y,w,h){b.fillStyle=c;b.fillRect(x,y,w,h)}
  tile(frame,0,0,n,n)
  if(brick||stone){
+  surfaceScan(b,n,brick?11:10,brick?.85:.52,brick?5:2)
   // Stagger the mortar joints. Each course has a weathered edge.
   let rows=brick?120:30,cols=brick?54:12,a=n/cols,c=n/rows
   for(let j=0;j<rows;j++){
@@ -175,6 +206,7 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
    }
   }
  }else{
+  surfaceScan(b,n,12,.32,2)
   for(let k=0;k<6;k++){
    let p=k*bay
    tile('#13192191',0,p,n,1.3)
@@ -237,7 +269,7 @@ function signTexture(paint){
 function label(str,bg,fg='white',font='bold',size=80){
  return signTexture((b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.fillStyle=fg;b.textAlign='center';b.textBaseline='middle';b.font=font+' '+size+'px Arial,sans-serif';b.save();b.translate(128,132);b.scale(1,2.15);b.fillText(str,0,0,226);b.restore()})
 }
-const signs=[label('C O A S T','#172f38','#87ffeb'),label('S U N S E T','#b83f33','#fff5cf'),label('M A R K E T','#212130','#ffc878'),label('A U T O','#205167'),label('K A I','#281f31','#ff8982'),label('C A F É','#823c2c','#ffdaaa'),label('H A V E N','#202337','#fcecd7')]
+const signs=[label('C O A S T','#172f38','#87ffeb'),label('S U N S E T','#b83f33','#fff5cf'),label('M A R K E T','#212130','#ffc878'),label('B I S T R O','#205167'),label('K A I','#281f31','#ff8982'),label('C A F É','#823c2c','#ffdaaa'),label('H A V E N','#202337','#fcecd7')]
 function vSign(str,bg,fg){return signTexture((b,n)=>{b.fillStyle=bg;b.fillRect(0,0,n,n);b.textAlign='center';b.textBaseline='middle';b.fillStyle=fg;b.font='900 40px Arial';b.scale(4,1);[...str].forEach((c,i)=>b.fillText(c,32,28+i*50))})}
 const hotel=vSign('HOTEL','#9c3039','#ffcf8c'),ocean=vSign('OCEAN','#173344','#74fff8')
 // Build textured triangles. Coordinates are right, up, north.
@@ -248,6 +280,14 @@ function quad(a,b,c,d,col,m=0,u=1,v=1){
 function rect(x,z,w,d,y,col,m=0,u=1,v=1){
  let a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2
  quad([a,y,e],[b,y,e],[b,y,c],[a,y,c],col,m,u,v)
+}
+// Project terrain in continuous world coordinates. One scan straddles
+// neighboring sectors, even where the CPU bends the coast into short strips.
+function groundPatch(x,z,w,d,y,col,material,pitch,slant=0){
+ const A=[x-w/2,y,z+d/2],B=[x+w/2,y,z+d/2],C=[x+w/2,y,z-d/2],D=[x-w/2,y,z-d/2]
+ const uv=pt=>[(pt[0]+slant*pt[2])/pitch,(-pt[2]+slant*pt[0])/pitch]
+ tri(A,B,C,col,material,...uv(A),...uv(B),...uv(C))
+ tri(A,C,D,col,material,...uv(A),...uv(C),...uv(D))
 }
 function front(x,y,z,w,h,col,m=0,u=1,v=1){
  quad([x-w/2,y+h,z],[x+w/2,y+h,z],[x+w/2,y,z],[x-w/2,y,z],col,m,u,v)
@@ -338,110 +378,10 @@ function terrain(x,z,w,d,y=-.01){
  const pieces=ceil(d/84),dz=d/pieces
  for(let k=0;k<pieces;k++){
   let Z=z-d/2+(k+.5)*dz
-  group(x,0,Z,hypot(w,dz)/2+.5,700,()=>rect(x,Z,w+.025,dz+.025,y,W,asphalt|road,w/9,dz/9))
+  group(x,0,Z,hypot(w,dz)/2+.5,700,()=>groundPatch(x,Z,w+.025,dz+.025,y,W,asphalt|road,6.6,.12))
  }
 }
 function parked(x,z,c,s){parkedCars.push({x,z,c,s})}
-function sedan(x,z,c,s,braking=false,detail=true){
- const M=paintMat|solid,G=tintMat|solid,id=carColors.indexOf(c)
- const wagon=id===0,van=id===6,hi=wagon||van,taxi=id===4,gt=id===1||id===7,hatch=id===2
- const roof=van?1.927:wagon?1.666:gt?1.279:hatch?1.51:1.425
- let body=[[-2.249,.786,.842],[-2.17,.889,.89],[-1.914,.935,.91],[-1.443,.955,.938],[-.81,.932,.898],[.71,.919,.855],[1.412,.937,.856],[1.87,.91,.791],[2.127,.865,.714],[2.238,.741,.669]]
- let canopy=[[hi?-2.077:-1.752,.813,.903],[hi?-1.897:-1.25,.789,roof-.125],[hi?-1.77:-.94,.742,roof-.036],[-.41,.728,roof],[.227,.717,roof-.021],[.508,.736,roof-.103],[1.162,.846,.825]]
- if(van)canopy=[[-2.169,.81,.854],[-2.134,.808,roof-.192],[-2.071,.789,roof-.045],[-.624,.783,roof],[.501,.781,roof-.015],[.795,.788,roof-.105],[1.578,.851,.782]]
- if(gt)canopy=[[-1.51,.765,.911],[-.969,.763,roof-.131],[-.675,.692,roof-.051],[-.316,.677,roof],[.079,.692,roof-.024],[.314,.723,roof-.076],[1.14,.816,.82]]
- if(hatch)canopy=[[-2.106,.805,.872],[-1.829,.758,roof-.109],[-1.673,.735,roof-.046],[-.479,.717,roof],[.212,.723,roof-.032],[.499,.726,roof-.113],[1.23,.806,.809]]
- if(hi){
-  box(0,roof-.081,-.79,1.249,.075,1.909,0x343537)
-  for(let s of [-1,1])line([s*.571,roof+.027,-1.591],[s*.571,roof+.028,.242],.025,0x30333e)
- }
- if(gt){
-  box(0,.939,-2.02,1.786,.043,.204,c)
-  for(let s of [-1,1])box(s*.549,.828,-2.016,.041,.125,.049,ink)
- }
- if(taxi){
-  box(0,roof-.037,-.22,.524,.201,.171,0x202129)
-  front(0,roof,-.311,.466,.123,0xffec9a,solid)
-  front(0,roof,-.126,.466,.123,0xffec9a,solid)
- }
- rect(0,0,1.41,4.17,.146,0x191a21)
- for(let k of [-1,1]){
-  // Cut clear wheel wells into the lower body so steering doesn't bury
-  // the turned rim in the fender. Retain the smooth shoulder line above.
-  mesh(body.map(([q,w,h])=>[[0,h,q],[k*w*.76,h-.02,q],[k*w*.95,h-.053,q],[k*w,h-.115,q]]),M,c)
-  let stations=body.map(r=>r[0]),n=detail?10:6
-  for(let v of [-1,1]){
-   for(let j=0;j<=n;j++)stations.push(v*1.443+.396*cos(j*PI/n))
-   stations.push(v*1.443-.413,v*1.443+.413)
-  }
-  stations.sort((a,b)=>a-b)
-  let rows=stations.map(q=>{
-   let i=1
-   while(i<body.length-1&&q>body[i][0])i++
-   let a=body[i-1],b=body[i],t=(q-a[0])/(b[0]-a[0])
-   let w=a[1]+(b[1]-a[1])*t,y=a[2]+(b[2]-a[2])*t-.115
-   let d=abs(abs(q)-1.443),bottom=d<.397?.345+sqrt(max(0,.396**2-d*d)):.153
-   return [[k*w,y,q],[k*w*(d<.397?1.015:.957),bottom,q],[k*.585,bottom,q]]
-  })
-  mesh(rows.map(r=>r.slice(0,2)),M,c)
-  mesh(rows.map(r=>r.slice(1)),carbon)
-  side(.586*k,.149,0,3.81,.605,0x111219)
-  let cover=canopy.map(([q,w,h])=>[[0,h,q],[k*w*.811,h-.014,q],[k*w,h-.069,q],[k*.85,.847,q]])
-  mesh(cover.slice(2,6).map(a=>a.slice(0,3)),M,c)
-  mesh(cover.slice(0,3).map(a=>a.slice(0,2)),G)
-  mesh(cover.slice(0,3).map(a=>a.slice(1)),M,c)
-  if(van){
-   mesh(cover.slice(2,5).map(a=>a.slice(2)),M,c)
-   mesh(cover.slice(4).map(a=>a.slice(2)),G)
-   line(cover[4][2],cover[4][3],.042,ink,solid)
-  }else mesh(cover.slice(2).map(a=>a.slice(2)),G)
-  if(taxi)for(let i=0;i<14;i++){
-   let u=(i-7)*.122
-   let pt=(a,h)=>[k*.953,h,a]
-   let h=.584+.065*(i%2)
-   quad(pt(u,h),pt(u+.122,h),pt(u+.122,h+.062),pt(u,h+.062),ink,solid)
-  }
-  if(hi||hatch)line([k*.774,.849,-1.393],[k*.748,roof-.055,-1.393],.036,ink,solid)
-  mesh(cover.slice(5).map(a=>a.slice(0,3)),G)
-  line(cover[5][2],cover[6][3],.031,0x181920,solid)
-  line(cover[3][2],cover[3][3],.042,ink,solid)
-  line(cover[2][3],cover[6][3],.02,0x211e22,solid)
-  box(k*.9,.91,.754,.232,.095,.141,0x232431)
-  if(detail){
-   for(let q of [-.883,.222])line([k*.945,.717,q],[k*.943,.715,q+.151],.011,silver)
-   oval(k*.398,1.077,-.36,.184,.159,.1,0x281c1a,7,4)
-   oval(k*.398,.954,-.33,.232,.162,.112,0x2b2522,7,4)
-  }
-
- }
- if(detail){
-  box(0,.866,0,1.513,.056,1.644,0x232533)
-  oval(-.364,1.087,-.18,.202,.158,.131,0x373e49,7,4)
-  oval(-.364,gt?1.13:1.225,-.115,.112,.132,.115,[0xe2a977,0x8b512f,0xd49572][id%3],9,5)
-  oval(-.364,gt?1.174:1.286,-.139,.121,.091,.128,0x38211d,9,4)
- }
- for(let a of [-1,1]){
-  mesh([-1,-.98,-.883,-.55,0,.55,.883,.98,1].map(u=>[[.842,.186],[.904,.295],[.918,.454],[.897,.624],[.846,a<0?.844:.683],[.741,a<0?.869:.701]].map(([w,y])=>[u*w,y,a*(2.262-.148*u**6-.027*(y*3-1)**2)])),M,c)
-  front(0,.356,a*2.276,.429,.182,W,plate|solid)
-  if(a===-1&&braking)front(0,.87,-2.162,.594,.046,0xff6542,solid)
-  if(a===-1&&gt){
-   front(0,.607,-2.254,1.176,.05,braking?0xff6041:0xe52232,solid)
-   for(let s of [-1,1])front(.63*s,.232,-2.218,.221,.09,ink,solid)
-  }
-  if(a===1){
-   front(0,.31,2.264,.824,.302,ink,solid)
-   if(detail)for(let j=0;j<4;j++)front(0,.399+j*.062,2.267,.82,.009,0x656268,solid)
-  }
-  for(let k of [-1,1]){
-   function p(u,y,d=0){return [k*u,y+.05*u,a*(2.272-.153*(u/.905)**6+d)]}
-   for(let j=0;j<6;j++){
-    let u=.397+.079*j,v=u+.079,y=a===1?.451:.56
-    quad(p(u,y),p(v,y),p(v,y+.13),p(u,y+.13),a===1?ink:0x651024,solid)
-    quad(p(u,y+.055,.005),p(v,y+.055,.005),p(v,y+.111,.005),p(u,y+.111,.005),a===1?0xffecbd:braking?0xff7952:0xfb1223,solid)
-   }
-  }
- }
-}
 function cityBlock(x,z){
  let park=(abs(x)===378&&z===-42)||(abs(x)===210&&z===-462)||(x===-126&&z===42)||(x===126&&z===-210)||(x===-210&&z===-126)
  group(x,0,z,48,330,()=>{
@@ -459,6 +399,7 @@ function cityBlock(x,z){
   if(z===-210&&abs(x)===126)h*=1.71
   let id=pick(glass),trim=pick([0xc3a599,0x5c5663,0x665254,0xdccabd,0x625760]),r=round(h/18*6)/6
   if(special)id=glass[x<0?(t>0?0:3):(t>0?2:1)]
+  if(urbanKit)streetAnchors.push({X,Z,s,t,h,w,d,id})
   wall(X,Z,27,27);building(X,Z,27,27,h+5,id)
   // One visibility decision for the entire building including the antenna.
   group(X,h*.5+17,Z,h*.5+44,1100,()=>{
@@ -506,7 +447,8 @@ function cityBlock(x,z){
    if(s<0&&x>0)parked(8.36,65,0x812d30,1)
   }
   let u=x+30.81*s
-  group(u,.65,z+1,1.5,96,()=>{
+  if(urbanKit)hydrantSites.push([u,z+1,s*PI/2])
+  else group(u,.65,z+1,1.5,96,()=>{
    box(u,.17,z+1,.34,.92,.34,0xb83824)
    box(u,1.04,z+1,.395,.12,.4,0xf7492f)
    box(u,.67,z+1,.427,.22,.55,0x9a281d)
@@ -516,6 +458,10 @@ function cityBlock(x,z){
 }
 const shingles=texture(7,(b,n)=>{
  const R=randomStream(57439),shade=Array.from({length:128},()=>86+34*rnd())
+ if(typeof landscapeAtlas!=='undefined'&&landscapeAtlas){
+  b.drawImage(landscapeAtlas,896,1920,128,128,0,0,n,n)
+  return
+ }
  noise(b,n,(x,y)=>{
   let row=y>>3,u=(x+7*(row&1))&127,lap=y&7
   let v=shade[(row<<3)+(u>>4)]+(R()-.5)*24
@@ -539,6 +485,7 @@ const siding=texture(7,(b,n)=>{
  })
 })
 function house(x,z,s){
+ if(urbanKit)houseSites.push([x,z,s])
  let Y=rnd()>.45?6.35:3.9,c=pick([0xffd7ad,0xffefe0,0xc2d7d9,0xd5a788,0xfae4c9,0xfcbd86]),roof=pick([0x756d78,0xcc9785,0xb59695]),w=14+3*rnd(),h=w*.5
  wall(x,z,w,13);building(x,z,w,13,Y+2,shop)
  group(x,4,z,14,230,()=>{
@@ -556,7 +503,7 @@ function house(x,z,s){
   }else for(let a of [-1,1]){
    let o=z+a*6.54
    tri([x-h,Y,o],[x,Y+3.6,o],[x+h,Y,o],c,siding,0,.52,.5,0,1,.52)
-   quad([x,Y+3.6,z-7.28],[x+a*(h+.7),Y,z-7.28],[x+a*(h+.7),Y,z+7.28],[x,Y+3.6,z+7.28],roof,cedar,1.6,1.1)
+   quad([x,Y+3.6,z-7.28],[x+a*(h+.7),Y,z-7.28],[x+a*(h+.7),Y,z+7.28],[x,Y+3.6,z+7.28],roof,shingles,2.44,2.26)
    line([x,Y+3.6,z+s*7.28],[x+a*(h+.7),Y,z+s*7.28],.14,0xffead5)
   }
   porch(x,z,s,Y,h,c,style);box(x-4,Y,z-3,1.26,3,1.38,0xa14d3a,stone)

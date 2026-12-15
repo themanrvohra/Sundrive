@@ -193,7 +193,9 @@ function regionMap(b,near=false){
   b.fillStyle='#273c37';b.beginPath();b.arc(a,c,r,0,tau);b.fill()
  }
  b.lineCap='round';b.lineJoin='round'
+ if(typeof Peninsula!=="undefined")Peninsula.map(b,near)
  for(let path of routes){
+  if(path.name==="Meridian Links")continue
   b.beginPath();b.lineWidth=max(near?0:2.6/gpsScale,path.half*1.94);b.strokeStyle=path.half>9?'#ebd9ae':'#99a5a5'
   for(let e of path.pieces){
    if(near&&(abs(x-e.x)>260||abs(z-e.z)>260))continue
@@ -201,6 +203,7 @@ function regionMap(b,near=false){
   }
   b.stroke()
  }
+ if(typeof Peninsula!=="undefined")Peninsula.overlay(b,near)
  b.strokeStyle='#70849e';b.lineWidth=16;b.setLineDash([12,12]);b.beginPath();b.moveTo(0,3684);b.lineTo(0,4004);b.moveTo(0,1420);b.lineTo(0,1804);b.moveTo(-1050,2140);b.lineTo(-710,2140);b.stroke();b.setLineDash([])
  if(!near&&gpsScale<.11)return
  for(let p of depots){
@@ -217,7 +220,8 @@ const landmarks=[
  ['Sandbar',168,-2849],['Boardwalk',0,-2772],['South Beach garage',607,-2733],['Lumen City',0,-1932],['Ocean Drive',1344,-1512],
  ['Downtown',0,84],['Marina',420,482],['Oakwood',0,768],['North Pass',0,1410],['Sea Cliffs',1250,2400],
  ['Willow Park',685,2140],['West Ridge',-1050,2140],['Cedar Park',-635,2724],
- ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacifica International · PCA',2090,4232],['Legacy Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347]
+ ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacifica International · PCA',2090,4232],['Legacy Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347],
+ ['Pacifica International Raceway',-2730,1115],['PIR • Pit Lane',-2840,1086],['Meridian Links',-1810,722],['Driving Range',-1716,865]
 ]
 for(let [j,[name]] of landmarks.entries())$('landmark').add(new Option(name,j))
 $('landmark').onchange=()=>{
@@ -282,8 +286,8 @@ function drawAtlas(){
   ['AURELIA INTL',Transit.U,Transit.Z+930],['HUDSON HEIGHTS',Transit.U+2930,Transit.Z-760],
   ['WILLOW HILLS',Transit.U+4210,Transit.Z+440],['BILLIONAIRE’S ROW',Transit.U+5570,Transit.Z+1680],
   ['SOLSTICE COAST',Transit.U+5380,Transit.Z-2470],['OCEAN LINKS',Transit.U+5110,Transit.Z-2900]
- ]:[['PACIFICA INTL',4100,4900],['CAPE AURORA',0,6240],['COPPER RIDGE',-925,5130],['TIMBERLINE',275,5570],['FOX HOLLOW',0,3880],['LUMEN CITY',0,-1660],['SOUTH BEACH',0,-2610],['OCEAN DRIVE',1130,-980],['WESTHAVEN',-931,670],['CORAL SPRINGS',880,713],['CEDAR',-806,2690],['WILLOW',594,2230],['SEA CLIFFS',1020,1480],['SUMMIT',-353,3330],['NORTH PASS',0,1620],['WEST RIDGE',-880,2140],['PINECREST',336,2750],['DOWNTOWN',0,42],['WEST END',-200,-126],['EAST END',210,-126],['SOUTHBANK',0,-294],['BAY BRIDGE',126,345],['OAKWOOD',0,729],['THE HEIGHTS',0,960],['SOUTH QUAY',0,-510],['MARINA WEST',-399,42],['BAYSIDE',420,-212]]){
-  if(s<.084&&!Dispatch.onIsland&&!['PACIFICA INTL','DOWNTOWN','SOUTH BEACH','OAKWOOD','PINECREST','FOX HOLLOW','CAPE AURORA','LUMEN CITY','SEA CLIFFS'].includes(text))continue
+ ]:[['PACIFICA INTL',4100,4900],['PIR RACEWAY',-2580,1295],['MERIDIAN LINKS',-2510,945],['CAPE AURORA',0,6240],['COPPER RIDGE',-925,5130],['TIMBERLINE',275,5570],['FOX HOLLOW',0,3880],['LUMEN CITY',0,-1660],['SOUTH BEACH',0,-2610],['OCEAN DRIVE',1130,-980],['WESTHAVEN',-931,670],['CORAL SPRINGS',880,713],['CEDAR',-806,2690],['WILLOW',594,2230],['SEA CLIFFS',1020,1480],['SUMMIT',-353,3330],['NORTH PASS',0,1620],['WEST RIDGE',-880,2140],['PINECREST',336,2750],['DOWNTOWN',0,42],['WEST END',-200,-126],['EAST END',210,-126],['SOUTHBANK',0,-294],['BAY BRIDGE',126,345],['OAKWOOD',0,729],['THE HEIGHTS',0,960],['SOUTH QUAY',0,-510],['MARINA WEST',-399,42],['BAYSIDE',420,-212]]){
+  if(s<.084&&!Dispatch.onIsland&&!['PACIFICA INTL','PIR RACEWAY','DOWNTOWN','SOUTH BEACH','OAKWOOD','PINECREST','FOX HOLLOW','CAPE AURORA','LUMEN CITY','SEA CLIFFS'].includes(text))continue
   if(scale<.16&&Z<1027&&Z> -940&&abs(X)<700&&!['DOWNTOWN','OAKWOOD','BAY BRIDGE'].includes(text))continue
   if(mapZoom<1.32&&text==='BAY BRIDGE'&&s<.19)continue
   if(abs(x-X)*scale<text.length*3.64+21&&abs(z-Z)*scale<24)
@@ -339,16 +343,16 @@ function gps(open){
 // zoom, safe-area insets, and the phone's pixel ratio.
 function atlasFrame(){
  let r=$('atlas').getBoundingClientRect()
- let base=min(max(1,r.width-24)/(endless?3320:8800),max(1,r.height-32)/(endless?3280:9540))
+ let base=min(max(1,r.width-24)/(endless?3320:Dispatch.onIsland?8800:10600),max(1,r.height-32)/(endless?3280:9540))
  return {r,base,s:mapZoom*base,cx:r.left+r.width/2,cy:r.top+r.height/2}
 }
 function centerMap(X,Z){
- mapX=Dispatch.onIsland?clamp(X,Transit.U-2350,Transit.U+6150):clamp(X,-1550,6470)
+ mapX=Dispatch.onIsland?clamp(X,Transit.U-2350,Transit.U+6150):clamp(X,-3800,6470)
  mapZ=clamp(Z,endless?z-3700:-2960,endless?z+3700:Dispatch.onIsland?7300:6540)
 }
 function entireMap(){
  mapView='island'
- mapZoom=1;mapX=endless?x:Dispatch.onIsland?Transit.U+1880:2200;mapZ=endless?z:Dispatch.onIsland?3964:1788
+ mapZoom=1;mapX=endless?x:Dispatch.onIsland?Transit.U+1880:1350;mapZ=endless?z:Dispatch.onIsland?3964:1788
  drawAtlas()
 }
 function locateCar(){
@@ -368,7 +372,7 @@ function fitRoute(){
  drawAtlas()
 }
 function choosePin(X,Z){
- if(Dispatch.onIsland!==(X>Transit.U-2500))return
+ if(Dispatch.onIsland!==(X>(Transit.P+Transit.U)/2))return
  // Keep the tapped road under the finger. Fit both ends after rotation.
  mapView='route'
  $('landmark').value=''

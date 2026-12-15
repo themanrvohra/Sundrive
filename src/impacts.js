@@ -14,8 +14,10 @@ function prepareWalls(){
  }
  for(let s of [-1,1])wallContact(9.8*s,343.5,.54,331)
  for(let b of [...obstacles,...barriers]){
-  for(let i=floor((b.x-b.w-4)/24);i<=floor((b.x+b.w+4)/24);i++)
-   for(let j=floor((b.z-b.d-4)/24);j<=floor((b.z+b.d+4)/24);j++){
+  const pad=b.a?Math.hypot(b.w,b.d):0
+  const ex=(pad||b.w)+7,ez=(pad||b.d)+7
+  for(let i=floor((b.x-ex)/24);i<=floor((b.x+ex)/24);i++)
+   for(let j=floor((b.z-ez)/24);j<=floor((b.z+ez)/24);j++){
     let id=cellID(i,j);if(!cells.has(id))cells.set(id,[])
     cells.get(id).push(b)
    }
@@ -31,99 +33,428 @@ function recoverTraffic(b,dt){
 }
 function crashSound(force){
  if(!ac||mute)return
+ if(fieldAudio?.collision(force))force*=.48
  let t=ac.currentTime
  let buf=ac.createBuffer(1,ac.sampleRate*.62,ac.sampleRate),data=buf.getChannelData(0)
  for(let j=0;j<data.length;j++){let p=j/ac.sampleRate;data[j]=(Math.random()*2-1)*(.55+.45*sin(p*181))*Math.exp(-p*7.7)}
  for(let [hz,offset,level] of [[215,0,1.85],[2450,.018,.33],[7800,.11,.18]]){
   let s=ac.createBufferSource(),eq=ac.createBiquadFilter(),g=ac.createGain()
   s.buffer=buf;eq.type='bandpass';eq.frequency.value=hz;g.gain.value=level*force
-  s.connect(eq);eq.connect(g);g.connect(mixNodes.effects);s.start(t+offset)
+  s.connect(eq);eq.connect(g);g.connect(mixNodes.collision);s.start(t+offset)
  }
  let o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(123,t);o.frequency.exponentialRampToValueAtTime(31,t+.28)
- g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(mixNodes.effects);o.start(t);o.stop(t+.36)
+ g.gain.value=.59*force;g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(mixNodes.collision);o.start(t);o.stop(t+.36)
 }
-function repair(){
- wakeSamples.length=0
- impactGlide=0;
- rubberAnchor=null
- dents.length=0;damage=hitTimer=0;E.clearDamage();shock=shockV=punch=punchV=hop=hopV=bump=0
+// Keep a copy of only the active, damaged body. A wheel or cabin rebuild
+// discards this snapshot. Always start from the original mesh on repair.
+let pristineBody=null,needsCrush=false
+function restorePanels(){
+ if(!pristineBody)return
+ const {offset,bytes}=pristineBody
+ new Uint8Array(E.memory.buffer,offset,bytes.length).set(bytes)
+ pristineBody=null
+ needsCrush=dents.length>0
 }
-function onImpact(a,b,nx,nz,strength){
- if(strength<1.7||hitTimer>0)return
- let power=clamp(strength/23,.08,1)
- hitTimer=.19;bump=power;crashSound(power)
- let sx=sin(yaw),cx=cos(yaw),dx=cx*nx-sx*nz,dz=sx*nx+cx*nz
- shockV=dx*power*4.5;punchV=dz*power*2.3;hopV=max(0,power-.38)*2.05
- let radius=.53+power*.68
- if(dents.length===12)dents.shift()
- dents.push([a,b,dx,dz,power,radius]);damage=min(1,damage+power*.21)
- if(power>.36&&typeof document!=="undefined")flash("Impact • R to repair")
- E.clearDamage()
- for(let d of dents)E.dent(...d)
- let X=x+a*cx+b*sx,Z=z-a*sx+b*cx
- for(let i=0;i<7+power*34;i++){
-  let sparks=i%3===0,q=rnd()*tau,r=(1+rnd()*6)*power
-  wreckage.push({x:X+nx*.15,y:.35+rnd()*.46,z:Z+nz*.15,vx:nx*r+sin(q)*r,vz:nz*r+cos(q)*r,vy:2+rnd()*power*5,yaw:q,life:sparks?.29+rnd()*.25:3+rnd()*2,sparks,size:.014+rnd()*.068,c:pick([paint,0x23252a,0xa8bfcd,0x151719,0x30313b])})
+// Only remove a housing if it protrudes from the door and fits in a
+// small, isolated cluster. Flat or integrated mirrors stay attached.
+function releaseMirror(view,side,bit){
+ const {width,roof}=bodyGeometry(models[vehicle])
+ const wb=models[vehicle].wb,low=.53*roof,high=.94*roof,limit=.47*wb
+ const n=view.byteLength/4
+ const points=new Float32Array(view.buffer,view.byteOffset,n)
+ const flags=new Int32Array(view.buffer,view.byteOffset,n)
+ let tip=0,y=0,z0=0
+ for(let i=0;i<n;i+=22){
+  if(flags[i+21]&4194304)continue
+  for(let j=i;j<i+18;j+=6){
+   const u=side*points[j],v=points[j+1],p=points[j+2]
+   if(u>tip&&v>low&&v<high&&p>-.06&&p<limit){tip=u;y=v;z0=p}
+  }
+ }
+ if(tip<width+.037)return
+ let count=0,Y=0,Z=0
+ for(let i=0;i<n;i+=22){
+  if(flags[i+21]&4194304)continue
+  const u=side*points[i],v=points[i+1],p=points[i+2]
+  if(u<tip-.053||v<low||v>high||p<-.06||p>limit)continue
+  if(abs(y-v)>.205||abs(z0-p)>.226)return
+  Y+=v;Z+=p;count++
+ }
+ if(count<8)return
+ y=Y/count;z0=Z/count
+ const plane=max(tip-.197,width-.023)
+ for(let i=0;i<n;i+=22){
+  if(flags[i+21]&4194304)continue
+  if(side*(points[i]+points[i+6]+points[i+12])<3*plane||
+     abs(points[i+1]+points[i+7]+points[i+13]-3*y)>.42||
+     abs(points[i+2]+points[i+8]+points[i+14]-3*z0)>.63)continue
+  // Degenerate just this triangle in the scratch mesh. No reindexing or
+  // changes to the other parts' material and texture offsets.
+  for(let j=i;j<i+3;j++)points[j+6]=points[j+12]=points[j]
+ }
+ if(runningGear.detached&bit)return
+ runningGear.detached|=bit
+ const c=cos(yaw),s=sin(yaw),u=side*(tip-.097)
+ wreckage.push({x:x+c*u+s*z0,z:z-s*u+c*z0,y,
+  vx:s*speed*.3+side*c*1.76,vz:c*speed*.3-side*s*1.76,vy:2.19,yaw:yaw+side*.23,
+  life:5.1,sparks:false,kind:3,size:.119,c:paint})
+}
+function looseHousing(p){
+ const c=cos(p.yaw),s=sin(p.yaw),r=p.size
+ const point=(a,b,d)=>[p.x+r*(c*a+s*d),p.y+r*b,p.z+r*(c*d-s*a)]
+ const ring=(i,edge)=>point(cos(tau*i/10)*edge,sin(tau*i/10)*edge*.52,edge<1?.465:-.33)
+ for(let j=0;j<10;j++){
+  const a=ring(j,1),b=ring(j+1,1),d=ring(j,.76),e=ring(j+1,.76)
+  quad(a,b,e,d,p.c,plastic)
+  tri(d,e,point(0,0,.76),p.c,plastic)
+  tri(a,b,point(0,0,-.36),j<6?0x8892a4:0xc5d5e0,plastic)
  }
 }
-function contacts(dt){
- let s=sin(yaw),c=cos(yaw),cfg=models[vehicle],w=cfg.width??(vehicle===2?.953:1.018),d=cfg.len??[2.363,2.5,2.075,2.338][vehicle]
- const im=1/cfg.mass,ii=1/(cfg.mass*.255*cfg.wb*cfg.wb)
+
+function refreshPanels(){
+ if(!needsCrush||!dents.length)return
+ const [first,last]=carRanges[vehicle]
+ const offset=E.carStorage(first,last)
+ if(!offset)return
+ const view=new Uint8Array(E.memory.buffer,offset,(last-first)*88)
+ if(pristineBody&&pristineBody.offset===offset&&pristineBody.bytes.length===view.length)
+  view.set(pristineBody.bytes)
+ else pristineBody={offset,bytes:view.slice()}
+ if(runningGear.mirrors&&!(typeof editionCabin!=='undefined'&&editionCabin)){
+  if(runningGear.mirrors&1)releaseMirror(view,-1,1)
+  if(runningGear.mirrors&2)releaseMirror(view,1,2)
+ }
+ E.foldBody(first,last)
+ needsCrush=false
+}
+function damageReadout(){
+ const h=runningGear
+ if(h.rest)return 'OVERTURNED'
+ if(h.flip)return ''
+ if(tireState.some(t=>t.flat>.5))return 'FLAT TIRE'
+ if(h.coolant>116)return 'OVERHEAT'
+ if(h.engine>.42)return 'ENGINE'
+ if(abs(h.toe)>.012)return 'ALIGNMENT'
+ return ''
+}
+function showCondition(){
+ const h=runningGear
+ const body=$('carCondition')
+ body.textContent=['Body '+round(100*(1-damage))+'%','Drive '+round(100*(1-h.engine))+'%',
+  'Brakes '+round(100*(1-h.brakes))+'%',h.lamps?'Lamp out':'Lights OK'].join(' · ')
+ const grades=$('tireGrades')
+ tireState.forEach((t,i)=>{
+  const g=grades.children[i],value=round(t.temp)
+  g.children[1].textContent=value+'°'
+  g.children[2].textContent=t.flat>.38?'Flat':round((1-t.wear)*100)+'%'
+  g.classList.toggle('worn',t.bent>.36||t.flat>.3||t.wear>.65||value>108)
+ })
+ const notes=[]
+ if(h.absorbed>0)notes.push('Last impact '+(h.absorbed/1000).toFixed(1)+' kJ')
+ if(h.cooling>.2)notes.push('Coolant '+round(h.coolant)+' °C')
+ if(h.gearbox>.26)notes.push('Slow shifts')
+ if(h.detached)notes.push('Mirror lost')
+ if(h.rest)notes.push('Overturned')
+ if(abs(h.toe)>.012)notes.push('Alignment')
+ $('impactDetail').textContent=notes.length?notes.join(' · '):'Tread remaining and temperature in °C'
+}
+function crackedGlass(){
+ const h=runningGear
+ if(!h.glass)return
+ const contact=dents.find(d=>d[3]<-.62)||dents[0]
+ const side=contact&&contact[0]<0?-1:1
+ const x=w*(.5+side*.295),y=.284*canvas.height
+ const radius=clamp(h.glass,.1,1)*min(w,canvas.height)*.31
+ ctx.save()
+ ctx.beginPath();ctx.rect(0,0,w,canvas.height*.54);ctx.clip()
+ ctx.translate(x,y)
+ ctx.strokeStyle='rgba(222,240,255,.54)';ctx.lineWidth=clamp(.00062*w,.6,1.42)
+ const spoke=(i,k)=>{
+  let a=i*.711+.14*sin(k*7.93+i*4.22),r=radius*k*.129*(.69+.27*cos(i*1.16))
+  return [cos(a)*r,sin(a)*r]
+ }
+ ctx.beginPath()
+ for(let i=0;i<9;i++){
+  ctx.moveTo(0,0)
+  for(let k=1;k<8;k++){
+   const p=spoke(i,k)
+   ctx.lineTo(...p)
+   if((k+i)%3===0&&k<5){ctx.lineTo(...spoke((i+1)%9,k+.27));ctx.moveTo(...p)}
+   if(k===4||k===6){
+    const v=spoke(i,k+1)
+    ctx.lineTo(1.1*p[0]+.16*v[1],p[1]-.31*v[0]);ctx.moveTo(...p)
+   }
+  }
+ }
+ ctx.stroke();ctx.restore()
+}
+function repair(){
+ restorePanels();needsCrush=false
+ wakeSamples.length=0
+ impactGlide=0
+ rubberAnchor=null
+ resetChassis()
+ wreckage.length=dents.length=0
+ damage=hitTimer=0;E.clearDamage();shock=shockV=punch=punchV=hop=hopV=bump=0
+}
+function bodyGeometry(v){
+ const width=v.width??(vehicle===2?.953:1.018)
+ const length=v.len??[2.363,2.5,2.075,2.338][vehicle]
+ const roof=typeof edition!=='undefined'&&edition?.bounds?.roof||1.05+v.height*.97
+ return {width,length,roof}
+}
+// The gravitational barrier depends on actual track and centre of mass.
+// A low side impulse is a suspension jolt. Only a trip with enough angular
+// energy to lift the CG past the outside tire can become a rollover.
+function tripVehicle(change,side){
+ const v=models[vehicle],h=runningGear
+ if(h.flip||h.rate||physicsMode===0||v.len>4)return
+ if(typeof Dispatch!=='undefined'&&Dispatch.started&&Dispatch.state.car>=16)return
+ const {width,roof}=bodyGeometry(v)
+ const half=v.hub??width-.14,cg=v.height
+ const inertia=(width*width+roof*roof*.25)/3+cg*cg+half*half
+ const rate=abs(change)*max(0,cg-.154)/inertia
+ const barrier=9.81*(Math.hypot(half,cg)-cg)
+ if(rate*rate*inertia*.5<barrier*1.2)return
+ h.flip=.001*Math.sign(side)
+ h.rate=clamp(rate,0,10.5)*Math.sign(side)
+ h.foot=half;h.roof=roof;h.rest=0
+ launch=0;drift=0;gasBrake=0;h.initialized=false
+ if(typeof selectView==='function'&&(cam===2||cam===3))selectView(0)
+}
+function tumble(dt){
+ const v=models[vehicle],h=runningGear,g=9.81,angle0=h.flip
+ const quarter=PI/2,side=sin(angle0),up=cos(angle0)
+ const half=h.foot,cg=up>0?v.height:h.roof-v.height
+ // The active support switches between the tire, door sill and roof rail.
+ // Lose angular energy on each contact with the road.
+ if(h.rate){
+  const radius=up>0?half:half*.868
+  const slope=Math.sign(side)*radius*up-Math.sign(up)*cg*side
+  const I=(half*half+h.roof*h.roof*.25)/3+radius*radius+cg*cg
+  h.rate+=dt*(-g*slope/I-.29*h.rate)
+  h.flip+=dt*h.rate
+  if(floor(angle0/quarter)!==floor(h.flip/quarter)){
+   h.rate*=.57
+   const section=round(h.flip/quarter)
+   const contactEnergy=abs(h.rate)
+   if(contactEnergy>.57){
+    damage=min(1,damage+.018*contactEnergy)
+    if(section%4!==0)h.glass=max(h.glass,min(1,contactEnergy*.39))
+    crashSound(min(.68,contactEnergy*.19))
+    hopV=max(hopV,min(.86,contactEnergy*.214))
+   }
+   if(contactEnergy<.43){
+    h.rest=section%4
+    h.flip=h.rest*quarter;h.rate=0
+    if(h.rest&&typeof document!=='undefined')flash('Overturned · Repair & reset')
+   }else if(!h.flip)h.flip=Math.sign(h.rate)*.0001
+  }
+ }
+ const dx=x,dz=z,heading=yaw
+ const d=Math.hypot(speed,lat),loss=dt*(rain?3.67:5.4)
+ const drag=d?max(0,1-loss/d):0
+ let rot=omega*dt,along=speed*cos(rot)+lat*sin(rot)
+ lat=(lat*cos(rot)-speed*sin(rot))*drag;speed=along*drag
+ omega*=Math.exp(-1.29*dt);yaw+=rot
+ x+=dt*(sin(yaw)*speed+cos(yaw)*lat)
+ z+=dt*(cos(yaw)*speed-sin(yaw)*lat)
+ roll*=Math.exp(-10*dt);dive*=Math.exp(-10*dt)
+ for(let t of tireState)t.rim*=Math.exp(-dt*.97)
+ for(let i=0;i<4;i++)wheelRoll[i]=(wheelRoll[i]+tireState[i].rim*dt/axleRadius(v))%tau
+ angle=smooth(angle,yaw,6,dt)
+ contacts(dt,dx,dz,heading)
+}
+function damagedPose(){
+ const h=runningGear,t=tireState
+ let s=sin(h.flip),c=cos(h.flip),foot=0
+ if(h.flip){
+  // Use the hull of the loaded body so a coupe and a van rest on their
+  // actual rooflines when turned over. Include tire contact points.
+  foot=max(0,abs(s)*h.foot)
+  const hull=typeof edition!=='undefined'&&edition?.bounds?.points
+  if(hull){
+   for(let j=0;j<hull.length;j+=3)foot=max(foot,-hull[j]*s-hull[j+1]*c)
+  }else foot=abs(s)*h.foot+max(0,-h.roof*c)
+ }
+ E.crashPose(s,c,foot,h.lamps,t[0].bent,t[1].bent,t[2].bent,t[3].bent,t[0].flat,t[1].flat,t[2].flat,t[3].flat)
+ refreshPanels()
+}
+function onImpact(a,b,nx,nz,strength,work,span,lateral){
+ // Work is the player's share of dissipated kinetic energy. Express the
+ // equivalent wall speed in m/s so a grazing scrape differs from a direct hit.
+ if(strength<.94||hitTimer>0&&strength<runningGear.impact*.75)return
+ const h=runningGear,v=models[vehicle],{width,length}=bodyGeometry(v)
+ const power=clamp((strength-.8)/25,0,1),health=clamp((strength-4)/25,0,1)
+ const sx=sin(yaw),cx=cos(yaw),dx=cx*nx-sx*nz,dz=sx*nx+cx*nz
+ const frontal=abs(dz)>.65
+ const nearFront=frontal&&dz<0
+ const side=a<0?-1:1
+ if(!frontal&&strength>8&&abs(b-.46)<span+.5)h.mirrors|=side<0?1:2
+ if(!hitTimer||strength>h.impact*1.15)crashSound(clamp(strength/22,.033,1),work)
+ hitTimer=.15;bump=power;h.impact=strength;h.absorbed=work
+ shockV=dx*power*3.07;punchV=dz*power*1.69;hopV=max(0,power-.38)*1.78
+ const radius=frontal?.79+.56*power:.58+.28*power
+ // Coalesce repeats on the same panel. A single sustained wall contact
+ // must not consume all contact slots or keep folding bodywork through itself.
+ const match=dents.find(d=>Math.hypot(a-d[0],b-d[1])<.34&&dx*d[2]+dz*d[3]>.81)
+ if(match){match[4]=min(1,Math.hypot(match[4],power));match[5]=max(match[5],radius);match[6]=max(match[6],span)}
+ else{
+  if(dents.length===12){
+   let k=0
+   for(let i=1;i<12;i++)if(dents[i][4]<dents[k][4])k=i
+   if(power>dents[k][4])dents.splice(k,1)
+  }
+  if(dents.length<12)dents.push([a,b,dx,dz,power,radius,min(span,frontal?width:length)])
+ }
+ damage=min(1,damage+clamp(work/(v.mass*960),.0003,.85))
+ const tough=physicsMode===0?.25:physicsMode===1?.68:1
+ const energy=health*tough
+ h.engine=min(1,h.engine+energy*energy*(nearFront?.79:frontal?.43:.27))
+ h.cooling=min(1,h.cooling+(nearFront?.93:.08)*energy)
+ h.gearbox=min(1,h.gearbox+energy*energy*(frontal?.53:.17))
+ h.glass=max(h.glass,clamp((strength-14)*.061,0,1)*(nearFront?1:.47))
+ // Contact width is the clipped patch, not the whole bumper on a sideswipe.
+ for(let i=0;i<4;i++){
+  const position=(i&1?1:-1)*(v.hub??width-.16),axle=(i<2?1:-1)*v.wb*.5
+  const delta=frontal?Math.hypot(max(0,abs(a-position)-span),b-axle):
+                         Math.hypot(a-position,max(0,abs(b-axle)-span))
+  const load=clamp((1.42-delta)/(frontal?.74:1),0,1)
+  const wheel=tireState[i]
+  wheel.bent=min(1,wheel.bent+energy*load)
+  wheel.flat=max(wheel.flat,clamp((energy*load-.44)*3.4,0,1))
+  h.brakes=min(1,h.brakes+load*energy*.23)
+  const lens=(i&1?1:-1)*(v.hub??width-.22)
+  if(strength>9&&abs(a-lens)<span+.46&&abs(b-(i<2?1:-1)*length)<.88)h.lamps|=1<<i
+ }
+ h.toe=.028*(tireState[1].bent-tireState[0].bent)+.014*(tireState[3].flat-tireState[2].flat)
+ if(power>.23&&typeof document!=='undefined')flash(h.engine>.36?'Engine damaged · Repair & reset':h.lamps?'Lamp damage · Repair & reset':'Impact · Repair & reset')
+ E.clearDamage()
+ for(const d of dents)E.dent(...d)
+ needsCrush=true
+ if(abs(dx)>.7&&strength>9)tripVehicle(abs(lateral),Math.sign(dx))
+ if(strength<5)return
+ const X=x+a*cx+b*sx,Z=z-a*sx+b*cx
+ for(let i=0;i<4+power*32&&wreckage.length<164;i++){
+  const sparks=i%4===0,q=rnd()*tau,r=(1+rnd()*6)*power
+  const kind=i%7===1&&power>.61?2:i%3===1?1:0
+  const shift=(rnd()*2-1)*span
+  wreckage.push({x:X+nx*.11+nz*shift,y:.31+rnd()*.47,z:Z+nz*.11-nx*shift,
+   vx:nx*r+sin(q)*r,vz:nz*r+cos(q)*r,vy:1.1+rnd()*power*4.5,yaw:q,
+   life:sparks?.17+rnd()*.21:2.66+rnd()*2.15,sparks,kind,
+   size:(.013+rnd()*.048)*(kind===2?2.7:1),
+   c:kind===1?pick([0xa0bfc9,0xb5d9eb,0xeaf6ff]):pick([paint,0x292832,0x9a9c9f,0x151719,0x46454a])})
+ }
+}
+// Return the face with its normal closest to the chosen contact normal.
+// Coordinates along the contact tangent are sorted, to allow interval clipping.
+function impactFace(c,s,w,d,tx,tz,nx,nz,sign,shift){
+ const nr=c*nx-s*nz,nf=s*nx+c*nz
+ let right=abs(nr)>abs(nf)
+ const scale=right?Math.sign(nr)*w*sign:Math.sign(nf)*d*sign
+ const mid=shift+(right?c*tx-s*tz:s*tx+c*tz)*scale
+ const extent=abs(right?s*tx+c*tz:c*tx-s*tz)*(right?d:w)
+ const depth=(right?nr:nf)*scale
+ const slope=(right?nf:nr)/(right?s*tx+c*tz:c*tx-s*tz)
+ return {lo:mid-extent,hi:mid+extent,normal:t=>depth+(t-mid)*slope}
+}
+function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
+ let s=sin(yaw),c=cos(yaw),cfg=models[vehicle]
+ const {width:w,length:d}=bodyGeometry(cfg)
+ const im=1/cfg.mass,ii=im/(.236*cfg.wb*cfg.wb+.31*w*w)
  let changed=false,vx=s*speed+c*lat,vz=c*speed-s*lat
  function solve(b,mobile){
-  let bx=mobile?b.x+b.ox:b.x,bz=mobile?b.z+b.oz:b.z,
-   dx=x-bx,dz=z-bz,bw=mobile?.936:b.w,bd=mobile?2.27:b.d
-  if(abs(dx)>bw+3.5||abs(dz)>bd+3.5)return
-  let A=mobile?b.a+b.oa:b.a||0,S=sin(A),C=cos(A)
-  let nx=0,nz=0,depth=1e5
+  const bx=mobile?b.x+b.ox:b.x,bz=mobile?b.z+b.oz:b.z
+  const bw=mobile?b.spec?.width??.936:b.w,bd=mobile?b.spec?.len??2.27:b.d
+  let dx=x-bx,dz=z-bz
+  const motionX=x-oldX,motionZ=z-oldZ
+  const maxD=b.a||mobile?bw+bd:0
+  if(abs(dx)>(maxD||bw)+d+w+abs(motionX)||abs(dz)>(maxD||bd)+d+w+abs(motionZ))return
+  const A=mobile?b.a+b.oa:b.a||0,S=sin(A),C=cos(A)
+  let nx=0,nz=0,depth=1e5,enter=-1,exit=1,hitX=0,hitZ=0
+  // Slab times on all four separating axes, including narrow poles.
+  // Angles are sampled per 120 Hz tick. Translation is swept continuously.
   function axis(u,v){
-   let h=dx*u+dz*v,sep=w*abs(c*u-s*v)+d*abs(s*u+c*v)+bw*abs(C*u-S*v)+bd*abs(S*u+C*v)-abs(h)
-   if(sep<=0)return false
-   if(sep<depth){depth=sep;let sign=h<0?-1:1;nx=u*sign;nz=v*sign}
-   return true
+   const radius=w*abs(c*u-s*v)+d*abs(s*u+c*v)+bw*abs(C*u-S*v)+bd*abs(S*u+C*v)
+   const end=dx*u+dz*v,travel=motionX*u+motionZ*v,start=end-travel
+   const sep=radius-abs(end)
+   if(sep<depth){depth=sep;let side=end<0?-1:1;nx=u*side;nz=v*side}
+   if(abs(travel)<1e-8)return sep>0
+   const t1=(-radius-start)/travel,t2=(radius-start)/travel
+   if(min(t1,t2)>enter){
+    enter=min(t1,t2)
+    hitX=travel<0?u:-u;hitZ=travel<0?v:-v
+   }
+   exit=min(exit,max(t1,t2))
+   return enter<=exit&&exit>=0
   }
   if(!axis(C,-S)||!axis(S,C)||!axis(c,-s)||!axis(s,c))return
-  // Use the centre of the overlapping contact interval along the tangent.
-  let tx=nz,tz=-nx,offset=dx*tx+dz*tz
-  let pt=w*abs(c*tx-s*tz)+d*abs(s*tx+c*tz),bt=bw*abs(C*tx-S*tz)+bd*abs(S*tx+C*tz)
-  let side=(max(-pt,-bt-offset)+min(pt,bt-offset))*.5
-  let rn=c*nx-s*nz,fn=s*nx+c*nz
-  let a=abs(rn)>.10?-Math.sign(rn)*w:clamp(side*(c*tx-s*tz),-w,w)
-  let f=abs(fn)>.10?-Math.sign(fn)*d:clamp(side*(s*tx+c*tz),-d,d)
-  if(abs(fn)>.97)a=clamp(side*(c*tx-s*tz),-w,w)
-  if(abs(rn)>.97)f=clamp(side*(s*tx+c*tz),-d,d)
-  let px=a*c+f*s,pz=f*c-a*s,qx=px+dx,qz=pz+dz
-  let inv=mobile?1/(b.park?2140:1420+90*((b.color||0)%5)):0,rot=inv/2.03
-  let arm=pz*nx-px*nz,arm2=qz*nx-qx*nz
-  let ux=mobile?b.vx+S*(b.v||0)+b.spin*qz:0,uz=mobile?b.vz+C*(b.v||0)-b.spin*qx:0
-  let rx=vx+omega*pz-ux,rz=vz-omega*px-uz,approach=-(rx*nx+rz*nz)
-  let sep=min(depth+.001,.65)/(im+inv)
+  let remain=0
+  if(enter>=0&&enter<=1){
+   remain=dt*(1-enter)
+   x=oldX+motionX*enter;z=oldZ+motionZ*enter;dx=x-bx;dz=z-bz
+   nx=hitX;nz=hitZ;depth=0
+  }else if(depth<0)return
+  const tx=nz,tz=-nx,offset=dx*tx+dz*tz
+  const me=impactFace(c,s,w,d,tx,tz,nx,nz,-1,0)
+  const them=impactFace(C,S,bw,bd,tx,tz,nx,nz,1,-offset)
+  let l=max(me.lo,them.lo),r=min(me.hi,them.hi)
+  if(r<l)r=l=(l+r)*.5
+  const gap=t=>me.normal(t)+dx*nx+dz*nz-them.normal(t)
+  const gl=gap(l),gr=gap(r)
+  if(gl>.002||gr>.002){
+   const cut=clamp((.002-gl)/(gr-gl||1),0,1)
+   if(gl>gr)l+=(r-l)*cut
+   else r=l+(r-l)*cut
+  }
+  if(r-l<.032)l=r=(l+r)*.5
+  const inv=mobile?1/(b.spec?.mass||b.mass||(b.park?1880:1420+90*((b.color||0)%5))):0
+  const rot=mobile?inv/(.31*bw*bw+.34*bd*bd):0
+  const ux=mobile?b.vx+S*(b.v||0):0,uz=mobile?b.vz+C*(b.v||0):0
+  const spinB=mobile?b.spin:0
+  const sep=min(depth+.001,.65)/(im+inv)
   x+=nx*sep*im;z+=nz*sep*im
   if(mobile){b.ox-=nx*sep*inv;b.oz-=nz*sep*inv}
+  const closing=t=>-((vx-ux)*nx+(vz-uz)*nz-omega*t+spinB*(t+offset))
+  const jA=closing(l),jB=closing(r),approach=max(jA,jB)
   if(approach<.01)return
-  let j=approach*(1+clamp(.28-.007*approach,.075,.26))/(im+inv+arm*arm*ii+arm2*arm2*rot)
-  // Resolve tangential slip after the normal impulse, including both
-  // cars' angular velocity. Light sideswipes keep their forward momentum.
-  let ht=pz*tx-px*tz,ht2=qz*tx-qx*tz
-  let slip=rx*tx+rz*tz+j*(arm*ht*ii+arm2*ht2*rot)
-  let friction=(mobile?.35:.31)*(rain?.74:1)*j
-  let jt=clamp(-slip/(im+inv+ht*ht*ii+ht2*ht2*rot),-friction,friction)
-  let ix=nx*j+tx*jt,iz=nz*j+tz*jt
-  changed=true;vx+=ix*im;vz+=iz*im;omega=clamp(omega+(pz*ix-px*iz)*ii,-5,5)
+  // Resolve both endpoints together. The 2x2 effective mass matrix
+  // includes yaw inertia about the two centres of gravity. A negative
+  // pressure would imply pulling on an edge, so drop that endpoint.
+  const K=(i,j)=>im+inv+ii*i*j+rot*(i+offset)*(j+offset)
+  const k0=K(l,l),k1=K(r,r),k2=K(l,r),det=k0*k1-k2*k2
+  const e=approach<1?.015:clamp((mobile?.325:.28)-.009*approach,.067,.265)
+  let jl=0,jr=0
+  if(r>l&&det>1e-19){
+   jl=(k1*jA-k2*jB)*(1+e)/det
+   jr=(k0*jB-k2*jA)*(1+e)/det
+  }
+  if(r===l||jl<0||jr<0||jl+jr<1e-8){
+   if(jA>=jB){jl=(1+e)*jA/k0;jr=0}
+   else{jr=(1+e)*jB/k1;jl=0}
+  }
+  const j=jl+jr,t=(l*jl+r*jr)/j,n=me.normal(t)
+  const px=tx*t+nx*n,pz=tz*t+nz*n,qx=px+dx,qz=pz+dz
+  const arm=-t,arm2=-(t+offset),ht=n,ht2=n+dx*nx+dz*nz
+  const slipNow=(vx-ux)*tx+(vz-uz)*tz+omega*ht-spinB*ht2+j*(arm*ht*ii+arm2*ht2*rot)
+  const friction=(mobile?.33:.285)*(rain?.74:1)*j
+  const jt=clamp(-slipNow/(im+inv+ht*ht*ii+ht2*ht2*rot),-friction,friction)
+  const ix=nx*j+tx*jt,iz=nz*j+tz*jt
+  changed=true;vx+=ix*im;vz+=iz*im;omega=clamp(omega+(pz*ix-px*iz)*ii,-7.3,7.3)
   if(approach>3.5)impactGlide=max(impactGlide,min(.54,.014*approach)*min(1,.09+.32*abs(omega)))
   if(mobile){
-   b.vx=clamp(ux-b.spin*qz-ix*inv,-30,30);b.vz=clamp(uz+b.spin*qx-iz*inv,-30,30)
-   b.spin=clamp(b.spin-(qz*ix-qx*iz)*rot,-4.8,4.8)
+   b.vx=ux-ix*inv;b.vz=uz-iz*inv
+   b.spin=clamp(b.spin-(qz*ix-qx*iz)*rot,-7.3,7.3)
    if(b.rival){
-    // Preserve forward momentum on the route. Only lateral slip and
-    // rotation belong in the damped body offset after a racing contact.
-    let u=ux-ix*inv,v=uz-iz*inv
-    b.v=clamp(u*S+v*C,0,90)
-    b.vx=clamp(u-S*b.v,-14,14);b.vz=clamp(v-C*b.v,-14,14)
+    b.v=clamp(b.vx*S+b.vz*C,0,90)
+    b.vx-=S*b.v;b.vz-=C*b.v
     b.stun=b.v<1&&approach>8?.45:0
    }else{b.stun=1.55+min(3,approach*.09);b.v=0}
   }
-  onImpact(a,f,nx,nz,approach)
+  const work=.5*(jl*jA+jr*jB)*(1-e)*im/(im+inv)
+  const localX=px*c-pz*s,localZ=px*s+pz*c
+  onImpact(localX,localZ,nx,nz,sqrt(max(0,2*work*im)),work,(r-l)*.5,(ix*c-iz*s)*im)
+  if(remain){x+=vx*remain;z+=vz*remain}
  }
  if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve)
  if(endless)trailContacts(solve)
@@ -219,6 +550,14 @@ function particles(dt){
   if(p.y<.056){p.y=.056;p.vy*=-.31;p.vx*=.72;p.vz*=.72}
   let {x:X,y:Y,z:Z,size:r}=p
   if(p.sparks)line([X,Y,Z],[X-.026*p.vx,Y-.026*p.vy,Z-.026*p.vz],.009,0xffca5d,solid)
-  else {p.yaw+=p.vy*dt;tri([X-r,Y,Z],[X+r,Y+r*sin(p.yaw),Z],[X,Y+r*.3,Z+r*1.5],p.c)}
+  else {
+   p.yaw+=p.vy*dt
+   const dx=r*cos(p.yaw),dz=r*sin(p.yaw)
+   if(p.kind===3){looseHousing(p)}else if(p.kind===2){
+    const Y0=max(.018,Y+dz*.35)
+    quad([X-dx,Y,Z+dz],[X+dx,Y,Z-dz],[X+dx-.55*dz,Y0,Z-dz-.55*dx],[X-dx-dz*.32,Y0,Z+dz-dx*.32],p.c)
+    tri([X-dx,Y,Z+dz],[X+dx,Y,Z-dz],[X-dx*.7,Y+.24*r,Z+dz*.7],0x252831)
+   }else tri([X-dx,Y,Z+dz],[X+dx,Y+dz*.34,Z-dz],[X-dz,Y+r*.3,Z-dx],p.c)
+  }
  }
 }

@@ -350,19 +350,48 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign}){
      line([x,y+.16,z],[X,Y+.16,z],.25,white)
     }
    }
-   if(mid&&b%2===0){
-    const g=V-100
-    box(q,H+5.28,g+12.28,5.26,3.97,54,0xdbcfc3)
-    box(q,H+5.02,g-12,13.59,4.24,5.34,0x354e61)
-    box(q,H+4.83,g-12,13.85,.38,5.58,slate)
-    box(q,H,g-12,1.3,4.87,1.3,0x535967)
+   // Fixed link to each rotunda. The mobile cab is updated with the
+   // gate's pushback cycle in Lands.jetBridge, including both end gates.
+   if(mid&&abs(b)===4){
+    const stand=u+Math.sign(b)*120
+    const link=stand-(j===2||j===3?7.08:5.72)
+    const end=Z+269
+    box(link,H+3.57,end+21.5,5.23,3.47,43.5,0xe1ddd4)
+    box(link,H+3.38,end+21.5,5.56,.31,43.67,slate)
+    box(link,H+7.02,end+21.5,5.51,.24,43.87,white)
     for(let k of [-1,1]){
-     side(q+k*2.64,H+6.51,g+13.43,45.8,1.56,0xb6c5c8,glass[6],4,.29)
-     if(close)for(let z=-6;z<34;z+=6)box(q+k*2.67,H+5.27,g+z,.16,3.8,.14,white)
+     side(link+k*2.643,H+4.36,end+21.43,42.14,1.62,0x93bdcc,glass[5],4,.29)
+     if(close)for(let t=0;t<=42;t+=6)box(link+k*2.67,H+3.67,end+t,.16,3.44,.24,white)
+     box(link+k*1.76,H,end+24,.74,3.47,.57,0x646d72)
+     rect(stand+40*k,V-148,.21,76,H+.107,0xb94435,paint)
     }
-    rect(q,V-154,1.03,65,H+.046,yellow,paint)
-    for(let k of [-1,1])rect(q+14*k,V-156,.21,49,H+.049,white,paint)
+    rect(stand,V-107,80,.21,H+.11,0xb94435,paint)
+    rect(stand,V-141,.31,38,H+.117,yellow,paint)
+    for(let n=-2;n<=2;n++)rect(stand,V-143+3*n,6,.24,H+.12,yellow,paint)
    }
+   if(mid){
+    // Apron facade. Continuous mechanical gallery above numbered
+    // loading bays, separated from the long glazed passenger lounge.
+    const e=V-54
+    box(q,H,e-1,30.96,5.92,2.25,0x5f7078)
+    box(q,H+5.77,e-2.3,30.95,.71,4.86,white)
+    box(q,H+h-2.43,e-.91,30.96,1.17,2.01,color)
+    box(q,H+6.41,e-1.8,30.93,.63,3.88,color)
+    box(q-15.41,H,e-1.14,.67,h-1.84,2.82,white)
+    if(b%2===0){
+     panel(q,H+8.52,e-.59,14.69,3.63,10+j)
+     box(q,H+12.37,e-.54,14.66,.17,.12,0xffe4a2,solid)
+    }
+    if(close)for(let n=-2;n<=2;n++){
+     const a=q+n*5.78
+     front(a,H+.13,e-2.19,4.96,4.73,0x172d43)
+     front(a,H+.33,e-2.23,4.53,4.15,0x789cb1,glass[5],.38,.27)
+     box(a,H+5.63,e-3.71,3.86,.14,.19,0xffe8b8,solid)
+     box(a-2.61,H,e-2.7,.22,1.23,.24,0xffb536)
+     line([a,H+6.81,e-.76],[a,H+h-2.17,e-.76],.153,silver)
+    }
+   }
+
    if(!close)continue
    // Sloped glass entry above the concourse. The lower doors are divided
    // by metal stiles and pull handles instead of a single tinted wall.
@@ -567,6 +596,39 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign}){
   for(let r of [-1,1])sign(u+19*s,H+h-11,v+r*30.68-3,-r*32,6.8,hSign)
   box(u+s*71,H+6.14,v,25,.64,48,white)
   box(u+s*71,H+5.86,v,25.2,.32,48.1,ink)
+  // A continuous pair of retail arcades now face the former blank
+  // podium. The service loop connects to the east/west road on each side.
+  for(const sgn of [-1,1]){
+   const f=v+39.5*sgn
+   box(u,H+.05,f+2.1*sgn,126,.27,5.62,0xcfcac0,paving,24,1)
+   box(u,H+5.64,f+2.34*sgn,126,.55,5.82,white)
+   box(u,H+5.39,f+5.22*sgn,126,.31,.32,ink)
+   box(u,H+9.23,f+.34*sgn,126,.55,.89,ink)
+   box(u,H+6.08,f+.15*sgn,29,2.98,.79,ink)
+   sign(u,H+6.29,f+.59*sgn,-sgn*27,2.49,hSign)
+   for(let k=-7;k<=7;k++){
+    const a=u+8.17*k
+    box(a-4.07,H,f+.2*sgn,.37,9.71,.68,white)
+    box(a,H+.24,f+.2*sgn,7.64,5.22,.36,0x324453)
+    if(!detail)continue
+    box(a,H+5.25,f+2.91*sgn,5.9,.22,.18,0xffdf97,solid)
+    for(const side of [-1,1]){
+     const door=k%3===0
+     front(a+side*1.79,H+.48,f+.413*sgn,3.43,4.5,0xa5c9cd,glass[3],.28,.32)
+     front(a+side*1.79,H+1.99,f+.43*sgn,3.42,.13,0xd2b789)
+     if(door)box(a+.32*side,H+1.44,f+.49*sgn,.066,1.57,.12,white)
+    }
+    if(k%2)rod([a,H+.29,f+4.16*sgn],[a,H+5.62,f+4.16*sgn],.19,.14,0x7f8b91,7)
+   }
+  }
+  boulevard(u,v-66,188,10)
+  boulevard(u-s*89,v-1,11,130)
+  boulevard(u+s*146,v-46,108,11)
+  for(const k of [-2,-1,1,2]){
+   garden(u+20*k,v-50,17,7.64)
+   post(u+20*k,v-58,H,true,1)
+  }
+
   if(!detail)return
   for(let k=-3;k<=3;k++){
    const a=u+s*81,b=v+6*k

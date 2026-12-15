@@ -47,7 +47,8 @@ function randomStream(key){
 // Bark and foliage are baked once. Keep the same texture slots for the
 // software rasterizer, instance batches and precomputed canopy shadows.
 function trunkSurface(palm){
- return texture(9,(b,n)=>{
+ return texture(8,(b,n)=>{
+  if(surfaceScan(b,n,palm?9:8))return
   let R=randomStream(palm?34:821),image=b.createImageData(n,n),data=image.data
   // The trunk UVs wrap around the girth and repeat along the branch.
   function field(w,h){
@@ -86,7 +87,7 @@ const bark=trunkSurface(false),ringBark=trunkSurface(true)
 // All four share a tapered, curved blade rasterizer with folded halves.
 function foliageSurface(kind){
  return texture(9,(b,n)=>{
-  let R=randomStream(287+kind*439),image=b.createImageData(n,n),data=image.data
+  let R=randomStream(287+kind*439),data=new Uint8ClampedArray(n*n*4)
   // A faint colored gutter stays below every alpha cutoff. It prevents
   // opaque leaves from picking up black fringes in lower-resolution mips.
   for(let i=0;i<data.length;i+=4){
@@ -176,10 +177,12 @@ function foliageSurface(kind){
    for(let j=i;j<i+3;j++)data[j]=(data[j-4]+data[j+4])*.5
    data[i+3]=255
   }
-  b.putImageData(image,0,0)
+  return data
  })
 }
 const sprays=[0,1,2].map(foliageSurface),plume=foliageSurface(3)
+// Alpha-tested fern, shrub, flower and native grass subtiles.
+const planting=texture(9,(b,n)=>surfaceScan(b,n,14))
 function polar(p,a,r,h){
  return [p[0]+r*sin(a),p[1]+h,p[2]+r*cos(a)]
 }
@@ -217,7 +220,76 @@ function fan(kind,distant=false){
   }
  }
 }
+// Two measured tree skeletons, four actual understory meshes and two rock
+// scans. Quantization and declustering happen in tools/botany.py at build
+// time. Decode once per prototype. Trees share their leaf origins across LOD.
+const specimenData=(()=>{
+ if(typeof botanicalFile!=='string'||!botanicalFile.length)return null
+ const bytes=Uint8Array.from(atob(botanicalFile),c=>c.charCodeAt(0))
+ const view=new DataView(bytes.buffer),library=[]
+ let offset=0
+ function u16(){offset+=2;return view.getUint16(offset-2,true)}
+ function metres(){offset+=2;return view.getInt16(offset-2,true)/8192}
+ const pos=()=>[metres(),metres(),metres()]
+ while(offset<bytes.length){
+  const n=u16(),m=u16(),uv=u16(),k=u16()
+  let xyz=Array.from({length:n},pos)
+  if(uv)for(let p of xyz)p.push(u16()/65535,u16()/65535)
+  const faces=Array.from({length:m},()=>[u16(),u16(),u16()])
+  const crown=Array.from({length:k},()=>[pos(),pos()])
+  library.push({xyz,faces,crown})
+ }
+ return library
+})()
+const urbanKit=!!(specimenData&&specimenData.length>=28&&typeof landscapeAtlas!=='undefined'&&landscapeAtlas)
+const frontage=urbanKit?texture(9,(b,n)=>surfaceScan(b,n,13)):0
+function botanicalMesh(index,mat,col,scale=1,y=0){
+ const item=specimenData[index]
+ const points=item.xyz.map(v=>[v[0]*scale,v[1]*scale+y,v[2]*scale])
+ for(let [i,j,k] of item.faces){
+  const a=points[i],b=points[j],c=points[k]
+  const normal=unit(cross(sub(b,a),sub(c,a)))
+  const intensity=.815+.18*normal[1]+.105*normal[2]-.1*normal[0]
+  let u=[],v=item.xyz
+  if(v[i].length>3){
+   // glTF coordinates use the top-left origin of the atlas.
+   for(let p of [v[i],v[j],v[k]])u.push(p[3],p[4])
+  }else{
+   let horizontal=abs(normal[1])>.78,side=abs(normal[2])<abs(normal[0])
+   for(let p of [a,b,c])u.push((horizontal||!side?p[0]:p[2])*(index<4?8:1.2),(horizontal?p[2]:p[1])*(index<4?5:1.2))
+  }
+  tri(a,b,c,shadeColor(col,index<4||index>7?intensity:.84+.16*intensity),mat,...u)
+ }
+}
+function scannedTree(kind,v,far){
+ const R=randomStream(901+v*438+kind*613)
+ const id=v*2+Number(far),{crown}=specimenData[id]
+ const color=[0x85a641,0x4e8438,0xc2983c,0xc56827][kind]
+ botanicalMesh(id,bark,0xe7c197)
+ for(let j=0;j<crown.length;j++){
+  let [p,q]=crown[j]
+  const a=R()*tau,span=(v?.152:.134)*(.91+.25*R())
+  let t=clamp(p[1],.28,1)
+  if(!far&&j%2===1){
+   const mid=[q[0]*.55+p[0]*.45,(q[1]+t)*.5-.04,q[2]*.55+p[2]*.45]
+   line(q,mid,.007,0x574232);line(mid,[p[0],t,p[2]],.004,0x624834)
+  }
+  for(let i=0;i<4;i++){
+   const angle=a+i*2.4,s=sin(angle),c=cos(angle),rise=.79*R()-.288,tilt=R()-.5
+   const light=.58+.61*t+.25*R()+.16*c
+   if(far&&i%2)continue
+   const radius=span*(far?1.32:1)
+   function point(u,d){
+    const reach=u*radius,width=d*radius*.87
+    return [p[0]+s*reach+c*width,t+rise*reach+tilt*width-.033*u*u,p[2]+c*reach-s*width]
+   }
+   quad(point(1,-1),point(1,1),point(-.44,1),point(-.44,-1),shadeColor(color,light),sprays[(i+j)%2?0:2]|cut)
+  }
+ }
+}
+
 function oak(kind,model,distant=false){
+ if(specimenData&&model<2)return scannedTree(kind,model,distant)
  let R=randomStream(5134+kind*114+model*2221),green=[0x809e39,0x497f3a,0xbb9739,0xb85b24][kind]
  let ext=model===0?1:model===1?.76:1.13
  let x=R()*.064-.032,z=R()*.05-.025
@@ -275,6 +347,150 @@ function pane(a,b,c,d,n){
  let p=[...a,...n],q=[...b,...n],r=[...c,...n],s=[...d,...n]
  function glassFace(a,b,c){E.tri(...a.slice(0,5),...b.slice(0,5),...c.slice(0,5),W,tintMat|512,a[5],b[5],c[5])}
  glassFace(p,q,r);glassFace(p,r,s)
+}
+// Keep the large building meshes intact through the distance. Small,
+// repeated street elements have their own culling radii and shared buffers.
+const streetAnchors=[],hydrantSites=[],houseSites=[]
+function streetFittings(){
+ if(!urbanKit)return
+ const R=randomStream(28218),stoneTrim=0xbfae96
+ const model=(id,h=0,scale=1,color=W)=>botanicalMesh(id,frontage,color,scale,h)
+ const hydrant=prototypeMesh(()=>{
+  model(10,.16,1.32,0xffaa89);model(11,.16,1.32)
+  for(let s of [-1,1])rod([s*.1,.89,.063],[s*.183,.89,.063],.073,.062,0xbd2919,8)
+ },.64,1,-92)
+ for(let [x,z,t] of hydrantSites){place(hydrant,x,z,t);wallContact(x,z,.38,.38)}
+ const cooler=prototypeMesh(()=>{
+  model(12,6.42,1.29)
+  box(0,6.23,-.13,1.097,.054,.34,0x675f57)
+  for(let s of [-1,1])line([s*.358,6.172,0],[s*.358,5.89,-.232],.027,metal)
+ },6.47,1.5,-122)
+ const planter=prototypeMesh(()=>{
+  model(13,.164,1.18)
+  for(let i=0;i<12;i++){
+   let v=(i-5.5)*.115,r=.85+.14*R()
+   front(v,.63,(R()-.5)*.4,.51,r-.431,0x91a556,sprays[i%2]|cut)
+   side(v,.63,0,.57,r-.363,0x7f9d54,sprays[i%2]|cut)
+  }
+ },.66,1.25,-104)
+ const lantern=prototypeMesh(()=>{
+  model(14,.175)
+  shell([[3.33,.088,.088],[3.63,.147,.147],[3.67,.134,.134]],0xffddb1,8,solid)
+ },2.06,2.45,-180)
+ const cabinet=prototypeMesh(()=>model(15,.157),.79,1.31,-89)
+ const cafe=prototypeMesh(()=>{
+  for(let i of [16,17,18])model(i,.177,1.22)
+  shell([[1.05,.047,.047],[1.19,.055,.055],[1.19,0,0]],0xe4d4b9,7)
+ },.69,1.4,-93)
+ const picnic=prototypeMesh(()=>{model(19,.202);model(20,.202)},.61,2.13,-139)
+ const ingress=prototypeMesh(()=>{
+  model(21,.202)
+  box(0,.167,.13,2.32,.053,.74,stoneTrim)
+  front(0,2.393,-.115,1.461,.144,0x7b5e40)
+  box(0,3.011,.121,2.336,.117,.728,0x262527)
+  for(let s of [-1,1])box(s*1.219,2.12,.182,.088,.46,.083,bulb,solid)
+ },1.69,2.16,-101)
+ const bay=prototypeMesh(()=>{
+  model(22,4.812)
+  box(0,5.03,.02,2.357,.108,.371,stoneTrim)
+  for(let s of [-1,1])box(s*.728,4.84,.031,.174,.217,.153,stoneTrim)
+ },6.31,2.34,-122)
+ const canopy=[0x753928,0x255048,0x172432].map((cloth,i)=>prototypeMesh(()=>{
+  for(let j=0;j<12;j++){
+   const x=-2.16+j*.36,c=i!==2&&j%2?0xe1d6be:cloth
+   quad([x,3.327,0],[x+.36,3.327,0],[x+.36,2.861,1.36],[x,2.861,1.36],c)
+   front(x+.18,2.727,1.356,.36,.134,shadeColor(c,.89))
+  }
+  for(let s of [-1,1]){
+   line([2.15*s,2.371,.022],[2.15*s,2.83,1.28],.026,0x352b27)
+   tri([2.16*s,3.33,0],[2.16*s,2.85,0],[2.16*s,2.86,1.36],cloth)
+  }
+ },3.17,2.94,-165))
+ const escape=prototypeMesh(()=>{
+  const iron=0x322c2b
+  for(let k=0;k<=2;k++){
+   const y=5.284+k*3.21
+   box(0,y,.704,4.35,.134,1.474,iron)
+   for(let s of [-1,1]){
+    line([s*2.14,y+1.09,0],[s*2.14,y+1.09,1.42],.037,iron)
+    line([s*2.14,y+.12,0],[s*2.14,y+1.09,0],.037,iron)
+    line([s*1.72,y-.372,0],[s*1.72,y,1.36],.041,iron)
+   }
+   for(let i=0;i<=18;i++)line([-2.14+i*.238,y,1.42],[-2.14+i*.238,y+1.09,1.42],.019,iron)
+   for(let v of [.22,1.09])line([-2.14,y+v,1.42],[2.14,y+v,1.42],.037,iron)
+   if(k===2)break
+   for(let z of [.29,.92]){
+    for(let h of [.119,1.026])line([-1.53,y+h,z],[1.53,y+h+3.21,z],.032,iron)
+    for(let i=0;i<14;i++){
+     const x=-1.53+i*.218,d=y+.15+.229*i
+     if(z<.4)rect(x,.6,.225,.68,d,iron)
+     if(i%3===0)line([x,d,z],[x,d+.88,z],.022,iron)
+    }
+   }
+  }
+ },8.9,5.58,-184)
+ const cornice=prototypeMesh(()=>model(23,4.884,1,stoneTrim),5.31,1.89,-147)
+ for(let {X,Z,s,t,h,w,d,id} of streetAnchors){
+  const style=glass.indexOf(id),turn=t>0?0:PI,side=s*PI/2
+  if(style%3!==0)place(ingress,X,Z+t*13.789,turn)
+  else place(ingress,X+s*13.789,Z,side)
+  if(R()<.52){
+   const shade=canopy[floor(R()*3)]
+   for(let a of [-1,1])place(shade,X+s*13.631,Z+a*7.046,side)
+   if(R()<.43)place(cafe,X+s*14.56,Z-6.82,0)
+  }
+  if(R()<.76)place(planter,X+s*6.79,Z+t*14.098,turn)
+  if(R()<.29)place(cabinet,X+s*13.98,Z-t*11.42,side)
+  if(style===7)continue
+  if(h>10&&(style===4||style===3||style===8))place(escape,X+s*w/2,Z,side)
+  if(style%3===1){
+   place(bay,X+s*w*.25,Z+t*(d*.5+.214),turn)
+   place(cornice,X-s*w*.25,Z+t*(d*.5+.103),turn)
+  }else if(R()<.57)place(cooler,X-s*w*.32,Z+t*(d*.5+.23),turn)
+ }
+ const hoop=prototypeMesh(()=>{
+  box(0,.173,0,.118,3.45,.12,0x302e2e)
+  box(0,3.423,.33,1.816,.982,.087,0xe0ddd2)
+  front(0,3.458,.382,1.692,.874,0x384548)
+  front(0,3.495,.392,.693,.496,0xf97028)
+  front(0,3.542,.4,.61,.409,0x333f41)
+  for(let j=0;j<14;j++){
+   let point=(i,y,r)=>[sin(i*tau/14)*r,y,.648+cos(i*tau/14)*r]
+   line(point(j,3.532,.242),point(j+1,3.532,.242),.021,0xdd531f)
+   for(let k of [-1,1])line(point(j,3.534,.237),point(j+k,3.117,.172),.006,0xe8dfd2)
+  }
+ },2.22,2.67,-106)
+ const porchLawn=prototypeMesh(()=>{
+  for(let j=0;j<15;j++){
+   let x=(R()-.5)*5.5,z=R()*.74,h=R()*.322+.42
+   for(let i=0;i<3;i++){
+    let t=tau*i/3,base=[x,.197,z],u=polar(base,t,.46,h)
+    const c=shadeColor(0x91a258,.83+.34*R())
+    quad(polar(u,t-1.5,.274,-.17),polar(u,t+1.5,.274,-.15),polar(base,t+1.5,.335,0),polar(base,t-1.5,.335,0),c,sprays[i%2]|cut)
+   }
+   let y=.235+h
+   line([x,.15,z],[x,y,z],.009,0x485927)
+   for(let i=0;i<5;i++){
+    const p=t=>[x+.094*sin(t),y+.068,z+.094*cos(t)]
+    tri([x,y,z],p(tau*i/5),p(tau*(i+1)/5),j%4===0?0xe66836:0xeaa488)
+   }
+  }
+ },.51,3.63,-81)
+ for(let [x,z,s] of houseSites){
+  const a=s>0?0:PI
+  if(R()<.42)place(hoop,x+3.4,z+s*8.798,a)
+  if(R()<.63)place(porchLawn,x-5.75,z+s*8.51,a)
+  if(R()<.47)place(picnic,x-2,z-s*9.51,PI/2)
+ }
+ for(let [x,z] of parks)for(let s of [-1,1]){
+  for(let t of [-1,1]){
+   let u=x+s*2.48,v=z+t*20.65
+   place(lantern,u,v,0);wallContact(u,v,.232,.232)
+  }
+  if(abs(x)!==378){
+   place(picnic,x+14*s,z+13*s,0);wallContact(x+14*s,z+13*s,2.22,3)
+  }
+ }
 }
 function store(X,Z,s,t,style){
  // Actual recessed floor space inside the two street-facing sides of each corner.
@@ -453,6 +669,7 @@ const apartments=Array.from({length:4},(_,i)=>texture(9,(b,n)=>{
 }))
 const suite=524288,across=1048576
 const stone=texture(8,(b,n)=>{
+ if(surfaceScan(b,n,10))return
  let r=randomStream(515)
  for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
   let x=i*32+16*(j%2)
@@ -559,6 +776,7 @@ const cedar=texture(9,(b,n)=>{
  }
 })
 const hedging=texture(8,(b,n)=>{
+ if(surfaceScan(b,n,15))return
  b.fillStyle='#344625';b.fillRect(0,0,n,n);let R=randomStream(412)
  for(let i=0;i<3800;i++){
   b.fillStyle='hsl('+(67+R()*26)+' 39% '+(13+R()*27)+'%)';b.beginPath();b.ellipse(R()*n,R()*n,2.47,6,R()*3,0,tau);b.fill()
@@ -596,12 +814,14 @@ function skyline(){
  const R=randomStream(32665)
  for(let ring=0;ring<3;ring++){
   let radius=2760+ring*252
+  // Put the western ridges out to sea beyond the new circuit.
+  const ridgeX=a=>radius*sin(a)*(sin(a)<0?1.82:1)
   function ridge(i,bottom){
    let a=i*tau/236
    let h=bottom?-37:65+ring*42+47*sin(a*13+ring)+79*sin(a*4+.269*ring)+19*R()
    // Open the old eastern scenic backdrop over the real airport and
    // its approaches. Taper both ends below sea level.
-   const x=radius*sin(a),z=1500+radius*2.22*cos(a)
+   const x=ridgeX(a),z=1500+radius*2.22*cos(a)
    if(x>1050&&!bottom){
     const fade=clamp(max(1550-z,z-6430)/640,0,1)
     h=-70+(70+h)*fade
@@ -611,7 +831,7 @@ function skyline(){
   let a=ridge(0,false),b=ridge(0,true)
   for(let i=1;i<=236;i++){
    let A=ridge(i,false),B=ridge(i,true),o=(i-.5)*tau/236
-   group(radius*sin(o),57,1500+radius*2.22*cos(o),320,3850,()=>quad(a,A,B,b,[0x475d69,0x465576,0x59587a][ring],solid))
+   group(ridgeX(o),57,1500+radius*2.22*cos(o),320,3850,()=>quad(a,A,B,b,[0x475d69,0x465576,0x59587a][ring],solid))
    a=A;b=B
   }
  }

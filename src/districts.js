@@ -140,6 +140,11 @@ function coastalRoutes(){
  }
 }
 function coastWall(s,a,b){
+ if(s===-1&&a<3510&&b>509&&typeof Peninsula!=="undefined"){
+  if(a<509)coastWall(s,a,509)
+  if(b>3510)coastWall(s,3510,b)
+  return
+ }
  if(s===1&&a<4092&&b>4068){
   if(a<4068)coastWall(s,a,4068)
   if(b>4092)coastWall(s,4092,b)
@@ -251,6 +256,22 @@ function swim(X,Z,w,d,y=.17){
   quad([x-.53,y+.4,z+.22],[x+.53,y+.4,z+.22],[x+.53,y+.94,z+1],[x-.53,y+.94,z+1],0xf6e8d6)
  }
 }
+// A small, tiered water garden on the open half of the mansion forecourt.
+function courtyardFountain(X,Z){
+ const limestone=0xdecfb5
+ const lip=[[.05,2.92],[.34,2.92],[.37,3.027],[.48,3.027],[.48,2.68],[.234,2.68]]
+ shell(lip.map(([y,r])=>[y,r,r,X,Z]),limestone,22)
+ for(let i=0;i<22;i++){
+  let pt=j=>[X+2.688*sin(tau*j/22),.377,Z+2.688*cos(tau*j/22)]
+  tri([X,.377,Z],pt(i),pt(i+1),0x98c4c8,lagoon|256,.5,.5,.5+.5*sin(tau*i/22),.5+.5*cos(tau*i/22),.5+.5*sin(tau*(i+1)/22),.5+.5*cos(tau*(i+1)/22))
+ }
+ shell([[.35,.694],[.51,.53],[1.04,.19],[1.336,1.12],[1.395,1.12],[1.4,0]].map(([y,r])=>[y,r,r,X,Z]),limestone,16)
+ for(let j=0;j<8;j++){
+  let a=tau*j/8
+  const p=t=>[X+sin(a)*1.97*(1-t),.396+t*(5.03-4.02*t),Z+cos(a)*1.97*(1-t)]
+  for(let k=0;k<6;k++)line(p(k/6),p((k+1)/6),.017,0x9ae7ec)
+ }
+}
 function manor(i){
  let modern=i%2===0,mega=i>=3,h=mega?11.7:7.8
  let wallColor=[0xfff4df,0xe5d5b8,0xbdb5ab,0xffeccb,0xe3dfd3,0xb9947c][i]
@@ -317,6 +338,27 @@ function manor(i){
  rect(0,-20,51,23,.127,0xe0bd95,cedar|256,7,10)
  swim(i%2?4:-5,-22,mega?21:16,mega?10:8)
  arbor(i%2?-17:17,-20,9,7)
+ if(i===3||i===5)courtyardFountain(19.26,23.91)
+ // Set-back terraces have a continuous stone cap, piers and rails.
+ if(mega||i===1){
+  const y=4.22
+  box(right,y-.17,12.26,12.23,.23,3.92,wallColor,stone)
+  for(let u of [-5.72,5.72]){
+   box(right+u,.01,13.784,.266,y-.131,.277,trim)
+   line([right+u,y+1.19,10.66],[right+u,y+1.19,14.08],.04,trim)
+  }
+  for(let k=-9;k<=9;k++)line([right+.64*k,y,14.09],[right+.64*k,y+1.21,14.09],.034,trim)
+  box(right,y+1.19,14.09,11.6,.098,.093,trim)
+ }
+ if(modern){
+  // Three different roof profiles with set-back solar panels.
+  for(let j=-2;j<=2;j++)for(let k of [-1,1]){
+   const a=j*2.586,z=k*2.19
+   quad([a-1.24,h+1.22,z-1.88],[a+1.24,h+1.22,z-1.88],[a+1.24,h+1.78,z+1.88],[a-1.24,h+1.78,z+1.88],0x233843)
+   for(let q of [-1,0,1])line([a+q*1.24,h+1.236,z-1.89],[a+q*1.24,h+1.796,z+1.89],.023,0x918e8d)
+   front(a,h+.914,z+1.88,2.48,.863,0x394748)
+  }
+ }
  for(let s of [-1,1]){
   box(26*s,-.05,-22,1.1,.85,18,W,hedging,6)
   box(19*s,-.1,-32,15,.83,1.33,W,hedging,4)
@@ -396,6 +438,7 @@ function residences(install,kit,walk){
    for(let k of [15,19,23])vergeBeds.push([x+a*k,z+13.62*a,R()*tau,.83])
   }
   let w=i>=3?16:12,u=12+w/2
+  if(i===3||i===5)wallContact(x+19.26*a,z+23.91*a,5.4,5.4)
   wall(x,z,24,17);building(x,z,24,17,i>=3?12:8,glass[i])
   for(let s of [-1,1]){
    let X=x+s*u*a,Z=z+((s<0?i===2:i===1)?-2:2)*a
@@ -454,7 +497,8 @@ function residences(install,kit,walk){
  for(let s of [-1,1]){
   for(let a of [-1,1])for(let z of [684,852])villa(s*1400,z+40*a,a,3+floor(R()*3))
   for(let z=519;z<1022;z+=13){
-   tree(1481*s,z,9+R()*12,4);copse(1483*s,z,1.5)
+   const height=9+R()*12
+   if(s>0||abs(z-936)>13){tree(1481*s,z,height,4);copse(1483*s,z,1.5)}
    if(abs(z-600)>28&&abs(z-936)>28&&(z<585||z>945)){
     for(let X=1370;X<=1440;X+=20){tree(X*s,z,8+R()*10,pickTree());copse(X*s,z,1.5)}
    }
@@ -698,6 +742,7 @@ function coastalLife(){
 // texture sample. The Sobel kernel wraps so the mip edges meet on long roads.
 function pavementRelief(source,stone){
  return texture(9,(b,n)=>{
+  if(surfaceScan(b,n,stone?3:1))return
   const input=new Uint8Array(E.memory.buffer,E.surface(source),n*n*4)
   const out=b.createImageData(n,n),dest=out.data,mask=n-1
   const lum=(x,y)=>input[((y&mask)*n+(x&mask))*4+1]

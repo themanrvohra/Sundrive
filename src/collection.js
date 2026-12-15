@@ -40,7 +40,7 @@ function inspectionFrame(){
  for(let i=0;i<4;i++)E.tireRoll(i,0,1)
  E.conditionsNow(0,0,0,0,-1,0,1,+(inspectionLight===4),inspectionLight===3?1:0)
  E.settings(clock,0,3,0,0,0,0,0,1,0,1,wb,cab||0)
- E.atmosphere(0,glassShade,0);E.setFinish(finishMode);E.lamps(+(inspectionLight===1))
+ E.atmosphere(0,glassShade,0);setCoat();E.lamps(+(inspectionLight===1))
  if(hardware){
   ctx.clearRect(0,0,w,h)
   hardware(X,Y,Z,A,B,C,D,3,brake)
@@ -77,7 +77,6 @@ const catalogue=[
  ["f430","Ferrari F430",6,1,"V8",1450,360,87,0.0,{"wb":2.6479,"radius":0.331,"hub":0.776,"width":0.934,"len":2.255}],
  ["f488","Ferrari 488 Pista Spider",8,4,"V8 turbo",1380,530,94,0.0,{"wb":2.6405,"radius":0.345,"hub":0.842,"width":1.0,"len":2.3}],
  ["f812","Ferrari 812 Superfast",13,14,"V12",1630,588,94,0.0,{"wb":2.7214,"radius":0.345,"hub":0.853,"width":1.011,"len":2.33}],
- ["ferzor","Lamborghini Ferzor",15,19,"EV concept",1600,866,105,0.44,{"wb":2.7108,"radius":0.338,"hub":0.982,"width":1.14,"len":2.395}],
  ["gallardo","Lamborghini Gallardo",14,9,"V10",1500,412,90,0.3,{"wb":2.5376,"radius":0.316,"hub":0.795,"width":0.953,"len":2.17}],
  ["gt-2020","McLaren GT",8,17,"V8 turbo",1530,456,91,0.0,{"wb":2.6762,"radius":0.343,"hub":0.832,"width":0.99,"len":2.34}],
  ["huracan","Lamborghini Huracán EVO",14,13,"V10",1422,470,90,0.33,{"wb":2.6327,"radius":0.329,"hub":0.824,"width":0.982,"len":2.26}],
@@ -121,9 +120,97 @@ const catalogue=[
  ["ftype","Jaguar F-Type",8,16,"V8 supercharged",1745,423,83,0.3,{"wb":2.6324,"radius":0.339,"hub":0.802,"width":0.96,"len":2.245}],
  ["tucson","Hyundai Tucson",1,13,"I4",1615,130,56,0.59,{"wb":2.6425,"radius":0.337,"hub":0.758,"width":0.916,"len":2.24}],
  ["quattro","Audi Quattro",10,22,"I5 turbo",1290,147,62,0.5,{"wb":2.5113,"radius":0.317,"hub":0.677,"width":0.835,"len":2.2}],
- ["gullwing","Mercedes-Benz 300 SL",6,19,"I6",1295,158,70,0.0,{"wb":2.4218,"radius":0.337,"hub":0.668,"width":0.826,"len":2.26}]
+ ["gullwing","Mercedes-Benz 300 SL",6,19,"I6",1295,158,70,0.0,{"wb":2.4218,"radius":0.337,"hub":0.668,"width":0.826,"len":2.26}],
+ ["bronco","Ford Bronco Wildtrak",1,18,"V6 turbo",2260,246,53,0.45,{"wb":2.9646,"radius":0.423,"hub":0.8505,"width":1.01,"len":2.405}],
+ ["chiron","Bugatti Chiron",12,14,"W16 turbo",1995,1103,117,0.31,{"wb":2.7222,"radius":0.374,"hub":0.887,"width":1.02,"len":2.27}],
+ ["gls","Mercedes-Benz GLS",9,17,"V8 turbo",2600,360,70,0.43,{"wb":3.1265,"radius":0.383,"hub":0.851,"width":1.0,"len":2.605}],
+ ["navigator","Lincoln Navigator",9,12,"V6 turbo",2695,336,54,0.4,{"wb":3.1034,"radius":0.4171,"hub":0.8811,"width":1.02,"len":2.667}],
+ ["kona","Hyundai Kona Electric",3,10,"Electric",1685,150,47,1.0,{"wb":2.6242,"radius":0.357,"hub":0.7547,"width":0.9,"len":2.09}],
+ ["riviera","Buick Riviera",6,14,"V8",2060,235,61,0.0,{"wb":3.0656,"radius":0.3566,"hub":0.801,"width":1.01,"len":2.765}],
+ ["duster","Dacia Duster",1,15,"I4",1390,92,50,0.63,{"wb":2.6715,"radius":0.3348,"hub":0.7585,"width":0.91,"len":2.158}],
+ ["grsupra","Toyota GR Supra",11,1,"I6 turbo",1540,285,74,0.0,{"wb":2.4391,"radius":0.336,"hub":0.7839,"width":0.93,"len":2.189}],
+ ["expedition","Ford Expedition",9,16,"V6 turbo",2530,298,57,0.41,{"wb":3.148,"radius":0.3863,"hub":0.8004,"width":1.01,"len":2.667}],
+ ["gt3","Porsche 911 GT3",0,4,"Flat six",1435,375,88,0.0,{"wb":2.463,"radius":0.3524,"hub":0.797,"width":0.93,"len":2.287}],
+ ["taycan","Porsche Taycan Turbo S",15,19,"Electric",2295,560,72,0.41,{"wb":2.8851,"radius":0.3795,"hub":0.853,"width":0.986,"len":2.482}],
+ ["rrvogue","Land Rover Range Rover",1,22,"V8",2460,375,66,0.49,{"wb":2.8804,"radius":0.3894,"hub":0.8059,"width":1.002,"len":2.485}],
+ ["i8","BMW i8 Roadster",11,21,"I3 hybrid",1595,275,70,0.31,{"wb":2.7946,"radius":0.3177,"hub":0.837,"width":0.97,"len":2.345}],
+ ["etron","Audi e-tron",3,13,"Electric",2490,300,57,0.42,{"wb":2.9238,"radius":0.3228,"hub":0.8365,"width":0.973,"len":2.45}],
+ ["rrsport","Land Rover Range Rover Sport SVR",1,20,"V8 supercharged",2340,423,78,0.44,{"wb":2.9284,"radius":0.3995,"hub":0.865,"width":0.998,"len":2.44}],
+ ["x5m","BMW X5 M Competition",1,14,"V8 turbo",2325,460,80,0.32,{"wb":2.965,"radius":0.3681,"hub":0.874,"width":1.007,"len":2.469}],
+ ["rogue","Nissan Rogue",1,22,"I4",1575,127,53,0.7,{"wb":2.6707,"radius":0.355,"hub":0.777,"width":0.91,"len":2.32}],
+ ["p1","McLaren P1",12,0,"V8 hybrid",1490,674,97,0.0,{"wb":2.6665,"radius":0.3192,"hub":0.8087,"width":0.973,"len":2.294}],
+ ["c8","Chevrolet Corvette Stingray",8,1,"V8",1565,369,87,0.0,{"wb":2.7612,"radius":0.3525,"hub":0.8256,"width":0.968,"len":2.315}],
+ ["ct5","Cadillac CT5",4,16,"V6 turbo",1790,250,68,0.0,{"wb":2.9961,"radius":0.3417,"hub":0.7871,"width":0.941,"len":2.462}],
+ ["venue","Hyundai Venue",5,9,"I4",1220,90,48,1.0,{"wb":2.5319,"radius":0.3271,"hub":0.752,"width":0.885,"len":2.02}],
+ ["hilux","Toyota Hilux D-4D",1,22,"I4 diesel",1840,126,50,0.47,{"wb":3.0099,"radius":0.369,"hub":0.787,"width":0.92,"len":2.627}],
+ ["model-s","Tesla Model S",15,1,"Electric",2140,397,70,0.45,{"wb":2.9474,"radius":0.3541,"hub":0.8461,"width":0.982,"len":2.49}],
+ ["jetta","Volkswagen Jetta",5,19,"I4 diesel",1450,103,58,1.0,{"wb":2.6817,"radius":0.311,"hub":0.757,"width":0.89,"len":2.277}],
+ ["xc90","Volvo XC90",9,22,"I5 turbo",2100,155,58,0.56,{"wb":2.8632,"radius":0.3698,"hub":0.7837,"width":0.962,"len":2.404}],
+ ["ghost","Rolls-Royce Ghost",4,17,"V12 turbo",2540,420,69,0.0,{"wb":3.2901,"radius":0.383,"hub":0.8415,"width":0.975,"len":2.704}],
+ ["gtblack","Mercedes-Benz AMG GT Black Series",12,11,"V8 turbo",1615,537,90,0.0,{"wb":2.629,"radius":0.34,"hub":0.8747,"width":1.01,"len":2.304}],
+ ["ke80","Toyota Corolla E80",5,18,"I4",940,95,54,1.0,{"wb":2.4032,"radius":0.2878,"hub":0.6776,"width":0.82,"len":2.067}],
+ ["fortuner","Toyota Fortuner",1,13,"I4 diesel",2140,150,50,0.45,{"wb":2.7231,"radius":0.3782,"hub":0.759,"width":0.928,"len":2.397}],
+ ["lc500","Lexus LC 500",8,1,"V8",1935,351,75,0.0,{"wb":2.6957,"radius":0.336,"hub":0.827,"width":0.96,"len":2.385}],
+ ["cobra","Shelby Cobra 427",6,14,"V8",1070,317,74,0.0,{"wb":2.248,"radius":0.3164,"hub":0.732,"width":0.865,"len":1.988}],
+ ["stockcar","Toyota Camry Stock Car",6,22,"V8",1510,541,94,0.0,{"wb":2.8004,"radius":0.3406,"hub":0.8057,"width":0.986,"len":2.515}],
+ ["e36","BMW M3 E36",11,13,"I6",1460,236,69,0.0,{"wb":2.6819,"radius":0.3041,"hub":0.6656,"width":0.855,"len":2.216}],
+ ["one1","Koenigsegg One:1",12,19,"V8 turbo",1360,1000,116,0.0,{"wb":2.6573,"radius":0.359,"hub":0.865,"width":0.998,"len":2.253}],
+ ["db11","Aston Martin DB11",13,18,"V12 turbo",1870,447,89,0.0,{"wb":2.7898,"radius":0.3207,"hub":0.837,"width":0.97,"len":2.369}],
+ ["a45","Mercedes-Benz A45 AMG",11,19,"I4 turbo",1555,280,72,0.56,{"wb":2.6876,"radius":0.3145,"hub":0.7414,"width":0.89,"len":2.15}],
+ ["shelby","Ford Mustang Shelby GT500",6,20,"V8 supercharged",1750,410,83,0.0,{"wb":2.7341,"radius":0.3506,"hub":0.7918,"width":0.94,"len":2.389}],
+ ["senna","McLaren Senna GTR",12,9,"V8 turbo",1188,607,94,0.0,{"wb":2.5713,"radius":0.3329,"hub":0.8251,"width":1.038,"len":2.373}],
+ ["demon","Dodge Challenger Demon",6,12,"V8 supercharged",1925,626,87,0.0,{"wb":3.0631,"radius":0.3518,"hub":0.7997,"width":0.983,"len":2.525}],
+ ["cinque","Fiat 500",5,10,"I2",515,13,29,0.0,{"wb":1.8736,"radius":0.2414,"hub":0.528,"width":0.661,"len":1.485}],
+ ["mx5","Mazda MX-5 Miata",5,1,"I4",960,86,53,0.0,{"wb":2.306,"radius":0.3266,"hub":0.705,"width":0.838,"len":1.978}],
+ ["s13","Nissan Silvia S13",5,22,"I4 turbo",1170,151,64,0.0,{"wb":2.4642,"radius":0.3142,"hub":0.7112,"width":0.845,"len":2.235}],
+ ["eg6","Honda Civic EG6",5,22,"I4",1050,125,61,1.0,{"wb":2.5635,"radius":0.2833,"hub":0.715,"width":0.848,"len":2.035}],
+ ["ae86","Toyota Corolla AE86",5,22,"I4",975,96,56,0.0,{"wb":2.3982,"radius":0.2941,"hub":0.6619,"width":0.82,"len":2.1}]
 ]
 const modelFittings={
+ "bronco":[0.0,0.0,0.0,0.0,0.0,0.0,0.68,0.0],
+ "chiron":[0.0,0.0,0.0,0.0,0.51,-2.2352,0.705,0.111],
+ "gls":[0.0,0.0,0.0,0.0,1.13,-2.6719,0.72,0.035],
+ "navigator":[0.0,0.0,0.0,0.0,0.99,-2.6604,0.745,0.035],
+ "kona":[0.0,0.0,0.0,0.0,0.88,-1.9759,0.63,0.0504],
+ "riviera":[0.0,0.0,0.0,0.0,0.62,-2.9482,0.69,0.0924],
+ "duster":[0.0,0.0,0.0,0.0,0.95,-2.1061,0.58,0.035],
+ "grsupra":[0.0,0.0,0.0,0.0,0.67,-2.1437,0.595,0.0784],
+ "expedition":[0.0,0.0,0.0,0.0,1.05,-2.7688,0.74,0.035],
+ "gt3":[0.85,-2.1839,0.22,-0.7567,0.57,-2.2692,0.68,0.0403],
+ "taycan":[0.0,0.0,0.0,0.0,0.55,-2.5298,0.705,0.0602],
+ "rrvogue":[0.0,0.0,0.0,0.0,1.14,-2.4987,0.675,0.035],
+ "i8":[0.0,0.0,0.0,0.0,0.6,-2.3234,0.61,0.0409],
+ "etron":[0.0,0.0,0.0,0.0,0.81,-2.4745,0.685,0.0432],
+ "rrsport":[0.0,0.0,0.0,0.0,0.86,-2.536,0.66,0.035],
+ "x5m":[1.17,-2.4666,0.1,-0.1577,1.09,-2.4383,0.71,0.0374],
+ "rogue":[1.04,-2.1613,0.12,0.3174,0.85,-2.2528,0.645,0.0362],
+ "p1":[0.0,0.0,0.0,0.0,0.4,-2.1019,0.68,0.035],
+ "c8":[0.0,0.0,0.0,0.0,0.75,-2.216,0.675,0.0396],
+ "ct5":[0.0,0.0,0.0,0.0,0.85,-2.4986,0.69,0.0962],
+ "venue":[0.0,0.0,0.0,0.0,0.81,-1.9716,0.685,0.035],
+ "hilux":[0.0,0.0,0.0,0.0,0.69,-2.8625,0.71,0.123],
+ "model-s":[0.88,-2.478,0.1,-0.2721,0.79,-2.5553,0.675,0.0583],
+ "jetta":[0.0,0.0,0.0,0.0,0.91,-2.1864,0.63,0.035],
+ "xc90":[0.0,0.0,0.0,0.0,1.15,-2.3901,0.67,0.035],
+ "ghost":[0.0,0.0,0.0,0.0,0.9,-2.7853,0.645,0.0409],
+ "gtblack":[0.82,-2.2762,0.1,0.8187,0.57,-2.3002,0.71,0.0364],
+ "ke80":[0.0,0.0,0.0,0.0,0.67,-2.0257,0.525,0.035],
+ "fortuner":[0.0,0.0,0.0,0.0,1.13,-2.2861,0.66,0.035],
+ "lc500":[0.0,0.0,0.0,0.0,0.6,-2.388,0.65,0.0741],
+ "cobra":[0.0,0.0,0.0,0.0,0.61,-2.1387,0.59,0.0784],
+ "stockcar":[0.0,0.0,0.0,0.0,0.0,0.0,0.685,0.0],
+ "e36":[0.88,-2.233,0.09,-0.1036,0.81,-2.2298,0.53,0.0455],
+ "one1":[0.0,0.0,0.0,0.0,0.6,-2.085,0.675,0.0599],
+ "db11":[0.0,0.0,0.0,0.0,0.55,-2.3935,0.695,0.0634],
+ "a45":[0.0,0.0,0.0,0.0,0.86,-1.9065,0.65,0.035],
+ "shelby":[0.0,0.0,0.0,0.0,0.7,-2.4845,0.66,0.0603],
+ "senna":[0.0,0.0,0.0,0.0,0.0,0.0,0.7,0.0],
+ "demon":[0.0,0.0,0.0,0.0,0.58,-2.5387,0.7,0.0385],
+ "cinque":[0.0,0.0,0.0,0.0,0.61,-1.5183,0.43,0.052],
+ "mx5":[0.0,0.0,0.0,0.0,0.6,-2.0329,0.5,0.0716],
+ "s13":[0.0,0.0,0.0,0.0,0.58,-2.2874,0.56,0.035],
+ "eg6":[0.0,0.0,0.0,0.0,0.73,-1.8906,0.56,0.0427],
+ "ae86":[0.0,0.0,0.0,0.0,0.75,-2.0681,0.5,0.035],
  "570s-2016":[0.774, -2.0664, 0.217, -0.0517, 0.53, -2.1151, 0.725, 0.0434],
  "a8":[0.922, -2.5664, 0.214, 0.2475, 0.74, -2.5653, 0.79, 0.0528],
  "artura-2023":[0.753, -2.0395, 0.212, 0.5195, 0.58, -2.1238, 0.73, 0.065],
@@ -144,7 +231,6 @@ const modelFittings={
  "f430":[0.841, -2.0708, 0.078, 0.016, 0.5, -2.1166, 0.725, 0.035],
  "f488":[0.765, -2.0388, 0.076, 0.6217, 0.53, -2.0671, 0.725, 0.035],
  "f812":[0.804, -2.2859, 0.093, 0.5839, 0.54, -2.3493, 0.72, 0.0408],
- "ferzor":[0, 0, 0, 0, 0, 0, 0.7825, 0],
  "ftype":[0, 0, 0, 0, 0.57, -2.23, 0.71, 0.0368],
  "gallardo":[0, 0, 0, 0, 0.5, -1.999, 0.72, 0.035],
  "gemera":[0.797, -2.3924, 0.071, -0.85, 0.62, -2.4296, 0.81, 0.035],
@@ -182,9 +268,9 @@ const modelFittings={
  "volvo":[0.813, -2.4103, 0.179, 0.2954, 0.63, -2.4481, 0.34, 0.035],
  "zproto":[0.83, -2.0942, 0.082, -0.023, 0.56, -2.1614, 0.78, 0.0815]
 }
-const utilityIDs=new Set('sprinter trackhawk defender bus cyber raptor cx5 tucson urus-2019 urus-2025'.split(' '))
-const vintageIDs=new Set('rx7 sc300 bus defender nsx volvo kenmeri integra chaser r34 quattro gullwing f40 f1lm'.split(' '))
-const streetIDs=new Set('a8 micra camaro mustang sclass m2 m3 m4 m5 zproto estoque-2008'.split(' '))
+const utilityIDs=new Set('bronco gls navigator kona duster expedition rrvogue etron rrsport x5m rogue venue hilux xc90 fortuner sprinter trackhawk defender bus cyber raptor cx5 tucson urus-2019 urus-2025'.split(' '))
+const vintageIDs=new Set('riviera ke80 cobra e36 cinque mx5 s13 eg6 ae86 rx7 sc300 bus defender nsx volvo kenmeri integra chaser r34 quattro gullwing f40 f1lm'.split(' '))
+const streetIDs=new Set('ct5 model-s jetta ghost a45 a8 micra camaro mustang sclass m2 m3 m4 m5 zproto estoque-2008'.split(' '))
 function bodyCategory(c){
  if(c.source)return 'Tuned'
  if(c.spec.ev)return 'Electric'
@@ -196,7 +282,8 @@ function cabinOffset(c){
  const key=c.source||c.id
  return ({sprinter:.69,trackhawk:.42,bus:.59,raptor:.55,cyber:.45,defender:.57,cx5:.31,tucson:.33,
   micra:.16,volvo:.14,a8:.08,sclass:.09,kenmeri:.055,quattro:.048,gullwing:-.047,nsx:-.098,
-  rx7:-.088,f430:-.052,f488:-.078,'570s-2016':-.072,bolide:-.135,db10:-.062,gtr:.016}[key]
+  rx7:-.088,f430:-.052,f488:-.078,'570s-2016':-.072,bolide:-.135,db10:-.062,gtr:.016,
+  "bronco":0.565,"chiron":-0.131,"gls":0.435,"navigator":0.533,"kona":0.203,"riviera":0.023,"duster":0.292,"grsupra":-0.078,"expedition":0.429,"gt3":-0.079,"taycan":0.026,"rrvogue":0.499,"i8":-0.065,"etron":0.251,"rrsport":0.418,"x5m":0.388,"rogue":0.371,"p1":-0.135,"c8":-0.135,"ct5":0.082,"venue":0.209,"hilux":0.519,"model-s":0.095,"jetta":0.102,"xc90":0.425,"ghost":0.189,"gtblack":-0.077,"ke80":-0.133,"fortuner":0.476,"lc500":-0.135,"cobra":-0.061,"stockcar":0.126,"e36":0.021,"one1":-0.135,"db11":-0.135,"a45":0.026,"shelby":0.038,"senna":-0.135,"demon":0.038,"cinque":-0.035,"mx5":-0.115,"s13":-0.01,"eg6":-0.067,"ae86":0.017}[key]
   ??(c.spec.cab===1?.427:c.base===2?-.05:seatDrop[c.base]))
 }
 for(const [id,name,base,paint,engine,mass,kw,limit,awd,fit] of catalogue){
@@ -219,25 +306,57 @@ for(const car of collection){
  car.beam=car.mounts[6]
  car.group=bodyCategory(car)
 }
-const defaults='nine11 urus-2019 elva-2021 lanzador-2023 m5 m2 f430 lanzador-r f40 urus-2025 estoque-2008 m4 revuelto aventador huracan ferzor'.split(' ').map(id=>collection.find(c=>c.id===id))
+const defaults='nine11 urus-2019 elva-2021 lanzador-2023 m5 m2 f430 lanzador-r f40 urus-2025 estoque-2008 m4 revuelto aventador huracan taycan'.split(' ').map(id=>collection.find(c=>c.id===id))
 for(const [i,c] of defaults.entries())Object.assign(models[i],c.spec,{name:c.name})
-let finishMode=0
+let finishMode=0,secondaryPaint=-1,exteriorTrim=-1,ceramicPaint=-1,restyling=false
+function coatSetup(){
+ const roof=edition?.bounds?.roof||1.35
+ const edge=secondaryPaint<0||!edition?100:roof*.674
+ return [(secondaryPaint>>16&255)/255,(secondaryPaint>>8&255)/255,(secondaryPaint&255)/255,edge]
+}
+function setCoat(){
+ E.setFinish(edition?finishMode:0)
+ E.accent(...coatSetup())
+}
+const rgbLabel=c=>'#'+c.toString(16).padStart(6,'0')
 function chooseFinish(i){
  finishMode=i;dirty=true
  for(const [j,b] of [...$('finish').children].entries())b.setAttribute('aria-pressed',String(i===j))
  $('colors').style.opacity=i===3?'.4':'1'
- $('shadeName').textContent=i===3?'Deep black':([...$('colors').children].find(v=>v.rgb===paint)?.title||'')
+ $('shadeName').textContent=i===3?'Vanta black':([...$('colors').children].find(v=>v.rgb===paint)?.title||rgbLabel(paint).toUpperCase())
+ $('rgbBody').value=rgbLabel(paint)
  rememberPaint()
 }
 function rememberPaint(){
- if(!edition)return
- try{localStorage.setItem('sundrive.style.'+edition.id,JSON.stringify([paint,finishMode]))}catch{}
+ if(!edition||restyling)return
+ try{localStorage.setItem('sundrive.style.'+edition.id,JSON.stringify([paint,finishMode,secondaryPaint,exteriorTrim,ceramicPaint,alloy,upholstery,glassShade]))}catch{}
+}
+function paintChoice(n){
+ paint=n
+ for(const b of $('colors').children)b.classList.toggle('active',b.rgb===n)
+ chooseFinish(finishMode===3?2:finishMode)
+}
+function showExtras(){
+ for(const [i,id] of ['duo','trim','clamps'].entries()){
+  const value=[secondaryPaint,exteriorTrim,ceramicPaint][i]
+  $(id+'Picker').value=rgbLabel(value<0?[0x151921,0x43464d,0xd33224][i]:value)
+  $(id+'Flag').checked=value>=0
+ }
 }
 function applyStyle(c){
  let saved
  try{saved=JSON.parse(localStorage.getItem('sundrive.style.'+c.id))}catch{}
- const b=[...$('colors').children].find(v=>v.rgb===saved?.[0])||$('colors').children[c.paint]
- b.click();chooseFinish(Number.isInteger(saved?.[1])&&saved[1]>=0&&saved[1]<5?saved[1]:c.wing?4:0)
+ if(!Array.isArray(saved))saved=[]
+ const v=(i,def,m=0xffffff)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=m?saved[i]:def
+ restyling=true
+ try{
+  secondaryPaint=v(2,-1);exteriorTrim=v(3,-1);ceramicPaint=v(4,-1)
+  selectAlloy(v(5,0,3));selectLeather(v(6,0,4));selectTint(v(7,1,2))
+  showExtras()
+  paintChoice(v(0,$('colors').children[c.paint]?.rgb??0xb5b8bc))
+  chooseFinish(v(1,c.wing?4:0,8))
+ }finally{restyling=false}
+ rememberPaint()
 }
 let edition=null,editionCabin=false,editionRequest=0
 async function decodeEdition(car){
@@ -267,6 +386,20 @@ async function decodeEdition(car){
    if(index>=count)throw Error('Invalid index')
    indices[k]=6*index
   }
+  // glTF is right-handed. Mirror the new imports once during decoding,
+  // including normals and face winding, to match the game's +Z-forward frame.
+  // This preserves the source lettering and the correct side of the cabin.
+  if(plateTopIDs.has(key)){
+   for(let j=0;j<v.length;j+=6){
+    v[j]=-v[j]
+    v[j+3]=-v[j+3]
+   }
+   for(let j=0;j<indices.length;j+=3){
+    const other=indices[j+1]
+    indices[j+1]=indices[j+2]
+    indices[j+2]=other
+   }
+  }
   // The source rims use a single material across the lip, spokes and
   // barrel. Bake depth and face angle into the finish once per mesh.
   const rim=color===0xe3ddda
@@ -295,16 +428,18 @@ function buildEdition(car){
  // its original dashboard and bulkhead in that volume, but no visible hood.
  const bonnet=car.id==='bus'?-1:.98+cabinOffset(car)
  for(const {flags,color,v,indices,shade} of car.parts){
-  let c=color===0xe3ddda?alloys[alloy]:color===0x413941?hides[upholstery]||car.trim:color
+  let c=flags===20480&&exteriorTrim>=0?exteriorTrim:color===0xe3ddda?alloys[alloy]:color===0x413941?hides[upholstery]||car.trim:color
   for(let j=0;j<indices.length;j+=3){
    let a=indices[j],b=indices[j+1],d=indices[j+2]
    if(editionCabin&&(Math.min(v[a+2],v[b+2],v[d+2])<1.02||Math.max(v[a+1],v[b+1],v[d+1])>bonnet))continue
-   const tint=shade?shadeColor(c,shade[j/3]):color===0x99161b&&v[a+2]>0?0xabb7c1:c
-   const mat=flags
+   const tint=shade?shadeColor(c,shade[j/3]):color===0x99161b&&v[a+2]>0?0xabb7c1:color===0x67131e&&v[a+2]>0?0x202838:c
+   const mat=flags===20480&&exteriorTrim>=0?69632:flags
 
    E.tri(v[a],v[a+1],v[a+2],v[a+3],v[a+4],v[b],v[b+1],v[b+2],v[b+3],v[b+4],v[d],v[d+1],v[d+2],v[d+3],v[d+4],tint,mat,v[a+5],v[b+5],v[d+5])
   }
  }
+ // The contiguous imported shell precedes suspension, calipers and spinning parts.
+ car.shellEnd=E.size()
  editionDetails(car)
 }
 function syncEdition(){
@@ -337,7 +472,7 @@ async function selectEdition(c,restore=false){
    return
   }
   if(race)closeRace()
-  applyStyle(c)
+  applyStyle(c);loadVehicle(c.base)
   selectAngle(4)
   selectView(0);orbit=.33
   Dispatch.persist()
@@ -353,23 +488,24 @@ function makeCrests(){
 
  scriptPlate=texture(9,b=>{
   b.fillStyle='#12151c';b.fillRect(0,0,512,512)
-  b.font='italic bold 17px Arial';b.textAlign='center'
-  // The final row follows the 60 dashboard labels.
+  b.font='italic bold 14px Arial';b.textAlign='center'
+  // The final row follows the dashboard labels.
   for(let i=0;i<4;i++){
    b.font=['italic bold 24px Arial','italic bold 24px serif','bold 18px Arial','bold 19px Arial'][i]
    b.fillStyle='#f0eff1'
    b.fillText(['McLaren','Lamborghini','P O R S C H E','V O L V O'][i],64+128*i,504,116)
   }
-  b.font='italic bold 17px Arial'
+  b.font='italic bold 14px Arial'
   collection.forEach((c,i)=>{
    b.fillStyle='#e2e4e7'
-   b.fillText(c.name.replace(/^(Aston Martin|Land Rover|[^ ]+) /,''),64+i%4*128,22+32*floor(i/4),118)
+   b.fillText(c.name.replace(/^(Aston Martin|Land Rover|[^ ]+) /,''),64+i%4*128,13+16*floor(i/4),118)
   })
  })
  brandSheet=texture(9,b=>{
+  b.scale(5/6,5/6)
   brandTiles(b)
   // A separate pony badge for the Mustang's round trunk cap.
-  b.save();b.translate(459,459)
+  b.save();b.translate(51+102*(ponyTile%6),51+102*floor(ponyTile/6))
   b.fillStyle='#090d14';b.strokeStyle='#919bab';b.lineWidth=4
   b.beginPath();b.arc(0,0,43,0,tau);b.fill();b.stroke()
   b.fillStyle='#e6e9ed';b.beginPath()
@@ -378,7 +514,7 @@ function makeCrests(){
   for(const make of ['BMW','Ferrari','McLaren','Lamborghini','Porsche']){
    const i=marques.indexOf(make)
    b.save()
-   b.translate(102*(i%5),102*floor(i/5));b.scale(102/256,102/256)
+   b.translate(102*(i%6),102*floor(i/6));b.scale(102/256,102/256)
    b.save()
    b.fillStyle='#13141a';b.fillRect(0,0,256,256)
    const disk=(r,c)=>{b.fillStyle=c;b.beginPath();b.arc(128,128,r,0,tau);b.fill()}
@@ -420,13 +556,14 @@ function makeCrests(){
   }
  })
 }
-const additionalMakes=['Audi','Mercedes-Benz','Nissan','Tesla','Honda','Ford','Jeep','Mazda','Lexus','Chevrolet','Volkswagen','Toyota','Land Rover','Aston Martin','Koenigsegg','Bugatti','Volvo','Jaguar','Hyundai']
+const additionalMakes=['Audi','Mercedes-Benz','Nissan','Tesla','Honda','Ford','Jeep','Mazda','Lexus','Chevrolet','Volkswagen','Toyota','Land Rover','Aston Martin','Koenigsegg','Bugatti','Volvo','Jaguar','Hyundai','Lincoln','Buick','Dacia','Cadillac','Rolls-Royce','Dodge','Shelby','Fiat']
 const marques=[...additionalMakes,'BMW','Ferrari','McLaren','Lamborghini','Porsche']
+const ponyTile=marques.length
 let brandSheet
 function brandTiles(b){
- b.fillStyle='#121318';b.fillRect(0,0,512,512)
+ b.fillStyle='#121318';b.fillRect(0,0,615,615)
  additionalMakes.forEach((make,i)=>{
-  b.save();b.translate(51+102*(i%5),51+102*floor(i/5))
+  b.save();b.translate(51+102*(i%6),51+102*floor(i/6))
   let silver='#e8ecf1',ink='#13161b'
   b.strokeStyle=silver;b.fillStyle=silver;b.lineWidth=4;b.lineJoin='round'
   function oval(x,y,w,h,c=null,stroke=true){
@@ -483,6 +620,26 @@ function brandTiles(b){
     b.fillStyle='#104137';b.fillRect(-32,-10,64,15);text('ASTON MARTIN',8,-2);break
    case 'Bugatti':oval(0,0,42,22,'#b92127');text('BUGATTI',16);break
    case 'Jaguar':text('J A G U A R',16);break
+   case 'Lincoln':
+    oval(0,0,22,37);path([[0,-46],[4,-3],[42,0],[4,3],[0,46],[-4,3],[-42,0],[-4,-3]],silver)
+    break
+   case 'Rolls-Royce':
+    b.strokeRect(-27,-40,54,80);text('ROLLS',12,-32);text('ROYCE',12,32)
+    b.font='bold 49px serif';b.fillText('R',-4,12);b.fillText('R',4,20)
+    break
+   case 'Cadillac':case 'Buick':
+    oval(0,0,39)
+    for(let i=0;i<3;i++){
+     let x=i*17-17,y=make==='Buick'?i*-8+8:0
+     path([[x-8,y-17],[x+8,y-17],[x+8,y+7],[x,y+17],[x-8,y+7],[x-8,y-17]],['#ba2931',silver,'#2473a3'][i])
+     b.lineWidth=1.5;path([[x-8,y-17],[x+8,y-17],[x+8,y+7],[x,y+17],[x-8,y+7],[x-8,y-17]])
+    }
+    break
+   case 'Dacia':
+    path([[-40,-24],[40,-24],[34,14],[0,34],[-34,14],[-40,-24]]);text('DACIA',19,-6);break
+   case 'Dodge':text('DODGE',19,0,silver,true);text('//',23,17,'#f42837',true);break
+   case 'Shelby':oval(0,0,40);text('SHELBY',17,-13);text('427',32,10);break
+   case 'Fiat':oval(0,0,38,38,'#a5182a');text('FIAT',29);break
    default:text(make,35)
   }
   b.restore()
@@ -491,9 +648,9 @@ function brandTiles(b){
 // A flush circular decal follows the sampled slope. The same UV region can
 // be used on the steering boss or, with a different basis, a wheel cap.
 function crestFace(make,center,w,slope,material,axis=0,body=false){
- const i=body&&edition.id==='mustang'?24:marques.indexOf(make),tex=brandSheet
- const u=(51+102*(i%5))/512,v=(51+102*floor(i/5))/512,r=49/512
- const wide=body&&i!==24&&['Audi','Ford','Jeep','Jaguar','Chevrolet','Aston Martin','Hyundai'].includes(make)
+ const i=body&&edition.id==='mustang'?ponyTile:marques.indexOf(make),tex=brandSheet
+ const u=(51+102*(i%6))/614.4,v=(51+102*floor(i/6))/614.4,r=49/614.4
+ const wide=body&&i!==ponyTile&&['Audi','Ford','Jeep','Jaguar','Chevrolet','Aston Martin','Hyundai'].includes(make)
  const height=wide?.48:1
  const point=a=>{
   const X=cos(a),Y=sin(a),h=Y*w*.5*height
@@ -538,8 +695,67 @@ function aeroBlade(y,z){
   rod([s*.46,y-.38,z+.15],[s*.46,y,z],.027,.021,black,8,plastic)
  }
 }
+// Hand-selected centers on the source hood. The supporting lip follows
+// the local panel normal instead of leaving a floating disk out front.
+const hoodMounts={
+ m2:[.695,2.1625,.09,-1.478],m3:[.696,2.2152,.085,-1.504],
+ m4:[.701,2.2225,.093,-1.401],m5:[.772,2.2263,.095,-1.574],
+ i8:[.715,2.1436,.09,-3.05],x5m:[.94,2.3038,.095,-1.142],
+ e36:[.67,1.9478,.076,-1.472],a45:[.589,2.2214,.17,-.172],
+ gtblack:[.455,2.2229,.192,.06],navigator:[.891,2.4864,.103,.298],
+ gls:[.902,2.436,.274,-.22]
+}
+function bonnetCrest(car){
+ const data=hoodMounts[car.source||car.id]
+ if(!data)return
+ const [y,z,w,slope]=data,i=marques.indexOf(car.make),k=1/Math.hypot(slope,1)
+ const u=(51+102*(i%6))/614.4,v=(51+102*floor(i/6))/614.4,r=49/614.4
+ function point(t,depth=0){
+  const X=cos(t),Y=sin(t),h=Y*k*w*.5
+  return [[-X*w*.5,y+h+slope*k*depth,z+slope*h-k*depth],u+X*r,v-Y*r]
+ }
+ const depth=car.id==='gls'?.09:car.id==='navigator'?.062:.027
+ for(let j=0;j<32;j++){
+  const a=j*tau/32,b=(j+1)*tau/32,L=point(a),R=point(b)
+  tri([0,y,z],L[0],R[0],W,plastic|brandSheet,u,v,L[1],L[2],R[1],R[2])
+  quad(L[0],R[0],point(b,depth)[0],point(a,depth)[0],0x393e48,plastic)
+ }
+}
+// Fill empty source shells. Seat pitch, shoulder height and track width are
+// derived from the body so the glass retains both depth and opacity cues.
+const seatShells=new Set('rogue venue model-s s13 ae86 eg6 demon e36 one1 ke80 rrvogue rrsport x5m'.split(' '))
+function touringSeats(car){
+ const h=1.387+cabinOffset(car),half=car.spec.width,sep=half*.414
+ const hide=hides[upholstery]||car.trim,edge=shadeColor(hide,.6),M=plastic|hideGrain
+ const y=h-.528,t=car.spec.cab?-.19:-.276
+ box(0,y-.37,-.073,half*1.42,.11,1.9,0x10141c,plastic)
+ box(0,y-.01,.49,half*1.38,.108,.346,0x1a1c22,plastic)
+ for(let s of [-1,1]){
+  const x=s*sep
+  oval(x,y-.013,t,.187,.269,.074,hide,14,8,M)
+  oval(x,y+.238,t-.045,.129,.12,.072,hide,14,8,M)
+  for(let d of [-1,1]){
+   oval(x+d*.155,y-.018,t+.033,.056,.242,.087,edge,12,7,M)
+   rod([x+d*.055,y+.126,t-.025],[x+d*.055,y+.217,t-.045],.008,.008,0x9da8b0,8,plastic)
+  }
+  for(let j=-2;j<=2;j++)rod([x+j*.032,y-.13,t-.061],[x+j*.032,y+.094,t-.071],.002,.002,edge,5,M)
+  if(car.id!=='one1'){
+   oval(x,y-.07,-.826,.247,.246,.123,edge,10,6,M)
+   oval(x,y+.136,-.85,.119,.093,.085,hide,12,8,M)
+  }
+ }
+}
+
+
+// Imported cars record the top of the plate bracket. The renderer uses its center.
+const plateTopIDs=new Set('bronco chiron gls navigator kona riviera duster grsupra expedition gt3 taycan rrvogue i8 etron rrsport x5m rogue p1 c8 ct5 venue hilux model-s jetta xc90 ghost gtblack ke80 fortuner lc500 cobra stockcar e36 one1 db11 a45 shelby senna demon cinque mx5 s13 eg6 ae86'.split(' '))
 function editionDetails(car){
- const [by,bz,bw,slope,py,pz,,recess]=car.mounts
+ if(!editionCabin){
+  bonnetCrest(car)
+  if(seatShells.has(car.id))touringSeats(car)
+ }
+ const [by,bz,bw,slope,plateY,pz,,recess]=car.mounts
+ const py=plateY&&plateTopIDs.has(car.source||car.id)?plateY-.081:plateY
  if(!editionCabin&&by){
   const script=rearScripts.indexOf(car.make)
   if(script>=0)trunkScript(script,by,bz-.0007,bw,slope)
@@ -586,7 +802,7 @@ function editionDetails(car){
  }
  if(editionCabin){
   const lift=cabinOffset(car),start=E.size()
-  if(!['elva-2021','f488','sls'].includes(car.id)){
+  if(!['elva-2021','f488','sls','i8','cobra','mx5'].includes(car.id)){
    // Header and seals meet the visor and mirror mount.
    box(0,1.387,.115,1.472,.065,.096,0x1a1c22,plastic|hideGrain)
    for(let s of [-1,1]){

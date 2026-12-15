@@ -1,6 +1,12 @@
 # Sundrive • Coast to Coast
 
-For a single offline file, run `STANDALONE=Sundrive-Garage-26.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The 57 community models (60 selectable builds across 24 makes) load when selected and are cached for offline use by the service worker. See [model credits and licenses](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
+Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 103 builds from 32 makes. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
+
+![F40 at Bay Bridge, captured from the game](src/pacifica.webp)
+
+[Version 27 and verification](docs/Coast-27.md) · [Pilot and career guide](docs/Islands.md) · [Raceway and golf](docs/Meridian.md) · [Car credits](docs/Real-Cars.md) · [Vehicle dynamics](docs/Dynamics.md) · [Audio](docs/Sound.md) · [Aircraft](docs/Aircraft.md) · [Landscape](docs/Landscape.md)
+
+Build the single-file edition with `STANDALONE=Sundrive-27.html bash build.sh`. Open that HTML directly for offline play. Serve the entire `dist` folder for the hosted version. It fetches the detailed models and recordings under `vehicles/`, `aircraft/` and `audio/` on demand. The service worker caches successful requests on supported hosts.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
@@ -60,7 +66,7 @@ Press J to open Explore. Crown Estates starts on Ocean View between the larger h
 
 All presets adapt resolution to sustained frame times. Performance targets a sharp image with a smaller draw distance. High and above limit total pixel count and refresh parts of the environment map each frame. Use Restart with GPU in settings to leave Safe Mode. The lighting texture keeps the elevated roadway and the ground below it in separate layers. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
 
-## Car Update · Edition 26
+## Garage controls
 
 Start **Free Roam** and open **Pause → Garage** for the full collection. Career uses the vehicles you own. The Club, Circuit and R builds share a source mesh with their road versions and have different tuning. Each build has its own synthesized sound profile. The cabins use custom instruments, steering badges and trim. These are artistic interpretations of the cars and their sounds.
 
@@ -85,9 +91,9 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
 
 Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
 
-With the same canvas and DOM dependencies, run `node tests/collection.js` to exercise all 60 builds, wheel motion, light modes and saved selection. Pass a standalone HTML path to test the offline version. Add `--record` to exercise the WebGL call recorder or set `FINISHES=1` for paint checks. To regenerate the selector images from the software renderer, run `GALLERY=src/gallery.webp node tests/collection.js` and rebuild.
+With the same canvas and DOM dependencies, run `node tests/collection.js` to exercise all 103 builds, wheel motion, light modes and saved selection. Pass a standalone HTML path to test the offline version. Add `--record` to exercise the WebGL call recorder or set `FINISHES=1` for paint checks. To regenerate the selector images from the software renderer, run `GALLERY=src/gallery.webp node tests/collection.js` and rebuild.
 
-Run `node tests/motors.js --garage` with `node-web-audio-api` installed for the 60-build audio check. Run `node tests/mobile.js --recover --audio` or `node tests/mobile.js --safe --pointers` to test startup recovery. `node tests/batches.js` records graphics upload checkpoints and validates draw calls.
+Run `node tests/motors.js --garage` with `node-web-audio-api` installed for the 103-build audio check. Run `node tests/mobile.js --recover --audio` or `node tests/mobile.js --safe --pointers` to test startup recovery. `node tests/batches.js` records graphics upload checkpoints and validates draw calls.
 
 On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks, paint, studio lighting and shadow separation between road levels. It uses controlled inputs and does not benchmark browser performance.
 

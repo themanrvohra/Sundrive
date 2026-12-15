@@ -5,6 +5,17 @@ const harness=fs.readFileSync('tests/mobile.js','utf8').split('const stick=')[0]
 new Function('require','process',harness+';return ('+journey.toString()+')()')(require,process).catch(e=>{console.error(e.stack.slice(0,1250));process.exitCode=1})
 async function journey(){
  const physical=process.argv.includes('--drive')
+ // Optional memory sampling during a complete physical career. Samples
+ // force collection only when --expose-gc was supplied. GPU allocations
+ // are outside of the Node process.
+ const monitor=process.argv.includes('--memory')
+ let point=0,seconds=0
+ function sample(leg,delta){
+  if(!monitor)return
+  seconds+=delta;global.gc?.()
+  const m=process.memoryUsage(),MiB=v=>Math.round(v/1048576)
+  console.log('Memory',++point,leg,Math.round(seconds),'s',MiB(m.rss),'MiB RSS',MiB(m.heapUsed),'MiB JS',MiB(m.arrayBuffers),'MiB buffers')
+ }
  const cache=new Map()
  const useGL=process.argv.includes('--record')
  if(useGL){
@@ -21,6 +32,7 @@ async function journey(){
   advance(dt){clock+=dt;step(dt);Dispatch.roadStep(dt);if(!(++this.counter%6))Dispatch.tick(dt*6)},counter:0,
   settings(){traffic=process.argv.includes('--traffic')}
  };Dispatch.init()`).replace('return {init,open,tick,roadStep,choose','return {get offer(){return offer},valid,command,hitch,init,open,tick,roadStep,choose')
+ const {Image}=require('@napi-rs/canvas')
  const getCanvas=Object.getPrototypeOf(create('canvas'))
  getCanvas.getContext=function(k){
   this.width=+this.getAttribute('width')||300;this.height=+this.getAttribute('height')||150
@@ -29,6 +41,14 @@ async function journey(){
  await eval(src)
  assert(lastTick,$('load').textContent);lastTick(t+=100)
  const {D,T}=sim
+ assert(Math.abs(T.U-T.P-8046.72)<1e-8)
+ const legacy=T.fresh(true)
+ Object.assign(legacy,{car:15,edition:'ferzor',island:1,unlocked:true,position:[T.P+39*T.mile+2600,T.Z,1]})
+ D.valid(legacy)
+ assert.equal(legacy.edition,'taycan')
+ assert(Math.abs(legacy.position[0]-T.U-2600)<1e-7)
+ assert.deepEqual(D.valid(JSON.parse(JSON.stringify(legacy))).position,legacy.position)
+ console.log('Old Aurelia coordinates and retired EV migrated. Airport spacing',T.gap/T.mile,'mi')
  if(useGL){assert(sim.gpu);sim.quality(false,true)}
  const click=(text,n=0)=>{
   let all=[...$('dispatch').querySelectorAll('button')],b=all.filter(k=>k.textContent.startsWith(text))[n]
@@ -95,6 +115,7 @@ async function journey(){
    driveTime+=dt*6
   }
   sim.pad.acc=sim.pad.dec=sim.pad.axis=0
+  sample('drive',driveTime)
   console.log('Drove',driveTime.toFixed(1),'s to',p.name,'remaining',T.dist(p,sim.loc).toFixed(1))
   if(T.dist(p,sim.loc)>7.8||Math.abs(sim.loc.speed)>.55)throw Error('Blocked '+JSON.stringify([sim.loc,index,path.slice(index-1,index+2),p]))
  }
@@ -272,11 +293,12 @@ async function journey(){
    }
    if(!from&&p.taxiStep===1&&!p.sampleTurn){capture('bravo');p.sampleTurn=true}
    if(!from&&p.alt>45&&!p.sampleClimb){capture('departure');p.sampleClimb=true}
-   if(k===77777&&!from){capture('ocean');p.camera=0;capture('cockpit');p.camera=1}
+   if(p.airborne&&p.remaining<T.gap*.5&&!p.captured&&!from&&(p.captured=true)){capture('ocean');p.camera=0;capture('cockpit');p.camera=1}
    if(p.phase==='Final'&&!phases.has('Final')&&!from)capture('final')
    if(p.phase==='Final'&&p.alt<110&&!p.sampleILS&&!from){p.camera=0;capture('localizer');p.sampleILS=true;p.camera=1}
    phases.add(p.phase)
   }
+  sample('flight',p.elapsed)
   console.log([...phases].join(' → '),p.distance.toFixed(1),'m',p.elapsed.toFixed(1),'s',p.impact.toFixed(2),'m/s')
   assert(!p.failed,p.failed);assert(p.taxiStep===2);assert(p.secured&&p.distance>=T.gap&&s.unlocked&&s.trained&&s.island!==from)
   assert.equal(D.page,'Flight');click('Collect vehicle');assert(!D.plane)

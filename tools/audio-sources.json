@@ -1,0 +1,1297 @@
+{
+  "141563": {
+    "page": "https://freesound.org/people/avrahamy/sounds/141563/",
+    "name": "Glass Break",
+    "author": "avrahamy",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/141/141563_1422573-hq.mp3",
+    "sha256": "3cf725050dd2a3685f0c80b165c22c63615059f3bb10695ae20ba3dd398bc7b4",
+    "clips": [
+      [
+        "contact",
+        "glass",
+        0.114,
+        1.69,
+        0,
+        230,
+        0,
+        22050
+      ]
+    ]
+  },
+  "151624": {
+    "page": "https://freesound.org/people/qubodup/sounds/151624/",
+    "name": "Clank Car Crash Collision",
+    "author": "qubodup",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/151/151624_71257-hq.mp3",
+    "sha256": "bdd232131b376d6b674e9a4c008eef9e94b1e65d797296b3bd06448b8b3a5944",
+    "clips": [
+      [
+        "contact",
+        "metal",
+        0,
+        0.504,
+        0,
+        47,
+        0,
+        22050
+      ]
+    ]
+  },
+  "592388": {
+    "page": "https://freesound.org/people/magnuswaker/sounds/592388/",
+    "name": "Car Crash (with Glass)",
+    "author": "magnuswaker",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/592/592388_11537497-hq.mp3",
+    "sha256": "0169d0fe29c4aba3cf1b0dd94c186a5fb917e9eef975c9a1485568d4a325d822",
+    "clips": [
+      [
+        "contact",
+        "crush",
+        0,
+        2.2,
+        0,
+        64,
+        0,
+        22050
+      ]
+    ]
+  },
+  "23220": {
+    "page": "https://freesound.org/people/Noizemaker/sounds/23220/",
+    "name": "NZP BMW 1150GS switches.wav",
+    "author": "Noizemaker",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/23/23220_79678-hq.mp3",
+    "sha256": "223a65f13c58b12e153405b6d1a99eef5aefa3a6faf3b22c55576e2376b062b2",
+    "clips": [
+      [
+        "contact",
+        "switch",
+        4.48,
+        4.82,
+        0,
+        380,
+        0,
+        22050
+      ],
+      [
+        "contact",
+        "click",
+        1.24,
+        1.51,
+        0,
+        420,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_blinker01": {
+    "page": "https://opengameart.org/content/car-blinker-sfx",
+    "name": "Car Blinker SFX",
+    "author": "looneybits",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/blinker01.wav",
+    "sha256": "6a0065ea229d2985673ec69d475ca75f18bb335525bd24be0f5c4084a7b8cb02",
+    "clips": [
+      [
+        "contact",
+        "blinker",
+        0,
+        0.27,
+        0,
+        120,
+        0,
+        22050
+      ]
+    ]
+  },
+  "405285": {
+    "page": "https://freesound.org/people/tferrino/sounds/405285/",
+    "name": "electric car - bmw i3 - driving - M+S 48k24b.WAV",
+    "author": "tferrino",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/405/405285_7891112-hq.mp3",
+    "sha256": "1a34ada927b6121708f0f0fb588b127cd519ce6683785863836c68f919fd1f00",
+    "clips": [
+      [
+        "contact",
+        "road",
+        38.1,
+        41.1,
+        0.44,
+        235,
+        4200,
+        16000
+      ],
+      [
+        "electric",
+        "i3",
+        145.92,
+        148.31,
+        0.33,
+        104,
+        0,
+        22050
+      ]
+    ]
+  },
+  "181165": {
+    "page": "https://freesound.org/people/fredless/sounds/181165/",
+    "name": "audiwhistle.mp3",
+    "author": "fredless",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/181/181165_3376436-hq.mp3",
+    "sha256": "26c468de3f038b2b909caffd66008de681890c89a240161e0e0790c2f5ab306d",
+    "clips": [
+      [
+        "contact",
+        "turbo",
+        10.84,
+        12.45,
+        0.26,
+        1260,
+        0,
+        22050
+      ]
+    ]
+  },
+  "496171": {
+    "page": "https://freesound.org/people/editboy23/sounds/496171/",
+    "name": "Import car revs on Chassis Dyno with Turbo.wav",
+    "author": "editboy23",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/496/496171_1784475-hq.mp3",
+    "sha256": "911e96ceaaa27885a71aacdfd08846916e1cd49aab005f4482071fcbd5d66844",
+    "clips": [
+      [
+        "contact",
+        "gate",
+        25.14,
+        25.69,
+        0,
+        1250,
+        0,
+        22050
+      ],
+      [
+        "six",
+        "supra",
+        13.1,
+        14.61,
+        0.17,
+        62,
+        0,
+        22050
+      ],
+      [
+        "six",
+        "high",
+        23.73,
+        24.4,
+        0.127,
+        116,
+        0,
+        22050
+      ]
+    ]
+  },
+  "840305": {
+    "page": "https://freesound.org/people/Robo9418/sounds/840305/",
+    "name": "2019 Porsche Cayenne Slowly Revving",
+    "author": "Robo9418",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/840/840305_15176424-hq.mp3",
+    "sha256": "1e950eeea1c20ffe7d0c158fc87ae79c2962cdee4e82709c6098f8835057a1ef",
+    "clips": [
+      [
+        "contact",
+        "traffic",
+        1.72,
+        2.38,
+        0.145,
+        86,
+        2600,
+        16000
+      ],
+      [
+        "eight",
+        "mid",
+        1.78,
+        2.34,
+        0.12,
+        54,
+        0,
+        22050
+      ]
+    ]
+  },
+  "548468": {
+    "page": "https://freesound.org/people/Dienamyte/sounds/548468/",
+    "name": "Car engine starting.wav",
+    "author": "Dienamyte",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/548/548468_12285214-hq.mp3",
+    "sha256": "296cfdab086a4c82ac068f9383435ff59ab2e54ea0475863e2f4343497e6c3df",
+    "clips": [
+      [
+        "compact",
+        "start",
+        0.18,
+        1.8,
+        0,
+        45,
+        0,
+        22050
+      ]
+    ]
+  },
+  "332387": {
+    "page": "https://freesound.org/people/gladkiy/sounds/332387/",
+    "name": "idle_mitsubishi_lancer_exhaust_rear_side.wav",
+    "author": "gladkiy",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/332/332387_2364707-hq.mp3",
+    "sha256": "a3f88247bfcbb736ec506b0288508687251ff36a88a76349d4bfd16fbb03c6e3",
+    "clips": [
+      [
+        "compact",
+        "lancer",
+        2.2,
+        4.21,
+        0.18,
+        32,
+        0,
+        22050
+      ]
+    ]
+  },
+  "686742": {
+    "page": "https://freesound.org/people/Dokuta_Gerovv/sounds/686742/",
+    "name": "car_engine_mini_cooper_1976.wav",
+    "author": "Dokuta_Gerovv",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/686/686742_11310256-hq.mp3",
+    "sha256": "f8a06c46813a24ac786395126caf71a82a13b7d765e41eb78dfdff2891d5206d",
+    "clips": [
+      [
+        "compact",
+        "mini",
+        11.33,
+        13.34,
+        0.22,
+        37,
+        0,
+        22050
+      ]
+    ]
+  },
+  "273334": {
+    "page": "https://freesound.org/people/ulose2piranha/sounds/273334/",
+    "name": "WRX - Exhaust sounds",
+    "author": "ulose2piranha",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/273/273334_4168822-hq.mp3",
+    "sha256": "a710a18ecab0aa9460e6d3e9b5d3fd17892f84700cbe179ebcdf653a88686da3",
+    "clips": [
+      [
+        "compact",
+        "wrx",
+        1.9,
+        3.95,
+        0.24,
+        40,
+        0,
+        22050
+      ],
+      [
+        "compact",
+        "sport",
+        23.72,
+        24.55,
+        0.17,
+        52,
+        0,
+        22050
+      ]
+    ]
+  },
+  "669623": {
+    "page": "https://freesound.org/people/TheLittleCrow/sounds/669623/",
+    "name": "Car Engine Contact Recording-Mini Cooper S 2019_Gear Shift.wav",
+    "author": "TheLittleCrow",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/669/669623_5672786-hq.mp3",
+    "sha256": "565a783fee236deafb4a480cc41ad3799517ba7688f8fec580120f26056626a4",
+    "clips": [
+      [
+        "compact",
+        "rev",
+        15.1,
+        16.8,
+        0.17,
+        54,
+        0,
+        22050
+      ],
+      [
+        "compact",
+        "high",
+        38.68,
+        39.44,
+        0.16,
+        74,
+        0,
+        22050
+      ]
+    ]
+  },
+  "401558": {
+    "page": "https://freesound.org/people/GiocoSound/sounds/401558/",
+    "name": "SFX_Car_Engine_Outside_Start.wav",
+    "author": "GiocoSound",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/401/401558_5820033-hq.mp3",
+    "sha256": "317e113c3f585235b41a6175c8f42574b2d81120b17103e91232680a26a60923",
+    "clips": [
+      [
+        "diesel",
+        "start",
+        0,
+        1.62,
+        0,
+        39,
+        0,
+        22050
+      ]
+    ]
+  },
+  "507014": {
+    "page": "https://freesound.org/people/bojan_t95/sounds/507014/",
+    "name": "Diesel car engine",
+    "author": "bojan_t95",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/507/507014_7577120-hq.mp3",
+    "sha256": "72ffa67f9f6da1c8764792ad41c66a8932faf83c953ffbb3910704b68f7b2d73",
+    "clips": [
+      [
+        "diesel",
+        "idle",
+        1,
+        3.2,
+        0.23,
+        33,
+        0,
+        22050
+      ]
+    ]
+  },
+  "453995": {
+    "page": "https://freesound.org/people/kyles/sounds/453995/",
+    "name": "engine idle van diesel exhaust CBC microwave truck side4 nearby.flac",
+    "author": "kyles",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/453/453995_612689-hq.mp3",
+    "sha256": "074fa6a14f0b7e7588852a6ebba4e7f59acd7da9cd81e2a4d972e58982d6d363",
+    "clips": [
+      [
+        "diesel",
+        "van",
+        15,
+        16.95,
+        0.15,
+        36,
+        0,
+        22050
+      ]
+    ]
+  },
+  "637914": {
+    "page": "https://freesound.org/people/kyles/sounds/637914/",
+    "name": "truck big diesel engine work up a hill sustained rev and pass by2.flac",
+    "author": "kyles",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/637/637914_612689-hq.mp3",
+    "sha256": "dc700413027edbc1c84181f0705d7f833507518d69abecfc561505de27c5da54",
+    "clips": [
+      [
+        "diesel",
+        "mid",
+        6.7,
+        8.29,
+        0.16,
+        49,
+        0,
+        22050
+      ]
+    ]
+  },
+  "500193": {
+    "page": "https://freesound.org/people/chlund/sounds/500193/",
+    "name": "Diesel engine starting revving and stopping",
+    "author": "chlund",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/500/500193_10730768-hq.mp3",
+    "sha256": "1c6e509d6aad5884d26154278b91e866f109f1b9919ce4c1ad92a6bb148fd2f8",
+    "clips": [
+      [
+        "diesel",
+        "high",
+        12.1,
+        12.79,
+        0.11,
+        54,
+        0,
+        22050
+      ],
+      [
+        "diesel",
+        "shutdown",
+        15.84,
+        17.51,
+        0,
+        39,
+        3600,
+        16000
+      ]
+    ]
+  },
+  "57939": {
+    "page": "https://freesound.org/people/joanfelipsound/sounds/57939/",
+    "name": "engine start BMW 320 VG91.wav",
+    "author": "joanfelipsound",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/57/57939_515841-hq.mp3",
+    "sha256": "ccb9bda22e0096f822d1da900a1f28559a839095e089285332929a8fa8b9b4c4",
+    "clips": [
+      [
+        "six",
+        "start",
+        1.53,
+        3.29,
+        0,
+        48,
+        0,
+        22050
+      ],
+      [
+        "six",
+        "sedan",
+        7.89,
+        9.56,
+        0.19,
+        45,
+        0,
+        22050
+      ],
+      [
+        "contact",
+        "shutdown",
+        20.86,
+        22.82,
+        0,
+        34,
+        3400,
+        16000
+      ]
+    ]
+  },
+  "90404": {
+    "page": "https://freesound.org/people/mmplisskin/sounds/90404/",
+    "name": "Porsche.MP3",
+    "author": "mmplisskin",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/90/90404_1473497-hq.mp3",
+    "sha256": "7bf857bc72131b3dfb0e8b3cd9d3793280f9fe11ed7752f0efe530f2272c2d8a",
+    "clips": [
+      [
+        "six",
+        "flat",
+        2.22,
+        3.41,
+        0.153,
+        43,
+        0,
+        22050
+      ],
+      [
+        "six",
+        "boxer",
+        5.35,
+        5.94,
+        0.115,
+        53,
+        0,
+        22050
+      ]
+    ]
+  },
+  "335345": {
+    "page": "https://freesound.org/people/Andreabarata/sounds/335345/",
+    "name": "AUDIO M4 WAV.wav",
+    "author": "Andreabarata",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/335/335345_3157579-hq.mp3",
+    "sha256": "9db39568d7b37cdf461bcecc45c48ffd263bb60f4243e0c756c175a1f2a5f22f",
+    "clips": [
+      [
+        "six",
+        "m4",
+        195,
+        197.3,
+        0.37,
+        36,
+        0,
+        22050
+      ],
+      [
+        "six",
+        "i6",
+        183.03,
+        184.27,
+        0.16,
+        58,
+        0,
+        22050
+      ]
+    ]
+  },
+  "478597": {
+    "page": "https://freesound.org/people/Kinoton/sounds/478597/",
+    "name": "Car, BMW M6, Start, Idle, Accelerate",
+    "author": "Kinoton",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/478/478597_2247456-hq.mp3",
+    "sha256": "df50f78371c247ecc06db83175b15dff70fcd9c369869cfc80b9b901b4aa9e72",
+    "clips": [
+      [
+        "eight",
+        "start",
+        0.07,
+        1.79,
+        0,
+        45,
+        0,
+        22050
+      ],
+      [
+        "eight",
+        "m6",
+        12.75,
+        14.14,
+        0.17,
+        45,
+        0,
+        22050
+      ]
+    ]
+  },
+  "840317": {
+    "page": "https://freesound.org/people/Robo9418/sounds/840317/",
+    "name": "Porsche Cayenne Idling",
+    "author": "Robo9418",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/840/840317_15176424-hq.mp3",
+    "sha256": "a38ff8686c2a13c3235c0beca2a2e4dba59f463403935e3fa350179f30dfe82b",
+    "clips": [
+      [
+        "eight",
+        "cayenne",
+        6,
+        8.06,
+        0.23,
+        34,
+        0,
+        22050
+      ]
+    ]
+  },
+  "127980": {
+    "page": "https://freesound.org/people/Henaway/sounds/127980/",
+    "name": "Big Block V8 Rev.mp3",
+    "author": "Henaway",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/127/127980_2335231-hq.mp3",
+    "sha256": "288aa6632b1c4158868f7c3d0060a8caf3ded72bd72a3b7b0672635db0ff3549",
+    "clips": [
+      [
+        "eight",
+        "ford",
+        2.21,
+        2.97,
+        0.116,
+        39,
+        0,
+        22050
+      ]
+    ]
+  },
+  "505321": {
+    "page": "https://freesound.org/people/marcelweiss/sounds/505321/",
+    "name": "S63 AMG V8 Engine Revs",
+    "author": "marcelweiss",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/505/505321_7236652-hq.mp3",
+    "sha256": "28c1a811eaebfd53fb7e77f272105e78b4056e905a1d38e7a0951590f1e66a85",
+    "clips": [
+      [
+        "eight",
+        "merc",
+        1.53,
+        2.1,
+        0.11,
+        48,
+        0,
+        22050
+      ],
+      [
+        "eight",
+        "high",
+        3.12,
+        3.75,
+        0.122,
+        70,
+        0,
+        22050
+      ]
+    ]
+  },
+  "127981": {
+    "page": "https://freesound.org/people/Henaway/sounds/127981/",
+    "name": "Big Block V8 Rev 2.mp3",
+    "author": "Henaway",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/127/127981_2335231-hq.mp3",
+    "sha256": "4bd3d63c879f5beffb9af822c7c3752c0746ce19df242d465aa4b00b2982e9a1",
+    "clips": [
+      [
+        "eight",
+        "muscle",
+        0.81,
+        1.21,
+        0.11,
+        51,
+        0,
+        22050
+      ]
+    ]
+  },
+  "241083": {
+    "page": "https://freesound.org/people/PritzProductions/sounds/241083/",
+    "name": "Ferrari 360 Spider - engine sound",
+    "author": "PritzProductions",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/241/241083_3450345-hq.mp3",
+    "sha256": "5a8142816b8781fd2fe690bd3d3848d88c41817f57ce4a6d88bcc0e9c59ff017",
+    "clips": [
+      [
+        "super",
+        "start",
+        1.31,
+        3.52,
+        0,
+        44,
+        0,
+        22050
+      ],
+      [
+        "super",
+        "f360",
+        7.59,
+        8.19,
+        0.125,
+        49,
+        0,
+        22050
+      ],
+      [
+        "super",
+        "high",
+        4.844,
+        5.4,
+        0.093,
+        105,
+        0,
+        22050
+      ]
+    ]
+  },
+  "857147": {
+    "page": "https://freesound.org/people/jtvdb/sounds/857147/",
+    "name": "Ferrari_motor_idle",
+    "author": "jtvdb",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/857/857147_14592662-hq.mp3",
+    "sha256": "985c6952318e721b7d3180a7f0eef0b11531cf56ca6fab4ed90f7c27b62f7fa7",
+    "clips": [
+      [
+        "super",
+        "ferrari",
+        12.24,
+        14.07,
+        0.23,
+        54,
+        0,
+        22050
+      ]
+    ]
+  },
+  "585215": {
+    "page": "https://freesound.org/people/myeclecticself/sounds/585215/",
+    "name": "Car Engine: Maserati GranTurismo Switch to Sport Mode and Launch",
+    "author": "myeclecticself",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/585/585215_1252192-hq.mp3",
+    "sha256": "75ab505240f8449f348310c33d208f2077949ab87589059841034edc280d3d3e",
+    "clips": [
+      [
+        "super",
+        "trident",
+        2.52,
+        4.78,
+        0.25,
+        39,
+        0,
+        22050
+      ],
+      [
+        "super",
+        "sport",
+        9.36,
+        10.05,
+        0.123,
+        43,
+        0,
+        22050
+      ]
+    ]
+  },
+  "794221": {
+    "page": "https://freesound.org/people/claytonkb/sounds/794221/",
+    "name": "Electric Vehicle - EV Chord Dark V8 Rumble",
+    "author": "claytonkb",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/794/794221_15503341-hq.mp3",
+    "sha256": "d7ad319cc154fbe1bfee048a5bedb89fc93ebb1d995270bc7d4b76d042879f71",
+    "clips": [
+      [
+        "electric",
+        "avas",
+        5.3,
+        7.5,
+        0.26,
+        60,
+        0,
+        22050
+      ]
+    ]
+  },
+  "437757": {
+    "page": "https://freesound.org/people/craigsmith/sounds/437757/",
+    "name": "G03-09-Light Plane Cessna Idles.wav",
+    "author": "craigsmith",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/437/437757_2524442-hq.mp3",
+    "sha256": "8745178ca7428fc57e965a978a1b24f04cf949a2bab023398fc55bbf77f63a35",
+    "clips": [
+      [
+        "prop",
+        "idle",
+        20.6,
+        22.6,
+        0.25,
+        41,
+        0,
+        22050
+      ]
+    ]
+  },
+  "127095": {
+    "page": "https://freesound.org/people/drewkelly/sounds/127095/",
+    "name": "DR0000_0029.mp3",
+    "author": "drewkelly",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/127/127095_112577-hq.mp3",
+    "sha256": "89c4223b564ed1dae6f739a3c7628bdc67bb441cad53ea1d20a6046b259b6fca",
+    "clips": [
+      [
+        "prop",
+        "takeoff",
+        12.7,
+        14.7,
+        0.2,
+        46,
+        0,
+        22050
+      ]
+    ]
+  },
+  "325845": {
+    "page": "https://freesound.org/people/Daveshu88/sounds/325845/",
+    "name": "Airplane inside ambient- cessna 414. condenser .mp3",
+    "author": "Daveshu88",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/325/325845_5624770-hq.mp3",
+    "sha256": "037d38e735328765ccd1aeda86dfb2e1641d54b7fc5ccb7b82019af0dd27a15d",
+    "clips": [
+      [
+        "prop",
+        "cabin",
+        10.6,
+        12.83,
+        0.21,
+        57,
+        0,
+        22050
+      ]
+    ]
+  },
+  "789390": {
+    "page": "https://freesound.org/people/modusmogulus/sounds/789390/",
+    "name": "Airplane Propeller Loop",
+    "author": "modusmogulus",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/789/789390_15956618-hq.mp3",
+    "sha256": "17876345d851cf3c939f2fd26834cd327181e59a01c1a89aaab88bdbc624a797",
+    "clips": [
+      [
+        "prop",
+        "blade",
+        0.03,
+        2.07,
+        0.19,
+        52,
+        0,
+        22050
+      ]
+    ]
+  },
+  "502670": {
+    "page": "https://freesound.org/people/highflyer500/sounds/502670/",
+    "name": "King Air 350 Takeoff",
+    "author": "highflyer500",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/502/502670_10785049-hq.mp3",
+    "sha256": "6c7ad349cb29ee8ac8272e1702a59d73ae09d2cc8ea7124f3d9c522ec8e90ea1",
+    "clips": [
+      [
+        "prop",
+        "turbine",
+        5.01,
+        5.99,
+        0.11,
+        61,
+        0,
+        22050
+      ]
+    ]
+  },
+  "696392": {
+    "page": "https://freesound.org/people/Marschal/sounds/696392/",
+    "name": "Single-Engine Turboprop KODIAK 100 inside cabin during  flight .mp3",
+    "author": "Marschal",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/696/696392_1315742-hq.mp3",
+    "sha256": "308b7ebdb0e817fb3eaa5b93123f3a224678e89371297150849b12c85fa8b922",
+    "clips": [
+      [
+        "prop",
+        "kodiak",
+        31.71,
+        33.49,
+        0.19,
+        45,
+        0,
+        22050
+      ]
+    ]
+  },
+  "704945": {
+    "page": "https://freesound.org/people/C-V/sounds/704945/",
+    "name": "Jet Engine Start Cart.wav",
+    "author": "C-V",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/704/704945_8956746-hq.mp3",
+    "sha256": "f8d7cb2fb0752ca3c371d60fbef12f9f3520263a5826b40c8573990cd8aae455",
+    "clips": [
+      [
+        "jet",
+        "spin",
+        7.5,
+        10.66,
+        0,
+        105,
+        0,
+        22050
+      ],
+      [
+        "jet",
+        "idle",
+        78.14,
+        80.65,
+        0.36,
+        71,
+        0,
+        22050
+      ],
+      [
+        "jet",
+        "reverse",
+        14.41,
+        16.1,
+        0.19,
+        49,
+        0,
+        22050
+      ],
+      [
+        "jet",
+        "apu",
+        28.88,
+        31.42,
+        0.25,
+        162,
+        0,
+        16000
+      ]
+    ]
+  },
+  "205581": {
+    "page": "https://freesound.org/people/qubodup/sounds/205581/",
+    "name": "Jet Turbine Noise.flac",
+    "author": "qubodup",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/205/205581_71257-hq.mp3",
+    "sha256": "2ec50b4f8a9a8935b4dde5d65f5f4c696743704c8de1da957664cfc0708a5f45",
+    "clips": [
+      [
+        "jet",
+        "power",
+        3.02,
+        5.55,
+        0.34,
+        68,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_amb_rain_loop_1": {
+    "page": "https://opengameart.org/content/amb-rain-loop-1",
+    "name": "AMB Rain Loop 1",
+    "author": "XeonFolf",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/amb_rain_loop_1.ogg",
+    "sha256": "ae578791d46218d180a0e3aebefb5d621dbdd3f1627899c25210379f57d480b0",
+    "clips": [
+      [
+        "weather",
+        "drops",
+        12.35,
+        17.89,
+        0.42,
+        116,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_storm_3_siren": {
+    "page": "https://opengameart.org/content/storm-siren",
+    "name": "Storm & Siren · filtered storm tail",
+    "author": "TinyWorlds",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/storm_3_siren.ogg",
+    "sha256": "3658a27bde10028531371ffbc2d57810fad0cecbff4b2d496714cd4aa7176d99",
+    "clips": [
+      [
+        "weather",
+        "rumble",
+        73.8,
+        79.6,
+        0,
+        34,
+        225,
+        12000
+      ]
+    ]
+  },
+  "env_wave_01_cc0-18363__jasinski__alkaibeach": {
+    "page": "https://opengameart.org/content/beach-ocean-waves",
+    "name": "Beach Ocean Waves",
+    "author": "jasinski, edited by qubodup",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/wave_01_cc0-18363__jasinski__alkaibeach.flac",
+    "sha256": "fcfca178eca2eac536e8c2a4ed5cf8096e44c921acd587047b3d9f1d7845435c",
+    "clips": [
+      [
+        "coast",
+        "break",
+        0.05,
+        3.53,
+        0.22,
+        68,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_fb": {
+    "page": "https://opengameart.org/content/forest-bird-sounds",
+    "name": "Forest bird sounds",
+    "author": "pauliuw",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/fb.mp3",
+    "sha256": "d2471f4cb366c86f4a952a5fb7e21f8d305beabc009cee4210b022c81198d26f",
+    "clips": [
+      [
+        "countryside",
+        "birds",
+        6.44,
+        12.34,
+        0.6,
+        530,
+        0,
+        16000
+      ]
+    ]
+  },
+  "110310": {
+    "page": "https://freesound.org/people/nickpursehouse/sounds/110310/",
+    "name": "Traffic medium city dry road xy 90 degrees recording.wav",
+    "author": "nickpursehouse",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/110/110310_1665834-hq.mp3",
+    "sha256": "43c92bc32b6b2b0fb8ff96c36052180166fde2a4eed405f4dfa0feb8f2433526",
+    "clips": [
+      [
+        "city",
+        "avenue",
+        99.9,
+        105.23,
+        0.45,
+        70,
+        0,
+        16000
+      ]
+    ]
+  },
+  "438612": {
+    "page": "https://freesound.org/people/craigsmith/sounds/438612/",
+    "name": "G37-07-Ford V-8 Horn.wav",
+    "author": "craigsmith",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/438/438612_2524442-hq.mp3",
+    "sha256": "cf181eeb83cf6154a379457b7b165c2edefc67cde4129585f01c576b88916a16",
+    "clips": [
+      [
+        "contact",
+        "horn",
+        1.83,
+        2.92,
+        0.21,
+        144,
+        0,
+        22050
+      ]
+    ]
+  },
+  "457132": {
+    "page": "https://freesound.org/people/Pack489/sounds/457132/",
+    "name": "Fokker 50 Turboprop Aircraft Descent Landing and Pilot PA Announcement.mp3",
+    "author": "Pack489",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/457/457132_199611-hq.mp3",
+    "sha256": "113503fe90db6e4c0fadacfa727c55e55a6297c67580f7b6853a8ee650dcf065",
+    "clips": [
+      [
+        "prop",
+        "twin",
+        57.5,
+        59.8,
+        0.26,
+        64,
+        0,
+        22050
+      ]
+    ]
+  },
+  "464893": {
+    "page": "https://freesound.org/people/HootOwl/sounds/464893/",
+    "name": "Lockheed Electra turboprop flyover",
+    "author": "HootOwl",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/464/464893_740212-hq.mp3",
+    "sha256": "0a7f6869dfbc90b3e0dfbafd9a10dd5ff3e808bca32550668d8aab8edff2e88b",
+    "clips": [
+      [
+        "flyby",
+        "kilo",
+        8.3,
+        14.6,
+        0.75,
+        72,
+        0,
+        16000
+      ]
+    ]
+  },
+  "env_%5Bkdd%5DDifferentSteps_0": {
+    "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "name": "Different steps · Gravel and leaves",
+    "author": "TinyWorlds",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "clips": [
+      [
+        "surface",
+        "gravel",
+        0.023,
+        0.693,
+        0.112,
+        123,
+        0,
+        22050
+      ],
+      [
+        "surface",
+        "grass",
+        0.005,
+        0.448,
+        0.11,
+        75,
+        0,
+        22050
+      ]
+    ],
+    "members": {
+      "grass": "leaves02.ogg",
+      "gravel": "gravel.ogg"
+    }
+  },
+  "env_sand_footsteps_0": {
+    "page": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+    "name": "Water Splash and sand footsteps · sand",
+    "author": "Peludo",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/sand_footsteps_0.mp3",
+    "sha256": "f61ed2653df85f23485a4a4ecc57dfdd6f4bf77301fa7cc67fdd1c993a9979d6",
+    "clips": [
+      [
+        "surface",
+        "sand",
+        2.59,
+        3.16,
+        0.128,
+        110,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_splash1_0": {
+    "page": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+    "name": "Water Splash and sand footsteps · splash",
+    "author": "Peludo",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/splash1_0.wav",
+    "sha256": "e45d466f7e63e5d566f8a822a7a1a3f7d5131319d17ca0436dcc615b251e9277",
+    "clips": [
+      [
+        "surface",
+        "spray",
+        0.57,
+        1.06,
+        0.11,
+        226,
+        0,
+        22050
+      ]
+    ]
+  },
+  "env_wind%20background%20noise%202": {
+    "page": "https://opengameart.org/content/mild-wind-background-noise",
+    "name": "Mild Wind Background Noise",
+    "author": "Bashar from Skirmish.io (https://skirmish.io/bashar)",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/wind%20background%20noise%202.wav",
+    "sha256": "9f1fd5c8b37949e6889a7f6acbd822f66e0ab4e918d72bda58d8d8c2c7e85a80",
+    "clips": [
+      [
+        "countryside",
+        "wind",
+        10.2,
+        15.81,
+        0.71,
+        133,
+        0,
+        16000
+      ]
+    ]
+  },
+  "env_birdsCrickets": {
+    "page": "https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds",
+    "name": "Bird, cricket, frog and mosquito sounds · Cricket 2",
+    "author": "Aj_",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/birdsCrickets.zip",
+    "sha256": "9f815b60c16f9ef8052d4c6f5bd86c4f0ce56541b05400347f7032cd06947523",
+    "clips": [
+      [
+        "countryside",
+        "crickets",
+        0,
+        3.309,
+        0.131,
+        620,
+        0,
+        16000
+      ]
+    ],
+    "member": "birdsCrickets/cricket2.wav"
+  },
+  "env_waterflow": {
+    "page": "https://opengameart.org/content/waterflow-sound",
+    "name": "Waterflow Sound",
+    "author": "TyberiusGames",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/waterflow.mp3",
+    "sha256": "5a053719d5b06a8e5005dbe81b66e020f10312635a823d66883702568c971e92",
+    "clips": [
+      [
+        "countryside",
+        "falls",
+        0.14,
+        4.4,
+        0.52,
+        137,
+        0,
+        16000
+      ]
+    ]
+  },
+  "env_VistulaShort_0": {
+    "page": "https://opengameart.org/content/sea-and-river-wave-sounds",
+    "name": "Sea and river wave sounds · Vistula",
+    "author": "RandomMind",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://opengameart.org/sites/default/files/VistulaShort_0.mp3",
+    "sha256": "8c24607e41edd6f018ec3582a07e5a8dbc57347276339cb68440951a0fb4cfb1",
+    "clips": [
+      [
+        "countryside",
+        "ripples",
+        15.33,
+        20.25,
+        0.5,
+        89,
+        0,
+        16000
+      ]
+    ]
+  }
+}

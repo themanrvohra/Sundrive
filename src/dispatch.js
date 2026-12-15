@@ -26,7 +26,7 @@ const Dispatch=(()=>{
  }
  function persist(manual=false){
   if(!started||trial)return
-  if(!plane&&!endless&&s.island===(x>T.U-2500?1:0)){s.position=[x,z,yaw];s.paint=paint}
+  if(!plane&&!endless&&s.island===(x>(T.P+T.U)/2?1:0)){s.position=[x,z,yaw];s.paint=paint}
   if(plane)s.planeFuel[plane.id]=plane.fuel
   s.attached=trailer?{...trailer}:null
   try{localStorage.setItem(s.free?freeKey:key,JSON.stringify(s));if(manual)flash('Progress saved')}catch{if(manual)flash('Storage unavailable · export a copy')}
@@ -46,12 +46,22 @@ const Dispatch=(()=>{
   for(const k of ['airStars','costs','onlineTime','hours','airMiles','flights','jobs','completed','offers','accepts','dashEarn','paint'])if(!Number.isFinite(v[k]))throw Error('Invalid statistics')
   for(const a of Object.values(v.upgrades))if(!Array.isArray(a)||a.some(k=>!['Motor','Brakes','Tires','Suspension','Exhaust'].includes(k)))throw Error('Invalid parts')
   for(const item of v.history)if(!item||typeof item.title!=='string'||![item.amount,item.stars,item.points].every(Number.isFinite))throw Error('Invalid trip receipt')
+  if(v.shopRates!==undefined&&typeof v.shopRates!=='boolean')throw Error('Invalid repair option')
+  if(v.repairs!==undefined&&(!v.repairs||typeof v.repairs!=='object'||Object.entries(v.repairs).some(([i,q])=>!T.prices[i]||!Number.isFinite(q)||q<0||q>T.prices[i])))throw Error('Invalid repair cost')
   for(const record of [v.fuel,v.wear])if(!Object.values(record).every(k=>Number.isFinite(k)&&k>=0&&k<=1))throw Error('Invalid condition')
   for(const [id,amount] of Object.entries(v.planeFuel))if(!A.types[id]||!Number.isFinite(amount)||amount<0||amount>A.types[id].tank)throw Error('Invalid aircraft fuel')
   if(v.job&&(!Number.isInteger(v.job.kind)||!Number.isInteger(v.job.stage)||typeof v.job.type!=='string'||typeof v.job.note!=='string'))throw Error('Invalid work order')
   if(v.job&&(!T.services[v.job.kind]||![v.job.distance,v.job.travel,v.job.quality,v.job.eta,v.job.surge,v.job.items,v.job.cargo,v.job.wait,v.job.prep].every(k=>Number.isFinite(k)&&k>=0)))throw Error('Invalid job')
+  // Preserve the old electric slot and its upgrades after retiring the broken body.
+  if(v.car===15&&v.edition==='ferzor')v.edition='taycan'
+  // Convert old Aurelia saves from the previous 39-mile coordinate system.
+  const shift=39*T.mile-T.gap
+  if(v.island&&v.position[0]>=T.U+shift-2350&&v.position[0]<=T.U+shift+6150){
+   v.position[0]-=shift
+   if(Number.isFinite(v.attached?.x))v.attached.x-=shift
+  }
   const [u,b]=v.position
-  if(v.island?u<T.U-2350||u>T.U+6150||abs(b-T.Z)>3260:u< -1630||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
+  if(v.island?u<T.U-2350||u>T.U+6150||abs(b-T.Z)>3260:u< -1630&&!(typeof Peninsula!=="undefined"&&Peninsula.bounds(u,b))||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
   if(v.job&&(!Array.isArray(v.job.path)||!v.job.path.every(k=>loc(k)?.i===v.island)||!loc(v.job.path[v.job.stage])||![v.job.kind,v.job.stage,v.job.base,v.job.tip,v.job.elapsed,v.job.ready??0].every(Number.isFinite)))throw Error('Invalid trip')
   return v
  }
@@ -86,6 +96,7 @@ const Dispatch=(()=>{
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
   vehicle=base;models[base]={...baseModels[base]}
   if(saved)Object.assign(models[base],saved.spec,{name:saved.name})
+  if(i===19)Object.assign(models[base],{ev:true,radius:.23,hub:.47})
   if(i>=16){
    const [,mass,wb,limit,width,len]=configs[i-16]
    Object.assign(models[base],{mass,wb,limit,width,len,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
@@ -105,12 +116,12 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><small>ISLAND SERIES　 /　 01 + 02</small><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
-  <p>From the downtown delivery shift to the flight deck. Two islands. 39 miles of open ocean.</p>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia</div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('New Career <span>$15,000</span>',()=>{page='starter';render()})}
   ${button('Continue Career <span>'+(save?'Lv '+T.level(save):'No save')+'</span>',()=>begin(save),'',!save)}</div>
-  ${button('Import career',importSave)} </div>`
+  ${button('Import career',importSave)} </div><div class="caption"><small>FERRARI F40 &nbsp; / &nbsp; PACIFICA</small>BAY BRIDGE &nbsp; · &nbsp; SUNSET</div>`
  }
  function begin(v){
   lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
@@ -148,7 +159,7 @@ const Dispatch=(()=>{
   if(kind===2&&option>0&&![4,16,17].includes(k))return 'Large parcel routes need a pickup, van or semi'
   if(kind===3&&k!==17)return 'Select the Atlas Semi'
   if(kind===4&&k!==18)return 'Select the Metro Shuttle'
-  if(kind===7&&(!s.island||k!==19))return 'Use the Links Cart on Aurelia Island'
+  if(kind===7&&k!==19)return 'Use the Links Cart at Meridian or Ocean Links'
   if(kind===5&&![7,9,10].includes(k))return 'Select a premium sedan, SUV or wagon'
  }
  function request(){
@@ -233,9 +244,22 @@ const Dispatch=(()=>{
    b.fillText(i?i+j.stage:'▲',u,v+6)
   })
  }
+ // Itemize collision work separately from ordinary mileage. Resetting
+ // position or changing vehicles keeps each car's outstanding estimate.
+ function quoteImpact(hit){
+  const value=T.prices[s.car]
+  const parts=value*.255*hit
+  const labour=85+1260*sqrt(hit)
+  const mechanical=runningGear.cooling*480+runningGear.engine*1280+runningGear.brakes*330
+  const estimate=labour+parts+mechanical*min(1,hit*4)
+  s.repairs??={}
+  s.repairs[s.car]=min(value*.67,(s.repairs[s.car]||0)+estimate)
+ }
  function serviceFees(){
   const d=T.stations.filter(p=>p.i===s.island).sort((a,b)=>near(a)-near(b))[0]
-  return {d,energy:(1-fuel())*(models[vehicle].ev?24:s.car===17?570:76),repair:wear()*(s.insurance?92:360)}
+  const estimate=s.repairs?.[s.car]||0
+  const body=s.insurance?min(estimate,250+max(0,estimate-250)*.1):estimate
+  return {d,energy:(1-fuel())*(models[vehicle].ev?24:s.car===17?570:76),repair:wear()*(s.insurance?92:360)+(!s.free&&s.shopRates?body:0)}
  }
  function fleetBoard(){
   if(s.free||!floorLevel(40))return ''
@@ -290,6 +314,7 @@ const Dispatch=(()=>{
   if(!servicePoint()||abs(speed)>.7)return flash('Park at a service station')
   const fee=serviceFees(),cost=fee.energy+fee.repair
   if(!T.spend(s,cost))return flash('Insufficient balance')
+  if(s.repairs)delete s.repairs[s.car]
   s.fuel[s.car]=1;s.wear[s.car]=0;damageLast=0;repair();flash('Service complete · '+money(s.free?0:cost));persist();render()
  }
  function buy(i){
@@ -336,6 +361,8 @@ const Dispatch=(()=>{
    actions(link('Save',()=>persist(true)),s.free?'':button('Export',exportSave),s.free?'':button('Import',importSave))+
    actions(button('Main menu',startMenu),button('Race events',()=>{close();pause(true);selectTab(2)},'',!!s.job||s.island===1||level()<10))+
    actions(s.free?button('Fuel & wear '+(s.expenses?'on':'off'),()=>{s.expenses=!s.expenses;persist();render()}):button('Accelerated '+(s.fast?'on':'off'),()=>{s.fast=!s.fast;persist();render()}),button(s.insurance?'Insured':'Insure · $650',()=>{if(T.spend(s,650)){s.insurance=true;persist();render()}},'',s.insurance))+
+   (s.free?'':card(row('Collision repairs',money(serviceFees().repair))+info('Workshop pricing adds parts and labor to maintenance. Insurance covers 90% above $250. Resetting the car keeps the estimate until service.')+
+    actions(button(s.shopRates?'Workshop rates on':'Workshop rates off',()=>{s.shopRates=!s.shopRates;persist();render()},s.shopRates?'seaButton':''))))+
    seriesCard()+card(row('Local storage',s.island?'Aurelia':'Pacifica')+info('Garage adds a service bay at the local distribution center. Private hangar waives aircraft fuel costs.')+actions(value(s.garages,'Garage',4800,3),value(s.hangars,'Hangar',38000,20)))+
    T.levels.map(([n,title,text])=>card(row(title,(floorLevel(n)?'✓ ':'')+'Lv '+n)+info(text))).join('')
  }
@@ -349,12 +376,12 @@ const Dispatch=(()=>{
   if(plane){
    const p=plane
    return '<canvas id="islands" class="world" width="1100" height="350"></canvas>'+
-    stats([['Destination',T.code(1-p.from)+' · RWY '+A.runwayName(p.lane,p.from)],['To reference',miles(abs(p.remaining))],['Course error',round(p.crossTrack||0)+' m'],['To touchdown',miles(max(0,p.rangeToAim||p.remaining))]])+
+    stats([['Destination',T.code(1-p.from)+' · RWY '+A.runwayName(p.lane,p.from)],['To reference',miles(abs(p.remaining))],['Course error',round(p.crossTrack||0)+' m'],['To touchdown',miles(max(0,p.rangeToAim??(p.remaining-p.length/2+A.aimOffset)))]])+
     '<h3>Runway and taxiways</h3><canvas id="fieldPlan" width="690" height="251"></canvas>'+
     actions(button('Flight controls',()=>open('Flight')),link('Resume flight',close))
   }
   return `<canvas id="islands" class="world" width="1100" height="350"></canvas>`+
-  info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · 39 mi. Complete your first landing at AUR to unlock.')+
+  info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.')+
   actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
   `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All','Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
  }
@@ -362,6 +389,16 @@ const Dispatch=(()=>{
   const b=$('islands').getContext('2d')
   if(!b)return
   const k=.0265,r=115,t=left=>left?229:847
+  const center=plane?.center??(T.Z+A.runways[lane][0]),rwy=r+(T.Z-center)*k
+  // Draw the route, fixes and player through one transform. Preserve the
+  // local airport scale to the seawalls and enlarge only the crossing.
+  function projected(u,v){
+   const d=u-T.P,edge=2350
+   const px=d<edge?229+d*k:d>T.gap-edge?847+(d-T.gap)*k:
+    229+edge*k+(d-edge)*(618-2*edge*k)/(T.gap-2*edge)
+   const zScale=k+(.085-k)*clamp((min(d,T.gap-d)-edge)/450,0,1)
+   return [px,rwy+(center-v)*zScale]
+  }
   const ocean=b.createLinearGradient(0,0,1100,350)
   ocean.addColorStop(0,'#15455a');ocean.addColorStop(.65,'#0a2032');ocean.addColorStop(1,'#163346')
   b.fillStyle=ocean;b.fillRect(0,0,1100,350)
@@ -386,20 +423,28 @@ const Dispatch=(()=>{
    }else{
     block(-1500,-2934,3000,3112,'#486679')
     block(-1500,509,3000,6000,'#3b715c')
-    block(1430,4060,240,46,'#99b4ad')
+    block(1430,4060,340,46,'#99b4ad')
+    // Include the raceway and the club on the same land as their GPS roads.
+    if(typeof Peninsula!=='undefined'){
+     block(-3750,509,2250,3001,'#366454')
+     b.fillStyle='#548459';b.fillRect(-3750,509,2250,443)
+     b.strokeStyle='#f2deb5';b.lineWidth=43;b.beginPath()
+     for(const [X,Z] of Peninsula.main)b.lineTo(X,Z)
+     b.stroke()
+    }
    }
    block(X-2350,T.Z-2100,4700,4305,'#416476')
    if(!locked){
     b.strokeStyle='#c0ded27f';b.lineWidth=23;b.beginPath()
     for(let [a,d] of edges){
-     if(+(a[0]>T.U-2400)!==i)continue
+     if(+(a[0]>(T.P+T.U)/2)!==i)continue
      if(i&&a[0]>X+4770&&a[1]<T.Z-2510)continue
      b.moveTo(...a);b.lineTo(...d)
     }
     b.stroke()
     for(let [v,len] of A.runways){
-     b.fillStyle=v===(plane?.center??T.Z)-T.Z?'#ffd076':'#b6ccd7'
-     b.fillRect(X-len*.5,T.Z+v,len,100)
+     b.fillStyle=v===center-T.Z?'#ffd076':'#b6ccd7'
+     b.fillRect(X-len*.5,T.Z+v-50,len,100)
     }
     for(let place of highlights){
      if(place.i!==i||!['Fleet','Service','Resort','Racing','Cargo'].includes(place.type))continue
@@ -413,36 +458,39 @@ const Dispatch=(()=>{
   }
   b.strokeStyle='#ffbd5d';b.lineWidth=2.8;b.setLineDash([9,9]);b.beginPath()
   const via=plane?.via??airway,from=plane?.from??s.island
-  const lineAt=t=>[229+618*t,r-A.deviation((from?1-t:t)*T.gap,via)*.0156]
-  b.moveTo(229,r)
+  const lineAt=t=>projected(T.P+t*T.gap,center+A.deviation((from?1-t:t)*T.gap,via))
+  b.moveTo(229,rwy)
   for(let j=1;j<=72;j++)b.lineTo(...lineAt(j/72))
   b.stroke();b.setLineDash([])
-  for(let t of [4400/T.gap,(4400+(T.gap-18000)*.5)/T.gap,1-13600/T.gap]){
+  for(let t of A.fixes.map(d=>d/T.gap)){
    const [u,v]=lineAt(from?1-t:t)
    dot(u,v,5.5,'#ffcc80');dot(u,v,2.8,'#102e40')
   }
   for(let u of [229,847]){
-   dot(u,r,9,'#f3c675');dot(u,r,5,'#142835')
+   dot(u,rwy,9,'#f3c675');dot(u,rwy,5,'#142835')
   }
-  label('PACIFICA',159,30,22,'#daf6fb');label('PCA',227,93,16,'#fff')
+  label('PACIFICA',159,30,22,'#daf6fb');label('PCA',227,rwy-20,16,'#fff')
   label(s.unlocked?'AURELIA':'AURELIA  /  LOCKED',932,261,21,'#daf6fb')
-  if(s.unlocked)label('AUR',847,93,16,'#fff')
+  if(s.unlocked)label('AUR',847,rwy-20,16,'#fff')
   else{
    b.lineWidth=5;b.strokeStyle='#dfe7ef';b.beginPath();b.arc(931,101,12,PI,2*PI);b.stroke()
    b.fillStyle='#dfe7ef';b.fillRect(913,101,36,29)
    dot(931,114,4,'#14273c')
   }
-  label((A.routeLength(via)/T.mile).toFixed(2)+' MI',541,via?36:81,30,'#ffcf85')
-  label(A.routes[via].toUpperCase()+'   /   '+(A.routeLength(via)/1000).toFixed(2)+' KM',541,via?219:156,17,'#dee7ee')
-  const transit=plane&&x>T.P&&x<T.U
-  const u=transit?229+(x-T.P)*618/T.gap:t(!s.island)+(x-T.field(s.island))*k
-  const v=transit?r+(plane.center-z)*.0156:r+(T.Z-z)*k
+  label((A.routeLength(via)/T.mile).toFixed(2)+' MI',541,36,30,'#ffcf85')
+  label(A.routes[via].toUpperCase()+'   /   '+(A.routeLength(via)/1000).toFixed(2)+' KM',541,219,17,'#dee7ee')
+  const [u,v]=projected(x,z)
   if(!endless){
-   b.save();b.translate(clamp(u,16,1084),clamp(v,16,334));b.rotate(yaw);dot(0,0,18,'#072537c9')
-   b.beginPath();b.moveTo(0,-16);b.lineTo(10,11);b.lineTo(0,6);b.lineTo(-10,11);b.closePath();b.fillStyle='#65f7da';b.fill();b.restore()
+   b.save();b.translate(clamp(u,16,1084),clamp(v,16,334));b.rotate(yaw);dot(0,0,19,'#072537e6')
+   if(plane){
+    b.fillStyle='#75ffdf';b.beginPath()
+    for(const [px,py] of [[0,-17],[2,-12],[2,-4],[16,4],[16,7],[2,3],[2,11],[7,14],[7,16],[0,14],[-7,16],[-7,14],[-2,11],[-2,3],[-16,7],[-16,4],[-2,-4],[-2,-12]])b.lineTo(px,py)
+    b.closePath();b.fill()
+   }else{
+   b.beginPath();b.moveTo(0,-16);b.lineTo(10,11);b.lineTo(0,6);b.lineTo(-10,11);b.closePath();b.fillStyle='#65f7da';b.fill()}b.restore()
   }
   label(plane?A.runwayName(plane.lane,plane.from)+'   /   '+plane.phase.toUpperCase():s.unlocked?'BOTH ISLANDS OPEN':'FIRST LANDING REQUIRED',541,260,21,'#7ee0cb')
-  label(plane?miles(abs(plane.remaining))+' to '+T.code(1-plane.from):'Airport areas enlarged',541,292,17,'#b7ccda')
+  label(plane?miles(abs(plane.remaining))+' to '+T.code(1-plane.from)+' reference':'Schematic · '+T.gap/T.mile+' miles between airport centers',541,292,17,'#b7ccda')
  }
 
  function render(){
@@ -528,6 +576,7 @@ const Dispatch=(()=>{
   if(s.leases&&!trial&&d>0)for(const id in s.leases)s.leases[id].left=max(0,s.leases[id].left-dt)
   if(s.expenses&&!trial){
    s.fuel[s.car]=max(0,fuel()-d/(s.car===17?300000:480000)*(1+abs(longAcc)*.14+speed*speed*.00028))
+   if(hit&&!s.free)quoteImpact(hit)
    s.wear[s.car]=min(1,wear()+hit+d/1300000)
   }
   if(j){
@@ -561,15 +610,15 @@ const Dispatch=(()=>{
  let inputs={},flightPointer=null,flightNotice='',callTimer=0,atc=0,lastAltitude=0,voice=true,axes=[0,1,2],look=0
  function say(text){
   flightNotice=text;callTimer=6
-  if(voice&&!mute&&typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'){
-   try{const m=new SpeechSynthesisUtterance(text);m.rate=1.17;m.volume=.46*volume;speechSynthesis.cancel();speechSynthesis.speak(m)}catch{}
+  if(voice&&!mute&&mixLevels.navigation>0&&typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'){
+   try{const m=new SpeechSynthesisUtterance(text);m.rate=1.17;m.volume=.46*volume*mixLevels.navigation;speechSynthesis.cancel();speechSynthesis.speak(m)}catch{}
   }
  }
 
  const gates=[18,20,25,25,30,20,20,20,25,20]
  let lane=0,longTaxi=true,airway=0
  function loadPlan(m){
-  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,172,516,774,516,1118,14620,15500,28400,28500,41400][m.id]):0
+  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,172,516,774,516,1118,14620,15500,28400,28500,41400,52600,27100,14800][m.id]):0
   const label=contract===2?payload+' kg cargo':payload?max(1,floor(payload/86))+' passengers':contract===8?'Ferry flight · empty cabin':'Pilot only'
   return {payload,label}
  }
@@ -592,21 +641,22 @@ const Dispatch=(()=>{
   b.fillStyle='#89a3ae'
   for(let j=-2;j<=2;j++)b.fillRect(480*j-194,295,382,192)
   for(let i=0;i<4;i++){
-   const [v,d]=A.runways[i]
-   b.fillStyle='#6e9d9a';b.fillRect(-d/2,v+126,d,38)
+   const [v,d,width]=A.runways[i],parallel=v?108:68
+   b.fillStyle='#6e9d9a';b.fillRect(-d/2,v+parallel-12.5,d,25)
    if(longTaxi)for(let q of [-1,1]){
     b.strokeStyle=lane===i&&q===(s.island?1:-1)?'#44ffd4':'#649099'
     b.lineWidth=26;b.beginPath();b.moveTo(q*(d/2-465),v-108)
     for(let j=0;j<=18;j++)b.lineTo(q*(d/2+54*sin(PI*j/18)),v-54-54*cos(PI*j/18))
     b.stroke()
    }
-   for(let k=-2;k<=2;k++)b.fillRect(k*(d/4-40),v,17,140)
-   b.fillStyle=lane===i?'#ffbf5d':'#e1e9f9';b.fillRect(-d/2,v-56,d,112)
+   for(let k=-2;k<=2;k++)b.fillRect(k*(d/4-40)-12,v,24,parallel)
+   b.fillStyle=lane===i?'#ffbf5d':'#e1e9f9';b.fillRect(-d/2,v-width/2,d,width)
    b.save();b.translate((s.island?1:-1)*2640,v);b.scale(1/.112,-1/.052)
    b.font='bold 22px Inter';b.textAlign='center';b.fillText(A.runwayName(i,s.island),0,7)
    b.restore()
   }
   const player=plane&&abs(x-T.field(plane.from))<2400,approach=plane&&abs(plane.remaining)<2400
+  if(plane&&!player&&!approach){b.setTransform(1,0,0,1,0,0);return}
   b.save();b.translate(player?x-T.field(plane.from):approach?x-T.field(1-plane.from):(s.island?1:-1)*(A.runways[lane][1]*.5+(longTaxi?-465:80)),player||approach?z-T.Z:A.runways[lane][0]-(longTaxi?108:0))
   b.scale(1/.112,-1/.052);b.rotate(plane?plane.yaw-PI/2:s.island!==+longTaxi?PI:0)
   b.beginPath();b.moveTo(12,0);b.lineTo(-10,10);b.lineTo(-6,0);b.lineTo(-10,-10);b.closePath()
@@ -616,7 +666,7 @@ const Dispatch=(()=>{
  function checklist(p){
   const step=(text,done)=>'<li class="'+(done?'mint':'')+'">'+(done?'✓  ':'○  ')+text+'</li>'
   return card(row(contracts[contract],'RWY '+A.runwayName(p.lane,p.from))+
-   '<ul class="checklist">'+step('Electrical power and engine',p.battery&&p.engine)+step('Tower clearance',atc)+step('Taxi and rotate',p.airborne)+step('Climb through 400 ft',p.maxAlt>=122)+step('Reach the destination approach',p.remaining<5500)+step('Configure landing gear and flaps',p.gear&&p.flaps>0&&p.remaining<6800)+step('Land and brake',p.secured)+'</ul>'+
+   '<ul class="checklist">'+step('Electrical power and engine',p.battery&&p.engine)+step('Tower clearance',atc)+step('Taxi and rotate',p.airborne)+step('Climb through 400 ft',p.maxAlt>=122)+step('Reach the destination approach',p.airborne&&p.rangeToAim<2150)+step('Configure landing gear and flaps',p.airborne&&p.gearDown>.975&&p.flapTravel>0&&p.rangeToAim<2150)+step('Land and brake',p.secured)+'</ul>'+
    stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★']]))
  }
 
@@ -651,7 +701,7 @@ const Dispatch=(()=>{
      board(m.id)
     },'sunButton',!eligible||!ready),owns&&!s.free&&m.id!==0?button('Sell',()=>{s.cash+=price*.65;s.planes=s.planes.filter(v=>v!==m.id);persist();render()}):''))
   }).join('')
-  return row(title,'39 statute miles')+info(ready?'Parked at the flight line. Choose a contract and board.':'Park inside the gold flight school marker to board. Finish road jobs and return any rental first.')+
+  return row(title,T.gap/T.mile+' statute miles')+info(ready?'Parked at the flight line. Choose a contract and board.':'Park inside the gold flight school marker to board. Finish road jobs and return any rental first.')+
    actions(button('Drive to airport · '+miles(near(here())),()=>{navigate(here());close()},'seaButton',!!s.job||endless))+
    card('<h3>Flight plan</h3>'+info('Training unlocks at level 18. Depart and climb through 400 feet to qualify. Land and stop on the other island to unlock it.')+
    '<select id="fContract" aria-label="Flight contract">'+contracts.map((n,i)=>`<option value="${i}" ${i===contract?'selected':''} ${level()<gates[i]?'disabled':''}>${n}</option>`).join('')+'</select>'+
@@ -671,11 +721,12 @@ const Dispatch=(()=>{
   return card(row('Flight audio',A.types[p.id].name)+
    actions(button(mute?'Enable sound':'Mute sound',()=>{setSound(mute);render()}))+
    fader('volume','Master',volume)+fader('motor','This aircraft',mixLevels.motor)+
-   fader('road','Wind and runway',mixLevels.road)+fader('weather','Rain',mixLevels.weather)+
-   fader('effects','Warning tones and hydraulics',mixLevels.effects))
+   fader('aircraft','All aircraft engines',mixLevels.aircraft)+fader('cockpit','Cockpit & hydraulics',mixLevels.cockpit)+
+   fader('navigation','Tower radio',mixLevels.navigation)+fader('road','Runway',mixLevels.road)+
+   fader('wind','Wind',mixLevels.wind)+fader('weather','Rain',mixLevels.weather))
  }
  function setupControls(){
-  if(plane)for(const id of ['volume','motor','weather','road','effects']){
+  if(plane)for(const id of ['volume','motor','aircraft','cockpit','navigation','weather','road','wind']){
    const fader=$('air_'+id)
    if(fader)fader.oninput=()=>{
     const slider=$(id+'Amt')
@@ -706,9 +757,17 @@ const Dispatch=(()=>{
   if(contract===6)changeSky(6)
   if(contract===7)changeSky(4)
   persist();online=false;offer=null;clearNav();inputs={};atc=0;lastAltitude=0;look=0
+  AirModels.load(id)
   plane=A.start(id,s.island,cold,lane);if(longTaxi)A.apron(plane);plane.via=airway;plane.mode=airMode;plane.training=contract===0
   plane.payload=loadPlan(A.types[id]).payload
   attachFader('motor','mix.aircraft.'+id,100);updateMixer()
+  // Flight can be the first interaction for someone who has yet to drive.
+  unlockAudio()
+  fieldAudio?.clear()
+  if(ac){
+   motorSound(vehicle,0,0,0,1,0,0,0,false)
+   for(const g of [cityBed,shoreGain,gritGain,rubberGain,hornGain,echoGain,...passers.map(a=>a.g)])g.gain.setTargetAtTime(0,ac.currentTime,.017)
+  }
   plane.camera=cold?0:1;cam=0;x=plane.x;z=plane.z;yaw=angle=plane.yaw;speed=lat=omega=0
   $('airStrip').hidden=false;$('airKeys').hidden=false;work.hidden=true
   document.body.classList.add('pilot');close();resize()
@@ -717,13 +776,13 @@ const Dispatch=(()=>{
  function complete(){
   const p=plane
   s.airMiles+=p.distance/T.mile;s.planeFuel[p.id]=p.fuel
-  if(p.training&&!p.failed&&p.landed!==p.from&&p.distance>T.gap*.95&&p.maxAlt>=122&&atc&&!s.free){
+  if(p.training&&!p.failed&&p.landed!==p.from&&p.airborne&&p.secured&&p.landed===1-p.from&&p.maxAlt>=122&&atc&&!s.free){
    s.trained=true;s.xp=max(s.xp,1900);p.passed=true
   }
   if(p.failed){
    const cost=min(s.cash,s.insurance?125:575);if(s.expenses)T.spend(s,cost)
    say('Flight ended. Recover at departure.')
-  }else if(p.landed!==p.from&&p.distance>60000&&(s.free||s.trained)){
+  }else if(p.landed!==p.from&&p.airborne&&p.secured&&p.landed===1-p.from&&(s.free||s.trained)){
    s.island=p.landed;s.unlocked=true;s.position=[here().x,here().z,s.island?PI/2:-PI/2]
    const m=A.types[p.id],landing=clamp(5-max(0,p.impact-1)*.74-p.damage,1,5)
    let grade=clamp((p.comfort+landing)*.5-(m.tank-p.fuel)/m.tank*.4,1,5)
@@ -746,10 +805,10 @@ const Dispatch=(()=>{
   else if(k==='start'){if(!p.battery)return say('Switch on battery');p.engine=!p.engine;if(!p.engine)p.ap=false}
   else if(k==='autopilot'){if(!p.engine)return say('Start engines first');p.ap=!p.ap;say(p.ap?'Autopilot engaged':'Pilot in control')}
   else if(k==='brake'){p.brake=!p.brake;if(!p.brake&&!atc)command('radio')}
-  else if(k==='gear'){if(p.ground||p.id===0)return say('Gear locked');p.gear=!p.gear;if(ac&&!mute)noiseHit(260,.32,.17)}
+  else if(k==='gear'){if(p.ground||p.id===0)return say('Gear locked');p.gear=!p.gear;if(ac&&!mute)noiseHit(260,.32,.17,.017,'cockpit')}
   else if(k==='camera'){p.camera=(p.camera+1)%8;p.flyby=null;look=0;flash(['Cockpit','Chase','Passenger window','Wing','Nose','Landing gear','Flyby','Free look'][p.camera])}
   else if(k==='radio'){
-   atc++;say(p.taxi?'Ground. Taxi via Bravo. Follow the green lights.':p.ground?'Tower. Cleared for takeoff runway '+A.runwayName(p.lane,p.from):p.remaining<12000?'Cleared to land. Winds '+round(p.wind*1.94)+' knots.':'Proceed direct '+T.code(1-p.from)+'. Report final.')
+   atc++;say(p.taxi?'Ground. Taxi via Bravo. Follow the green lights.':p.ground?'Tower. Cleared for takeoff runway '+A.runwayName(p.lane,p.from):p.rangeToAim<2150?'Cleared to land. Winds '+round(p.wind*1.94)+' knots.':'Proceed direct '+T.code(1-p.from)+'. Report final.')
   }else if(k==='flaps'){p.flaps=(p.flaps+1)%3}
   else if(k==='reverse'&&p.ground)p.reverse=!p.reverse
   else if(['lights','nav','autoSpeed','spoilers'].includes(k))p[k]=!p[k]
@@ -772,22 +831,24 @@ const Dispatch=(()=>{
    say('Tower. Follow the bend. Cleared for takeoff runway '+A.runwayName(p.lane,p.from))
   }
   if(p.taxiStep===2&&!p.aligned){p.aligned=true;say('On centerline. Rotate at '+round(p.vr*1.944)+' knots.')}
-  if(!p.ground&&p.remaining<10000&&!p.cleared){p.cleared=true;command('radio')}
+  if(!p.ground&&p.rangeToAim<1950&&!p.cleared){p.cleared=true;command('radio')}
   if(p.airborne&&p.alt>=122&&!p.climbChecked&&p.training){p.climbChecked=true;say('Climb complete. Land at destination to qualify.')}
   if(p.airborne&&p.vy<0)for(let alt of [500,100,50,20,10])if(v*3.28084>=alt&&p.alt*3.28084<alt)say(''+alt)
-  if(!was&&p.ground&&ac&&!mute)noiseHit(125,.33,.25,.006)
+  if(!was&&p.ground&&ac&&!mute)noiseHit(125,.33,.25,.006,'road')
   if(p.secured||p.failed)complete()
  }
  let joystick=null
  function flightAudio(){
   if(!ac||!mixNodes.motor||!bus||!airGain)return
   if(!hitBuffer)return
-  if(!airNoise)airNoise=aircraftSound(ac,mixNodes.motor,mixNodes.effects,hitBuffer)
+  if(!airNoise)airNoise=aircraftSound(ac,aircraftTrim,mixNodes.cockpit,hitBuffer)
   const p=plane,t=ac.currentTime,m=A.types[p.id],audible=!mute&&!paused
   const speed=hypot(p.vx,p.vz)
-  airNoise.update(p,m,audible)
+  const spatial=airNoise.update(p,m,audible)
+  if(audible&&spatial)fieldAudio?.flight(p,m,spatial,rain?downpour:0)
+  else fieldAudio?.clear()
   if((p.gearDown===0||p.gearDown===1)&&p.lastDown!=null&&p.lastDown!==p.gearDown)
-   noiseHit(225,.154,.19,.006,'effects')
+   noiseHit(225,.154,.19,.006,'cockpit')
   p.lastDown=p.gearDown
   bus.gain.setTargetAtTime(audible?volume:0,t,.035)
   cabinFilter.frequency.setTargetAtTime(p.camera===0||p.camera===2?1950:13000,t,.09)
@@ -796,14 +857,14 @@ const Dispatch=(()=>{
   windGain.gain.setTargetAtTime(audible?min(.18,speed*.0008)+(p.reverse?.19:0):0,t,.05)
   const warn=p.stall||p.overspeed
   if(warn&&audible&&p.elapsed>=(p.chime||0)){
-   const o=soundPair(p.stall?720:1020,mixNodes.effects,'sine')
-   const tone=ac.createGain();o.disconnect();o.connect(tone);tone.connect(mixNodes.effects)
+   const o=soundPair(p.stall?720:1020,mixNodes.cockpit,'sine')
+   const tone=ac.createGain();o.disconnect();o.connect(tone);tone.connect(mixNodes.cockpit)
    tone.gain.value=.022;tone.gain.exponentialRampToValueAtTime(.0001,t+.19);o.stop(t+.2);p.chime=p.elapsed+.56
   }
-  airGain.gain.setTargetAtTime(mute||paused?0:min(.13,p.ias*.0007),t,.07)
+  airGain.gain.setTargetAtTime(0,t,.07)
  }
  function muteFlight(){
-  airNoise?.stop()
+  airNoise?.stop();fieldAudio?.clear()
   if(airGain)airGain.gain.setTargetAtTime(0,ac.currentTime,.03)
  }
 
@@ -864,22 +925,27 @@ const Dispatch=(()=>{
   ctx.save();ctx.translate(s*112,min(h-s*160,h*.58));ctx.scale(s,s)
   ctx.beginPath();ctx.arc(0,0,75,0,tau);ctx.fillStyle='#071725dd';ctx.fill();ctx.clip()
   const X=T.field(p.remaining<T.gap/2?1-p.from:p.from),off=X-x
-  const range=abs(off)<3700?3200:abs(off)<12000?13000:34000
+  const range=clamp(abs(off)+800,3200,T.gap)
   ctx.strokeStyle='#a3bcd56b';ctx.lineWidth=1
   for(const r of [34,67]){ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke()}
   ctx.save();ctx.rotate(-p.yaw)
   ctx.fillStyle='#c2d9f3';ctx.font='bold 11px Inter';ctx.fillText('N',-4,-59)
   const k=65/range
-  ctx.translate(off*k,(z-T.Z)*k)
-  ctx.fillStyle='#4a726c';ctx.fillRect(-2350*k,-2205*k,4700*k,4305*k)
-  for(const [v,l] of A.runways){
-   ctx.fillStyle=v+T.Z!==p.center?'#a1bdc7':'#fbce82';ctx.fillRect(-l/2*k,-v*k-1,l*k,2.3)
-   if(range<4000){ctx.fillStyle='#81c8ce';ctx.fillRect(-l/2*k,-(v+108)*k,l*k,.82)}
+  // Both islands can fit in the same display on this short route.
+  // Keep both runway sets in view as the nearest airfield changes.
+  for(const field of [T.P,T.U]){
+   ctx.save();ctx.translate((field-x)*k,(z-T.Z)*k)
+   ctx.fillStyle='#4a726c';ctx.fillRect(-2350*k,-2205*k,4700*k,4305*k)
+   for(const [v,l] of A.runways){
+    ctx.fillStyle=v+T.Z!==p.center?'#a1bdc7':'#fbce82';ctx.fillRect(-l/2*k,-v*k-1,l*k,2.3)
+    if(range<4000){ctx.fillStyle='#81c8ce';ctx.fillRect(-l/2*k,-(v+(v?108:68))*k-.41,l*k,.82)}
+   }
+   ctx.restore()
   }
   ctx.setLineDash([6,3]);ctx.beginPath()
   for(let j=-1;j<=49;j++){
    const d=T.gap*j/48
-   ctx.lineTo((T.field(p.from)+p.sign*d-X)*k,(T.Z-p.center-A.deviation(d,p.via))*k)
+   ctx.lineTo((T.field(p.from)+p.sign*d-x)*k,(z-p.center-A.deviation(d,p.via))*k)
   }
   ctx.strokeStyle='#f997fd';ctx.stroke()
   ctx.restore();ctx.fillStyle='#ffcf81';ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(7,8);ctx.lineTo(0,5);ctx.lineTo(-7,8);ctx.fill()
@@ -1004,7 +1070,7 @@ const Dispatch=(()=>{
    line(u+cmd,v-16,u+cmd,v+17,pink,1.75)
    line(u-17,v-clamp(p.q*76,-26,26),u+17,v-clamp(p.q*76,-26,26),pink,1.75)
   }
-  if(p.rangeToAim>0&&p.rangeToAim<16000&&!p.ground){
+  if(p.rangeToAim>0&&p.rangeToAim<4000&&!p.ground){
    const y=v+clamp(p.glide/max(9,p.rangeToAim*.012),-1,1)*42
    const r=u+clamp(p.crossTrack/max(20,p.rangeToAim*.009),-1,1)*57
    for(let n=-2;n<=2;n++){
@@ -1038,7 +1104,7 @@ const Dispatch=(()=>{
   text(String(hdg).padStart(3,'0')+'°',u,-15,mint,14)
   // Heading-up navigation display zooms into the actual taxiway at the
   // stand and switches to the localizer scale on approach.
-  const range=p.taxi?239:p.ground?1440:p.remaining<7800?6200:35500
+  const range=p.taxi?239:p.ground?1440:clamp(abs(p.remaining)*.8,2400,T.gap)
   ctx.save();ctx.translate(99,-82)
   ctx.beginPath();ctx.arc(0,0,58,0,tau);ctx.clip()
   circle(0,0,57,'#628093',1.55);circle(0,0,29,'#375265',1)
@@ -1049,7 +1115,7 @@ const Dispatch=(()=>{
   }
   text('N',0,-42,ink,10)
   const ratio=52/range
-  let cx=(T.field(p.remaining<T.gap/2?1-p.from:p.from)-p.x)*ratio,cy=(p.z-p.center)*ratio
+  const cx=(T.field(p.from)-p.x)*ratio,cy=(p.z-p.center)*ratio
   ctx.translate(cx,cy)
   if(p.taxi){
    let start=-p.sign*p.length*.5*ratio
@@ -1067,10 +1133,10 @@ const Dispatch=(()=>{
    ctx.beginPath()
    for(let j=-1;j<=49;j++){
     const d=T.gap*j/48
-    ctx.lineTo((T.field(p.from)+p.sign*d-T.field(p.remaining<T.gap/2?1-p.from:p.from))*ratio,-A.deviation(d,p.via)*ratio)
+    ctx.lineTo(p.sign*d*ratio,-A.deviation(d,p.via)*ratio)
    }
    ctx.strokeStyle=pink;ctx.lineWidth=1.6;ctx.stroke()
-   line(-p.length*.5*ratio,0,p.length*.5*ratio,0,cyan,3)
+   for(const u of [0,p.sign*T.gap])line((u-p.length*.5)*ratio,0,(u+p.length*.5)*ratio,0,cyan,3)
   }
   ctx.restore()
   text('▲',99,-76,ref,19)
@@ -1270,13 +1336,13 @@ const Dispatch=(()=>{
    }
    b.strokeStyle='#84979c';b.lineWidth=max(1.1/scale,13);b.beginPath()
    for(const [a,d] of edges){
-    if(a[0]<=1200||(a[0]>T.U-2400)!==!!s.island)continue
+    if(a[0]<=1200||(a[0]>(T.P+T.U)/2)!==!!s.island)continue
     if(!full&&(min(a[0],d[0])>x+220||max(a[0],d[0])<x-220||min(a[1],d[1])>z+220||max(a[1],d[1])<z-220))continue
     b.moveTo(...a);b.lineTo(...d)
    }
    b.stroke()
-   for(let [v,len] of A.runways){
-    b.fillStyle='#0b1422';b.fillRect(X-len*.5,V+v,len,60)
+   for(let [v,len,width] of A.runways){
+    b.fillStyle='#0b1422';b.fillRect(X-len*.5,V+v-width/2,len,width)
     b.fillStyle='#ffda75';b.fillRect(X-len*.5,V+v-4,len,8)
     if(full&&scale>.12||plane&&scale>.08){
      b.strokeStyle='#8da2a6';b.lineWidth=25
@@ -1285,8 +1351,8 @@ const Dispatch=(()=>{
       for(let n=0;n<=20;n++)b.lineTo(X+q*(len/2+54*sin(n*PI/20)),V+v-54-54*cos(n*PI/20))
       b.stroke()
      }
-     b.fillStyle='#759cb6';b.fillRect(X-len*.5,V+v+101,len,14)
-     for(let k=-2;k<=2;k++)b.fillRect(X+k*(len/4-40),V+v,11,112)
+     b.fillStyle='#759cb6';b.fillRect(X-len*.5,V+v+(v?108:68)-7,len,14)
+     for(let k=-2;k<=2;k++)b.fillRect(X+k*(len/4-40)-12,V+v,24,v?108:68)
     }
    }
    b.fillStyle='#76919e';for(let k=-2;k<=2;k++)b.fillRect(X+480*k-160,V+310,320,110)
@@ -1324,7 +1390,7 @@ const Dispatch=(()=>{
   if(!started||s.free)return
   const win=!r.mode&&r.place===1
   T.award(s,r.c.name,win?1250:430,80)
-  if(win&&!s.series.includes(r.c.name)){
+  if(win&&!r.c.meridian&&!s.series.includes(r.c.name)){
    s.series.push(r.c.name)
    if(courses.every(c=>s.series.includes(c.name))){
     s.cash+=25000;s.earn+=25000

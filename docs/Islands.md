@@ -4,7 +4,7 @@
 
 ## Try a flight first
 
-Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. The Meridian 7 takes about eight minutes at normal simulation speed on the default assisted route. The Piperfin trainer takes about 22 minutes.
+Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. Pacifica and Aurelia are 5.00 statute miles apart between airport reference points. Allow about 3 min 20 s for a direct assisted Meridian 7 flight or 5 min 46 s in the Piperfin trainer. The aircraft starts away from the reference point and the taxi route adds distance.
 
 For a full departure use **Taxi from apron**. Follow the yellow centerline for 465 m and trace the green lights around the bend. The **Start at runway** option skips the apron. Select Direct, North Passage or South Passage. Both coastal routes curve back onto the instrument approach. The Flight chart and the World map follow the active route.
 
@@ -57,11 +57,11 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | Check | What it exercises |
 | --- | --- |
 | `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
-| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 44 flights, including taxi and approach errors |
+| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 56 flights, including taxi and approach errors |
 | `node tests/journey.js --drive --campus` | Causeway heights, driving into ten charging bays and completing all four shuttle circuits from staged starting positions |
 | `node tests/journey.js --pilot-audio` | Packaged sound output, muting, unmuting and aircraft-specific level persistence |
 | `node tests/terrain.js` | Worker and fallback geometry equivalence for 880 populated blocks and transfer to the WebAssembly geometry buffer |
-| `node tests/flight-sound.js` | Offline audio for 11 aircraft, flyby Doppler, mute and peak levels |
+| `node tests/flight-sound.js` | Offline audio for 14 aircraft, flyby Doppler, mute and peak levels |
 | `SCENES=/tmp node tests/journey.js --fleet` | Samples four additional views on a trainer, business jet and jumbo airliner |
 | `node tests/journey.js --drive` | The built HTML, real road physics via a scripted driver, autopilot, the career interface and local saves |
 | `SCENES=/tmp node tests/journey.js --drive` | Adds sampled software-renderer images and the median of four warm redraws per scene |
@@ -72,4 +72,4 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 
 The integration tests require Node with linkedom and @napi-rs/canvas. The audio renders use node-web-audio-api and web-audio-engine. The driving test uses a seeded accelerated career, traffic off, scripted steering and pedals, sampled scenery and the complete 120 Hz flight simulation. It does not render every frame. Additional staged tests position the vehicle at commercial stops and exercise trailer hitching, backing, doors, fleet assignment and a simulated import file picker.
 
-The two airport reference points are 62,764.416 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. At a distance, neighborhoods use simplified meshes derived from the same block positions. A worker builds these meshes ahead of the approach when supported. The closest moving meshes use local camera coordinates to reduce floating-point jitter. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.
+The two airport reference points are 8,046.72 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. At a distance, neighborhoods use simplified meshes derived from the same block positions. A worker builds these meshes ahead of the approach when supported. The closest moving meshes use local camera coordinates to reduce floating-point jitter. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.

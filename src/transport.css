@@ -120,3 +120,46 @@ body.pilot #hint,body.pilot #flash:empty,body.pilot #rpm,body.pilot #driver{disp
 #offerMap{width:100%;border-radius:12px;display:block;margin:12px 0;border:1px solid #ffffff1a}
 #dispatch #fieldPlan{display:block;width:100%;border-radius:13px;margin:12px 0}#dispatch .checklist{list-style:none;margin:12px 0 0;padding:0;line-height:1.9;color:#acbdce;font-size:12px}
 #flightHUD{pointer-events:none;position:fixed;inset:0;width:100%;height:100%;display:none}body.pilot #flightHUD{display:block}body.pilot #dispatch .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* In-engine Pacifica postcard, rendered with tests/postcards.js. */
+#dispatch.front{--saffron:#ffc275;isolation:isolate;background:
+ linear-gradient(90deg,#090e1aef 0%,#12101bca 22%,#1716231a 54%,transparent 66%),
+ linear-gradient(0deg,#07081591,transparent 24%),
+ #20181b url("data:image/webp;base64,@src/pacifica.webp") center 58%/cover no-repeat;
+ padding:0 6.45vw;color:white}
+#dispatch.front .intro{padding:6vh 0;max-width:40vw;width:415px}
+#dispatch.front .intro h1{font-size:clamp(76px,min(9vw,17vh),156px);line-height:.97;letter-spacing:-.026em;text-shadow:0 1px 15px #100b1220}
+#dispatch.front .intro h1 i{font:800 clamp(13px,1.32vw,20px) Inter,Arial;letter-spacing:.39em;margin:6px 0 0 5px}
+#dispatch.front .intro .islands{display:flex;align-items:center;gap:13px;font-size:11px;font-weight:700;color:#ffebd8;letter-spacing:.15em;text-transform:uppercase;margin:0 0 2.7vh 3px}
+.islands svg{width:46px;height:36px;transform:skewX(-6deg)}
+#dispatch.front .intro .menu{margin:5.1vh 0 1.6vh 4px;gap:10px;width:min(315px,100%)}
+#dispatch.front .intro button{align-items:center;min-height:50px;padding:14px 18px 14px 20px;font-size:15px;line-height:1;border-radius:13px;transition:background .16s,transform .16s}
+#dispatch.front .menu button{background:#0f1527b8;border-color:#ffffff35;box-shadow:0 3px 8px #080d1717}
+#dispatch.front .menu button span{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:#c7d0da}
+#dispatch.front .menu .sunButton{min-height:59px;color:#241308;background:linear-gradient(118deg,#ffb04f,#ffcf80);font-size:18px;box-shadow:0 9px 21px #e0630e1e}
+#dispatch.front .menu .sunButton span{font-size:24px;line-height:.7;color:inherit;font-weight:500}
+#dispatch.front .menu button:enabled:hover{transform:translateX(5px);border-color:#fff}
+#dispatch.front .intro>button{border:0;padding:10px 6px;background:none;backdrop-filter:none;font-size:13px;color:#f2e4d7;min-height:36px}
+#dispatch.front .intro>button:hover{text-decoration:underline}
+#dispatch.front .caption{position:absolute;bottom:4vh;right:3.5vw;font:600 11px/1.6 Inter,sans-serif;letter-spacing:.13em;color:white;text-align:right;text-shadow:0 2px 4px #161017}
+#dispatch.front .caption small{display:block;color:#ffd296;font-size:10px}
+@media (max-aspect-ratio:1/1){
+ #dispatch.front{background-position:65% 60%;padding:0 6vw;align-items:stretch}
+ #dispatch.front .intro{padding:max(5vh,env(safe-area-inset-top)) 0 max(3vh,env(safe-area-inset-bottom));margin:0;max-width:100%;width:100%;display:flex;flex-direction:column}
+ #dispatch.front .intro h1{font-size:min(20vw,11.5vh)}
+ #dispatch.front .intro .menu{margin:auto 0 0;width:100%;display:grid;grid-template-columns:1fr 1fr}
+ #dispatch.front .intro .sunButton{grid-column:1/-1;min-height:50px}
+ #dispatch.front .menu button:not(.sunButton){min-height:49px;font-size:13px;padding:10px;flex-direction:column;gap:6px}
+ #dispatch.front .intro>button{align-self:center}
+ #dispatch.front .caption{display:none}
+ #dispatch.front:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#090e1ab8,transparent 44%,transparent 61%,#070d1dde)}
+}
+@media (max-height:580px) and (min-aspect-ratio:1/1){
+ #dispatch.front .intro{padding:12px 0;max-width:42vw}
+ #dispatch.front .intro h1{font-size:clamp(50px,16vh,88px)}
+ #dispatch.front .intro h1 i{font-size:11px;margin-top:3px}
+ #dispatch.front .intro .islands{display:none}
+ #dispatch.front .intro .menu{margin:4vh 0 1vh 0;gap:6px;width:min(284px,100%)}
+ #dispatch.front .intro .menu button{min-height:36px;padding:11px 14px;font-size:13px}
+ #dispatch.front .intro>button{min-height:26px;font-size:11px}
+}

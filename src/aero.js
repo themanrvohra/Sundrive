@@ -15,24 +15,30 @@ const Aviation=(()=>{
  ['Vantage 8','Airliner',73500,127,35.9,39.5,256000,237,.020,18400,1.12,6400000],
  ['Cascade 77','Wide body',268000,427,65,73.8,904000,245,.019,96000,3.55,9800000],
  ['Horizon 35','Long haul',236000,443,64.7,66.8,768000,254,.018,93000,3.2,12000000],
- ['Regent 47','Jumbo',368000,541,68,75,1140000,246,.021,140000,5.3,16400000]
+ ['Regent 47','Jumbo',368000,541,68,75,1140000,246,.021,140000,5.3,16400000],
+ ['Atlas 80','Double deck',522000,845,79.75,72.7,1260000,250,.019,186000,7.4,20100000],
+ ['Voyager 9','Composite twin',223000,377,60.1,62.8,640000,249,.017,82200,2.85,11700000],
+ ['Coastal 20','Short haul',66200,122.6,35.8,37.57,220000,229,.02,16400,1.02,5520000]
  ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<4,level:id===0?18:id===1?20:id===5?30:id>=6?25:20}))
- const runways=[[0,4300],[-1080,3640],[1160,3150],[-1780,2580]]
+ const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
   return (from?'27':'09')+['C',from?'L':'R',from?'R':'L','S'][id]
  }
  // Use the same strip at both fields. Shorter strips restrict heavy jets.
  function allowed(id,lane){
-  return runways[lane]&&runways[lane][1]>=[1,1,1,1,1,2400,2750,2750,3450,3450,4000][id]
+  return runways[lane]&&runways[lane][1]>=[1,1,1,1,1,2400,2750,2750,3450,3450,4000,4200,3400,2750][id]
  }
  function runway(x,z){
-  for(let i=0;i<2;i++)for(const [offset,length] of runways)if(abs(x-field(i))<length/2&&abs(z-Z-offset)<32)return i
+  for(let i=0;i<2;i++)for(const [offset,length,width] of runways)if(abs(x-field(i))<length/2&&abs(z-Z-offset)<=width/2)return i
   return -1
  }
  // Flight plan is specified in local east/up/north coordinates. The
  // airways rejoin the extended centerline before the instrument approach.
  const routes=['Direct','North Passage','South Passage']
- const amplitude=[0,3900,-4350],entry=4400,span=gap-18000,rate=PI/span
+ // Flying five miles between runway centres leaves little room for
+ // turns. Keep a straight final and allow time for a heavy jet to bank.
+ const amplitude=[0,365,-410],entry=420,span=gap-3290,rate=PI/span
+ const fixes=[entry,entry+span*.5,entry+span],aimOffset=530
  function deviation(d,via){
   if(!via||d<entry||d>entry+span)return 0
   const a=sin((d-entry)*rate);return amplitude[via]*a*a
@@ -113,7 +119,7 @@ const Aviation=(()=>{
   const cl0=.24+.19*s.flapTravel,slope=5.25
   const stallSpeed=sqrt(2*mass*g/(rho*m.area*(cl0+slope*stallAngle)))
   s.vr=stallSpeed*1.15;s.stallSpeed=stallSpeed
-  const left=(field(1-s.from)-s.x)*s.sign,aim=left-s.length/2+530
+  const left=(field(1-s.from)-s.x)*s.sign,aim=left-s.length/2+aimOffset
   s.remaining=left
   const d=gap-left
   const bend=s.via&&d>entry&&d<entry+span
@@ -128,15 +134,16 @@ const Aviation=(()=>{
   let gamma=atan2(s.vy,max(5,along)),targetPitch,bank
   let height=s.targetAlt,target=s.targetSpeed
   let descending=aim<height*20+3500&&s.nav
-  const land=descending&&s.airborne
+  // Intercept the glide from below. Do not enter final on liftoff.
+  const land=descending&&s.airborne&&(h>=aim*.052-8||aim<1500)
   if(auto){
    if(s.nav){
     const approach=1.27*sqrt(2*mass*g/(rho*m.area*1.85))
     target=min(target,approach+max(0,aim-2700)*.009)
     if(s.airborne){
      height=min(height,max(0,aim*.052))
-     s.flaps=aim<4200?2:aim<8600?1:h>75?0:1
-     s.gear=s.id===0||aim<6800||h<65
+     s.flaps=aim<1650?2:1
+     s.gear=s.id===0||aim<2060||h<48
      // Never dump lift to chase a transient gust during final.
      // Unload the speed brakes before adding approach flaps.
      s.spoilers=descending&&aim>8800&&h>260&&s.flaps===0&&speed>target*1.14&&alpha<.085&&speed>stallSpeed*1.62
@@ -229,7 +236,7 @@ const Aviation=(()=>{
   }
   s.alt=max(0,s.y-H);s.maxAlt=max(s.alt,s.maxAlt)
   s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
-  s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<6600?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
+  s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
- return {routes,deviation,routeLength,nextFix,types,start,apron,step,runway,runways,allowed,runwayName}
+ return {routes,fixes,aimOffset,deviation,routeLength,nextFix,types,start,apron,step,runway,runways,allowed,runwayName}
 })()

@@ -35,13 +35,13 @@ inline U rgb(V c){return 0xff000000u|(U)lo(255,hi(0,c.x))|((U)lo(255,hi(0,c.y))<
 inline V un(U c){return {float(c&255),float((c>>8)&255),float((c>>16)&255)};}
 inline V color(int c){return un((c<<16)|(c&65280)|((c>>16)&255));}
 constexpr int cap=3300000;
-static U pix[cap],glassData[cap],pool[28*1024*1024];
+static U pix[cap],glassData[cap],pool[32*1024*1024];
 static float dep[cap];
 struct Texture {U *data[11];int size;};
 static Texture tex[256]; static int head=0;
 struct Vertex{V p,t;};
 struct Tri{Vertex a,b,c; V tint; int mat;};
-static Tri tris[1790000];static int count=0;
+static Tri tris[2010000];static int count=0;
 struct Block{int i,end; V p;float r,lim;};
 static Block groups[74000];static int nGroup=0;
 static int streamGroup=0;
@@ -61,9 +61,14 @@ constexpr int LPAD=68, LHEIGHT=PATCH+LPAD*2;
 static unsigned short scenic[STREAM][SPAN*LHEIGHT];
 static unsigned short island[3328*6144];
 extern "C" unsigned short* coastShadows(){return island;}
-inline bool extension(V p){return p.z>=3615||p.z< -700||(p.z<1027&&absf(p.x)>545);}
+// The west peninsula uses the blank central rectangle of the coast atlas.
+// Keeping all three corners on one sheet avoids projection seams at the inlet.
+inline bool peninsulaUV(V p){return p.x< -1503&&p.z>=490&&p.z<3550;}
+inline bool extension(V p){return peninsulaUV(p)|| p.z>=3615||p.z< -700||(p.z<1027&&absf(p.x)>545);}
 // Reserve seven metres under grade in the unsigned coastal shadow map.
-inline V coastUV(V p){return {1664+p.x+.55f*p.y,(p.z>=3615?4088.f+.65f*(p.z-3615):3020.f+p.z)-1.75f*p.y,350*(p.y+7)};}
+inline V coastUV(V p){
+ if(peninsulaUV(p))return {1174+.419f*(3750+p.x+.55f*p.y),2404+.5f*(p.z-500-1.75f*p.y),350*(p.y+7)};
+ return {1664+p.x+.55f*p.y,(p.z>=3615?4088.f+.65f*(p.z-3615):3020.f+p.z)-1.75f*p.y,350*(p.y+7)};}
 static int baking=-1;
 static float datum=0;
 extern "C" unsigned short* shadeTile(int slot){return scenic[slot];}
@@ -77,6 +82,9 @@ inline V ruralShadow(V p,float base){
 static int W,H;static float F,K,L,sy,cy,sp,cp,sa,ca;
 static V eye,car,paint;
 static int bodyFinish=0;
+static V twoTone;
+static float belt=100;
+extern "C" void accent(float r,float g,float b,float h){twoTone=V{r,g,b};belt=h;}
 extern "C" void setFinish(int v){bodyFinish=v;}
 static V sun={-.113f,.165f,.9798f},moon={.271f,.296f,.916f};
 static float contact[4],trackWidth=.92f,baseRadius=.363f,camber=0,camberPitch=0;
@@ -112,7 +120,7 @@ void *memset(void*a,int b,unsigned n){auto d=(char*)a;for(unsigned i=0;i<n;i++)d
 U *allocTex(int id,int p){
  auto&t=tex[id]; t.size=p;
  for(int i=0;i<=p;i++){t.data[i]=pool+head;head+=1<<(2*(p-i));}
- if(head>28*1024*1024)__builtin_trap();
+ if(head>32*1024*1024)__builtin_trap();
  return t.data[0];
 }
 U *surface(int id){return tex[id].data[0];}
@@ -130,7 +138,7 @@ void building(float x,float z,float w,float d,float h,int id){if(nb>=6000)__buil
 int size(){return count;}
 static_assert(sizeof(Tri)==22*sizeof(float),"Update horizon.js vertex writer");
 Tri *appendDistrict(int n){
- if(n<1||n>1790000-count)return nullptr;
+ if(n<1||n>2010000-count)return nullptr;
  Tri *dest=tris+count;count+=n;return dest;
 }
 void begin(float x,float y,float z,float r,float limit){if(nGroup>=74000)__builtin_trap();groups[nGroup]={count,count,{x,y,z},r,limit};}
@@ -143,32 +151,117 @@ void raiseSurface(int start,int fixed){
  if(fixed)for(int j=0;j<nGroup;j++)groups[j].p.y+=ground(groups[j].p.z);
 }
 void tri(float x,float y,float z,float u,float v,float a,float b,float c,float s,float t,float i,float j,float k,float l,float m,int col,int mat,float nx,float ny,float nz){
- if(count>=1790000)__builtin_trap();
+ if(count>=2010000)__builtin_trap();
  tris[count++]={{{x,y,z},{u,v,nx}},{{a,b,c},{s,t,ny}},{{i,j,k},{l,m,nz}},color(col),mat};
 }
 }
-struct Dent{float a,b,x,z,p,r;};
-static Dent dents[12];static int nDent=0;
-extern "C" void clearDamage(){nDent=0;}
-extern "C" void dent(float a,float b,float x,float z,float p,float r){if(nDent<12)dents[nDent++]={a,b,x,z,p,r};}
+struct Dent{float a,b,x,z,p,reach,rim,width,span;};
+static Dent dents[12];static int nDent=0,strongestDent=0;
+static float flipS=0,flipC=1,flipY=0,bentWheel[4],flatWheel[4];
+static int deadLamps=0;
+extern "C" void clearDamage(){
+ nDent=strongestDent=0;flipS=flipY=0;flipC=1;deadLamps=0;
+ for(int i=0;i<4;i++)flatWheel[i]=bentWheel[i]=0;
+}
+extern "C" void crashPose(float s,float c,float foot,int lamps,
+ float a,float b,float d,float e,float u,float v,float w,float x){
+ flipS=s;flipC=c;flipY=foot;deadLamps=lamps;
+ bentWheel[0]=a;bentWheel[1]=b;bentWheel[2]=d;bentWheel[3]=e;
+ flatWheel[0]=u;flatWheel[1]=v;flatWheel[2]=w;flatWheel[3]=x;
+}
+extern "C" void dent(float a,float b,float x,float z,float p,float r,float span){
+ if(nDent>=12)return;
+ const bool sill=absf(z)<.65f;
+ const float radius=hi(.42f,r);
+ if(!nDent||p>dents[strongestDent].p)strongestDent=nDent;
+ dents[nDent++]={a,b,x,z,p,1/radius,sill?.182f:.474f,1/(.43f+.69f*p),span};
+}
 extern "C" void elevation(float y){lift=y;}
-inline Vertex deform(Vertex v,int mat){
+inline V cross3(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+// A smooth pressure field in the frame of the clipped contact patch. The
+// shared vertex position determines displacement on paint, trim, lights
+// and window seals alike. This makes seams independent of tessellation.
+inline Vertex crush(Vertex v,int mat,bool backing){
  if(mat&4194304)return v;
- V p=v.p;
+ V p=v.p,delta={},A={},B={},C={};
+ float sum=0;V scaleGrad={};
  for(int j=0;j<nDent;j++){
-  auto &d=dents[j];
-  float a=(p.x-d.a)/d.r,b=(p.z-d.b)/d.r;
-  float w=1-(a*a+b*b)*.61f-sq((p.y-.53f)*.84f);
+  const auto &d=dents[j];
+  const float u=p.x-d.a,z=p.z-d.b;
+  const float deep=(u*d.x+z*d.z)*d.reach;
+  const float tang=u*d.z-z*d.x;
+  // Long, sparsely tessellated door liners need a broader support field
+  // so their edges cannot protrude through the denser outer door sheet.
+  const bool liner=backing&&absf(d.z)<.65f;
+  const float width=d.width*(liner?.39f:1.f),height=liner?.71f:1.04f;
+  const float edge=hi(0,absf(tang)-d.span)*width;
+  const float y=(p.y-.54f)*height;
+  const float w=1-deep*deep-edge*edge-y*y;
   if(w<=0)continue;
-  float phase=p.x*6.9f+p.z*5.1f+p.y*4.3f;
-  float fold=absf(phase-__builtin_floorf(phase)-.5f)-.25f;
-  float k=w*w*d.p;
-  float depth=k*(.665f+fold*.26f);
-  v.p.x+=d.x*depth;v.p.z+=d.z*depth;
-  v.p.y+=k*(.124f+fold*.44f);
-  if(mat&4096){v.t.x+=k*(a+3*fold);v.t.z+=k*(b-1.7f*fold);v.t.y+=k*fold*2.2f;}
+  // Broad sheet-metal buckling above the sill. No hash functions or
+  // sawtooth folds that turn shared triangles into a cloud of spikes.
+  const float amplitude=d.rim*d.p*(liner?1.19f:1.f);
+  const float depth=w*w*amplitude;
+  const float buckle=sat((p.y-.26f)*1.55f);
+  // The bonnet gathers into a smooth fold behind the bumper. Use the
+  // same frame and weight for the sheet metal, lamp seals and badge.
+  const float pitch=deep-.323f;
+  const float ridge=d.z<-.6f?hi(0,1-9*sq(pitch)):0;
+  const float bend=.34f+.29f*d.p*sq(ridge);
+  const V direction={d.x,bend*buckle-.057f,d.z};
+  delta=delta+direction*depth;
+  // Derivative of the deformation field for the inverse-transpose normal.
+  const float e=edge*width*(tang<0?-1.f:1.f);
+  V grad=V{deep*d.reach*d.x+e*d.z,y*height,deep*d.reach*d.z-e*d.x}*(-4*w*amplitude);
+  A=A+direction*grad.x;
+  B=B+direction*grad.y;
+  if(buckle>0&&buckle<1)B.y+=1.55f*bend*depth;
+  C=C+direction*grad.z;
+  const float slope=-36*.29f*d.p*ridge*pitch*depth*buckle*d.reach;
+  A.y+=slope*d.x;C.y+=slope*d.z;
+  sum+=depth;scaleGrad=scaleGrad+grad;
  }
- v.p.y=hi(.035f,v.p.y);return v;
+ if(sum<=0)return v;
+ // Repeated contacts saturate smoothly before the bumper crosses the axle.
+ const float gain=1/__builtin_sqrtf(1+sq(sum*1.73f));
+ v.p=p+delta*gain;v.p.y=hi(.035f,v.p.y);
+ if(mat&4096){
+  const float j=-sq(1.73f)*sum*gain*gain*gain;
+  A=A*gain+delta*(j*scaleGrad.x);A.x+=1;
+  B=B*gain+delta*(j*scaleGrad.y);B.y+=1;
+  C=C*gain+delta*(j*scaleGrad.z);C.z+=1;
+  v.t=(cross3(B,C)*v.t.x+cross3(C,A)*v.t.y+cross3(A,B)*v.t.z).unit();
+ }
+ return v;
+}
+// Bake once per impact from an untouched copy. The driving and showroom
+// renderers then consume exactly the same mesh without a per-frame loop.
+extern "C" Tri *carStorage(int begin,int end){
+ if(begin<0||end>count||end<=begin)return nullptr;
+ return tris+begin;
+}
+extern "C" void foldBody(int begin,int end){
+ if(!carStorage(begin,end))return;
+ for(int k=begin;k<end;k++){
+  auto &face=tris[k];
+  if(face.mat&32768){
+   const auto center=(face.a.p+face.b.p+face.c.p)*(1.f/3);
+   const int side=center.x>0,index=(center.z>0?0:2)+side;
+   if(deadLamps&(1<<index)){
+    face.mat=65536;
+    face.tint=face.tint*.061f+V{23,24,27};
+   }
+  }
+  const bool liner=face.mat==65536&&face.tint.x<55;
+  face.a=crush(face.a,face.mat,liner);face.b=crush(face.b,face.mat,liner);face.c=crush(face.c,face.mat,liner);
+ }
+}
+inline Vertex deform(Vertex v,int mat){
+ if(flipY>0&&(mat&4096)){
+  float x=v.t.x,y=v.t.y;
+  v.t.x=flipC*x-flipS*y;v.t.y=flipS*x+flipC*y;
+ }
+ return v;
 }
 extern "C" void pose(int first,float x,float y,float z,float s,float c){
  float scale=__builtin_sqrtf(s*s+c*c);
@@ -179,8 +272,36 @@ extern "C" void pose(int first,float x,float y,float z,float s,float c){
   if(t.mat&4096){auto rotate=[&](V &p){p={c*p.x+s*p.z,p.y*scale,c*p.z-s*p.x};};rotate(t.a.t);rotate(t.b.t);rotate(t.c.t);}
  }
 }
+// The same rig is used by commuters, airport traffic and circuit rivals.
+// Resolve a lamp here instead of referencing the player's brake uniform.
+extern "C" void motorBody(int first,int last,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce){
+ if(count+last-first>=2010000)return;
+ const V paint=color(paintRGB);
+ for(int i=first;i<last;i++){
+  const Tri &src=tris[i]; Tri &t=tris[count++];t=src;
+  if(src.mat==(4096|512))t.tint=paint;
+  if(src.mat&32768){
+   const bool flash=indicator*src.a.p.x>0;
+   const int id=src.mat&255;
+   t.mat=512;
+   switch(id){
+    case 1: case 2: case 10:t.tint=color(brake?0xff4132:dark?0xef0715:0xa61522);break;
+    case 3:t.tint=color(flash?0xffaa28:0x77371a);break;
+    case 5: case 6:t.tint=color(dark?0xf9faff:0xc2cdda);break;
+    case 7:t.tint=color(0x590910);break;
+    default:t.tint=color(0x282831);
+   }
+  }
+  auto orient=[&](Vertex &v){
+   V p=v.p; v.p={x+c*p.x+s*p.z,p.y+bounce,z+c*p.z-s*p.x};
+   if(t.mat&4096){V n=v.t;v.t={c*n.x+s*n.z,n.y,c*n.z-s*n.x};}
+  };
+  orient(t.a);orient(t.b);orient(t.c);
+ }
+}
+
 extern "C" void instance(int first,int last,float x,float z,float s,float c){
- int start=count;if(count+last-first>=1790000)return;
+ int start=count;if(count+last-first>=2010000)return;
  __builtin_memcpy(tris+count,tris+first,(last-first)*sizeof(Tri));count+=last-first;
  pose(start,x,0,z,s,c);
 }
@@ -199,6 +320,9 @@ inline V projectSun(V p){
 // and rotation. Alpha-tested leaves still use their original texture.
 constexpr int TW=100,TH=136;
 static unsigned short canopy[216][TW*TH];
+// Non-empty intervals in the baked masks. Eight-bit endpoints cover TW.
+struct CanopySpan{unsigned char first,end;};
+static CanopySpan canopyRows[216][TH];
 static int casting=-1;
 // A small player-centered depth atlas for the streamed districts. Heights
 // are relative to the airport datum so the shore fits the same 16 bits.
@@ -218,6 +342,8 @@ extern "C" void bake(int first){
   bool outer=baking<0&&extension(t.a.p);V a,b,c;
   if(!castingLocal&&baking<0&&(t.a.p.z>=3615)!=(t.b.p.z>=3615))continue;
   if(!castingLocal&&baking<0&&(t.a.p.z>=3615)!=(t.c.p.z>=3615))continue;
+  if(!castingLocal&&baking<0&&casting<0&&
+     (peninsulaUV(t.a.p)!=peninsulaUV(t.b.p)||peninsulaUV(t.a.p)!=peninsulaUV(t.c.p)))continue;
   if(castingLocal){
    a=districtUV(t.a.p);b=districtUV(t.b.p);c=districtUV(t.c.p);
    if(hi(a.z,hi(b.z,c.z))<1124)continue;
@@ -253,18 +379,33 @@ extern "C" void bake(int first){
 }
 extern "C" void leafMap(int index,int start,int end,float s,float c){
  int base=count;instance(start,end,0,0,s,c);casting=index;bake(base);casting=-1;count=base;
+ // Pay once per rotation. A tree stamp then skips sky and empty scanlines.
+ for(int y=0;y<TH;y++){
+  const auto *row=canopy[index]+y*TW;
+  int first=0,end=TW;
+  while(first<end&&!row[first])++first;
+  while(end>first&&!row[end-1])--end;
+  canopyRows[index][y]={(unsigned char)first,(unsigned char)end};
+ }
 }
 extern "C" void treeShadow(int index,float x,float z,float height){
  float h=ground(z);V p={x,h,z};bool sea=extension(p);
  float scaleX=sea?1.f:z>=1027?.98f:2.8f,scaleY=sea?(z>=3615?.65f:1):z>=1027?2.1f:3.28f;
+ if(peninsulaUV(p)){scaleX=.419f;scaleY=.50f;}
  V q=sea?coastUV(p):projectSun(p);
  float sx=40/(height*scaleX),sy=40/(height*scaleY);
  int width=sea?3328:SW;
  int xl=hi(0,q.x-40/sx),xr=lo(width,q.x+60/sx+1),yl=hi(0,q.y-110/sy),yr=lo(SH,q.y+26/sy+1);
  auto tile=sea?island:depths;
+ const float texel=1.f/sx;
  for(int j=yl;j<yr;j++){
   int v=110+(j-q.y)*sy;if(U(v)>=TH)continue;
-  for(int i=xl;i<xr;i++){
+  auto span=canopyRows[index][v];if(span.first==span.end)continue;
+  // Conservative bounds only. Account for truncation toward zero at u=0
+  // and leave a pixel at each end for rounding in the inverse projection.
+  int left=hi(xl,q.x+(span.first-41)*texel-1);
+  int right=lo(xr,q.x+(span.end-40)*texel+2);
+  for(int i=left;i<right;i++){
    int u=40+(i-q.x)*sx;if(U(u)>=TW)continue;
    U sample=canopy[index][v*TW+u];if(!sample)continue;
    auto &d=tile[j*width+i];d=hi(d,lo(65535,q.z+sample*height*(350.f/30000)));
@@ -409,7 +550,21 @@ inline V chassis(V p,int mat){
    float k=1/__builtin_sqrtf(1+ratio*ratio);
    p.x=hubX+k*(l+ratio*m);p.z=z+k*(m-ratio*l);
   }
- }else p.y=hi(.033f,p.y+p.x*bodyRoll+p.z*bodyPitch);p.y+=lift+grade*(p.z*noseC-p.x*noseS);
+  if(bentWheel[slot]>0||flatWheel[slot]>0){
+   const float lean=bentWheel[slot]*(hubX>0?1:-1);
+   const float toe=lean*.067f;
+   const float a=p.x-hubX,b=p.y-radius,l=p.z-z;
+   p.x+=l*toe-.17f*lean*b;
+   p.y+=.17f*lean*a-flatWheel[slot]*radius*.19f;
+   p.z-=toe*a+(.057f*bentWheel[slot])*(z>0?1:-1);
+   p.y=hi(.009f,p.y);
+  }
+ }else p.y=hi(.033f,p.y+p.x*bodyRoll+p.z*bodyPitch);
+ if(flipY>0){
+  const float x=p.x,y=p.y;
+  p.x=flipC*x-flipS*y;p.y=flipY+flipS*x+flipC*y;
+ }
+ p.y+=lift+grade*(p.z*noseC-p.x*noseS);
  return p;
 }
 static int packed;extern "C" int batchSize(){return packed;}
@@ -431,7 +586,7 @@ extern "C" void flightView(int enabled,float s,float c){flying=enabled;bankS=s;b
 // Preserve the JS double-precision eye offset before world positions are
 // narrowed to float32. Project close meshes in a moving local frame.
 static V relativeEye;
-static int relativeFirst=1790000;
+static int relativeFirst=2010000;
 static bool hasRelative=false;
 extern "C" void localCamera(float dx,float dz,int first){
  relativeEye={dx,0,dz};relativeFirst=first;hasRelative=first>=0;
@@ -548,6 +703,7 @@ V studioPaint(V p,V n,V d,V base,int flags,int coating){
   return (base*(light*(1.f-metallic*.44f))+env*(.037f+.39f*metallic+.082f*f))*occ;
  }
  if((flags&16384)!=0){base=V{.039f,.045f,.058f};coating=2;}
+ if(!(flags&16384)&&p.y>belt)base=twoTone;
  if(coating==3)return V{.009f,.011f,.016f}*light+env*(.009f+.047f*f);
  float sheen=coating==1?.112f:coating==2?.04f:.28f;
  float streak=strip(absf(r.x)-.917f,.041f,.061f)*strip(r.y-.25f,.27f,.056f);
@@ -559,6 +715,13 @@ V studioPaint(V p,V n,V d,V base,int flags,int coating){
   pigment=(V{.07f,.076f,.084f}+base*.064f)*((.76f+twill*.75f)*light);
   shine=shine*.84f;
  }
+ if(coating==5){pigment=pigment*.86f;shine=shine*1.26f+base*env*.12f;}
+ if(coating==6){pigment=pigment+V{.16f,.115f,.035f}*(sky*(1-f))+V{.04f,.165f,.29f}*f;shine=shine*1.14f;}
+ if(coating==7){
+  float h=__builtin_floorf((p.x+.58f*p.z)*241.f)*.3387f+__builtin_floorf((p.y-.92f*p.z)*97.f)*.719f,chip=h-__builtin_floorf(h);
+  pigment=V{.095f,.108f,.121f}*((.42f+chip*chip)*light);shine=shine*(.6f+chip*.29f);
+ }
+ if(coating==8){pigment=base*.067f;shine=env*(.88f+.15f*f)+shine*.44f;}
  V c=(pigment+shine+env*base*(sheen*.57f))*occ;
  V peak={hi(0.f,c.x-.82f),hi(0.f,c.y-.82f),hi(0.f,c.z-.82f)};
  return c-peak+V{peak.x/(1.f+5.f*peak.x),peak.y/(1.f+5.f*peak.y),peak.z/(1.f+5.f*peak.z)};
@@ -639,7 +802,7 @@ extern "C" void beam(float x,float z,float a,float b,int type,int stopping,int d
   if(side>5.9f||fwd< -9)continue;
   float occ=type==2?0:sat(1.1f-2.5f*(sq(hi(0,absf(fwd)-1.81f))+sq(hi(0,side-.6f))))*.71f;
   float rear=0,head=0;
-  if(type&&fwd< -len+.3f){
+  if(type&&fwd< -len+.3f&&(type!=2||(!flipY&&!(deadLamps&(dx*b-dz*a>0?8:4))))){
    float d=hi(.0f,-len-fwd),s=(side-.69f)/(.776f+.14f*d);
    float intensity=dark?(stopping?140:52):stopping?48:7;
    rear=intensity*sat((-fwd-len+.3f)*2.3f)*sat(1-d*.158f)*sat(1-s*s)/(1+d*d*.47f);
@@ -689,6 +852,20 @@ inline V offshore(V p,V ray,float z){
 
 static float lightCar;
 static int brake,lampsOn;extern "C" void lamps(int enabled){lampsOn=enabled;}
+inline V abrasion(V p,V base){
+ const Dent &d=dents[strongestDent];
+ float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
+ const float y=absf(p.y-lift)-.505f-x*bodyRoll-z*bodyPitch;
+ x-=d.a;z-=d.b;
+ const float u=x*d.z-z*d.x,depth=absf(x*d.x+z*d.z);
+ const float across=hi(0,absf(u)-.52f*d.span)/(.18f+d.p*.48f);
+ const float zone=1-sq(across)-8*sq(y)-depth*.19f;
+ if(zone<=0||depth>.97f||d.p<.035f)return base;
+ const float lane=(y+.047f*u+.024f*u*u)*38;
+ const float cut=1-sat(absf(lane-__builtin_floorf(lane)-.5f)*4);
+ V scrape=mix(base*.41f+V{12,13,14},V{136,137,134}*(.54f+.46f*lightCar),cut);
+ return mix(base,scrape,sat(zone*1.36f)*sat((.97f-depth)*2.5f)*(.157f+.49f*cut)*sat(.32f+d.p));
+}
 inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  int id=mat&255;
  if(mat==(65536|524288)){
@@ -701,7 +878,10 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   V n=(mat&512)?t:V{ca*t.x+sa*t.z,t.y,ca*t.z-sa*t.x}; n=n.unit();
   if(!(mat&512))n=V{n.x-n.y*(ca*bodyRoll+sa*bodyPitch),n.y,n.z-n.y*(ca*bodyPitch-sa*bodyRoll)}.unit();
   V d=ray.unit();float nd=absf(n.dot(d)); V r=d-n*(2*d.dot(n));
-  if(baySize.x>0)return studioPaint(p,n,d,((mat&65536)?tint:paint)*(1.f/255),mat,bodyFinish)*255;
+  if(baySize.x>0){
+   V color=studioPaint(p,n,d,((mat&65536)?tint:paint)*(1.f/255),mat,bodyFinish)*255;
+   return nDent&&!flipY&&mat==4096?abrasion(p,color):color;
+  }
   V refl=reflectCity(p,r);float fr=sq(1-nd);
   if(mat&65536){
    // Factory trim and upholstery have their own albedo and gloss.
@@ -713,6 +893,10 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   if(mat&8192)return V{4,10,15}+refl*((mat&512)?.7f:glazing==2?.44f:.73f);
   float lit=hi(n.dot(sun),0);
   V base=(mat&16384)?V{16,18,22}:(mat&512)?tint:paint;
+  if(!(mat&(512|16384))&&belt<99){
+   float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
+   if(p.y-car.y-bodyRoll*x-bodyPitch*z>belt)base=twoTone*255.f;
+  }
   float strength=(climate>=6?.07f:climate==5?.135f:.275f)+.37f*n.y+.37f*lit*lightCar+.146f*lightCar;
   V spec=V{255,199,140}*((climate>=2?.000027f:.00145f)/hi(.00024f,1-r.dot(sun)));
   if(mat&131072)return refl*.93f+V{24,24,28}+spec;
@@ -729,11 +913,19 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
     float thread=parity<2?u:v;
     float fiber=(.5f-absf(thread-__builtin_floorf(thread)-.5f))*sat(1.35f-.023f*ray.dot(ray));
     finish=(V{14,16,19}+base*.048f)*(.87f+fiber*1.42f+lit*.31f)+refl*(.126f+.41f*fr+wetCoat)+spec*.34f;
-   }else{
+   }else if(bodyFinish==5)finish=finish*.94f+refl*.125f+spec*.22f;
+   else if(bodyFinish==6)finish=finish+mix(V{35,20,5},V{10,35,62},__builtin_sqrtf(fr))*(.46f+.54f*lit);
+   else if(bodyFinish==7){
+    float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
+    float h=__builtin_floorf((x+.38f*(p.y-car.y))*241.f)*.3387f+__builtin_floorf((z-.63f*(p.y-car.y))*97.f)*.719f,chip=h-__builtin_floorf(h);
+    finish=V{22,24,30}*(.49f+chip*chip+lit*.8f)+refl*(.103f+.37f*fr+.097f*chip)+spec*.6f;
+   }else if(bodyFinish==8)finish=refl*(.91f+.16f*fr)+base*.058f+spec*.86f;
+   else{
     float sheen=bodyFinish==1?.23f:.052f;
     finish=base*hi(.12f,strength*1.12f)+refl*(sheen*(.43f+fr)+wetCoat)+V{9,9,9}*fr+spec*sheen;
    }
   }
+  if(nDent&&!flipY&&mat==4096)finish=abrasion(p,finish);
   auto highlight=[](float c){float x=hi(0,c-211);return lo(211,c)+x/(1+.021f*x);};
   return {highlight(finish.x),highlight(finish.y),highlight(finish.z)};
  }
@@ -782,8 +974,16 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   }else col=trace(p,r);
   float contrast=sat(1-absf(z)*.0021f);col=mix(sky(V{d.x,.015f,d.z}.unit(),false)*.66f,col,contrast);
   float sunSpot=1/(.001f+sq(r.x-sun.x)+sq(r.y-sun.y)+sq(r.z-sun.z));
-  if(climate>=6)return mix({6,15,31},col,.47f);
-  return mix({13,68,91},col,.29f+.38f*sq(1-absf(d.y)))+V{1,.7f,.31f}*(rain?0:sunSpot*.21f);
+  float shore=absf(p.x)<1510?lo(absf(p.z+2928),lo(absf(p.z-178),absf(p.z-509))):500.f;
+  float tide=filtered(1,2,.005f*p.x+.26f*a,.008f*p.z-.13f*a).y/255.f-.46f;
+  float depth=1.f/(1.f+hi(0,shore+tide*6)*.072f);
+  float facing=1.f-sat(-n.dot(d));
+  V body=mix({4,42,68},{12,132,139},depth)+V{10,39,42}*(tide+wave);
+  if(rain)body=body*.7f;
+  if(climate>=6)body=body*V{.48f,.26f,.31f};
+  V sea=mix(body,col,.127f+.68f*sq(sq(facing)))+V{1,.74f,.39f}*(climate>=2?0:sunSpot*.21f);
+  float foam=ease(1-shore*.32f+wave*4+tide)*ease(.47f+wave2*12+wave*4);
+  return mix(sea,climate>=6?V{60,82,116}:V{209,232,231},foam*.87f);
  }
  if(id==pond){
   V d=ray.unit();
@@ -839,7 +1039,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   bool upper=(mat&1048576)!=0;
   float delta=absf(p.y-(lift+grade*(along*noseC-(dx*ca-dz*sa)*noseS)));
   if(upper==bool(deck)&&delta<.85f)occ*=1-.71f*sat(1-tire*7);
-  if(lampsOn&&along>2&&along<56&&delta<1.1f+along*.041f&&(upper==bool(deck)||delta<.48f)){
+  if(lampsOn&&!(deadLamps&(dx*ca-dz*sa>0?2:1))&&along>2&&along<56&&delta<1.1f+along*.041f&&(upper==bool(deck)||delta<.48f)){
    float distance=along-2;
    float lens=side-beamWidth-.036f*distance;
    float t=lens/(.51f+.13f*distance),b=lens/(1.2f+.28f*distance);
@@ -913,11 +1113,11 @@ static void raster(Screen a,Screen b,Screen c,int index,int mat){
  }
 }
 struct Prop{int first,last;float x,z,s,c,h,r,range,elev;int farFirst,farLast;};
-static Prop props[65000];static int numProps=0;
+static Prop props[74000];static int numProps=0;
 extern "C" int propCount(){return numProps;}
 extern "C" void trimProps(int n){numProps=n;}
 extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float r,float range,int farFirst,int farLast){
- if(numProps>=65000)__builtin_trap();
+ if(numProps>=74000)__builtin_trap();
  props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z),farFirst,farLast};
 }
 static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr,bool reflected=false){
@@ -1046,7 +1246,7 @@ static bool occluded(V d,float r){
  return true;
 }
 static int nextDraw[74000];
-static int propLinks[65000];
+static int propLinks[74000];
 static void scenery(bool probeView){
  if(eye.x>10800.f)return;
  int bins[80]={};

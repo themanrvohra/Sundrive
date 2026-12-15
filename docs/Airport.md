@@ -40,7 +40,7 @@ Additional staged checks covered a 30-stop parcel route, trailer attachment, rev
 
 ## Flight measurements
 
-The airport reference points are 62,764.416 m apart. The recorded distance includes taxiing and runway operations. The table shows elapsed time in the simulation. Vertical speed is the magnitude at touchdown.
+These historical results use the old 39-mile crossing. For the current five-mile crossing see [version 27](Coast-27.md). The recorded distance includes taxiing and runway operations. The table shows elapsed time in the simulation. Vertical speed is the magnitude at touchdown.
 
 | Trainer leg | Distance | Time | Touchdown |
 | --- | ---: | ---: | ---: |

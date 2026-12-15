@@ -1,6 +1,6 @@
 // All simulation distances are metres. East is +X. North is +Z.
 const Transit=(()=>{
- const mile=1609.344, gap=39*mile,P=4100,U=P+gap,Z=3964,H=34.8
+ const mile=1609.344, gap=5*mile,P=4100,U=P+gap,Z=3964,H=34.8
  const centers=[P,U],field=i=>centers[i],code=i=>i?'AUR':'PCA'
  const levels=[[1,'Rookie','Food delivery'],[3,'Delivery Driver','Parcel routes & stacked orders'],[5,'Professional Driver','SunRide'],[8,'Courier','Cargo vans & priority work'],[10,'Racer','Race events & sports cars'],[12,'Chauffeur','Private transfers'],[15,'Commercial Driver','Trucks, trailers & buses'],[18,'Student Pilot','Flight school'],[20,'Licensed Pilot','Independent flights'],[25,'Commercial Pilot','Passenger & cargo flights'],[30,'Private Jet Pilot','Luxury charter'],[40,'Transportation Executive','Fleet contracts'],[50,'Tycoon','Hypercars & private hangars']]
  const names=['Bun District','Pearl Pizza','Elm Coffee','Mori Sushi','Sol Taqueria','Saffron Kitchen','Jade Wok','Green Room','Le Jardin','Soft Swirl','Seven Grain','Harbor Market','Quick Mart','Broad Burgers','Bravo Slice','East Roast','Nori Bar','Casa Verde','Bombay Chaat','Red Bowl','Roots','Côte d’Or','Gelato Bay','Rye House','Grove Foods','On the Go']
@@ -207,8 +207,9 @@ const Transit=(()=>{
   }
   if(kind===6){origin=pick(lux);dest=near(stations)[0];base=32;tip=12;note='Deliver the vehicle without scratches'}
   if(kind===7){
-   type='Club circuit';origin=tour[0];dest=tour[1];other=tour.slice(2)
-   base=46;tip=14;items=1;note='Pick up at the clubhouse. Drive the cart loop and stop at each pavilion.'
+   const course=!i&&Transit.meridianTour||tour
+   type='Club circuit';origin=course[0];dest=course[1];other=course.slice(2)
+   base=46;tip=14;items=1;note='Pick up at the clubhouse. Follow the cart path and stop at each marker.'
   }
   const path=[origin,dest,...other],distance=path.reduce((m,p,j)=>m+dist(j?path[j-1]:at,p)*1.22,0)
   let mult=(kind<2?demand(origin,h,rain):1)*(level(s)>=40?1.3:1)

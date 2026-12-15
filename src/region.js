@@ -2,7 +2,7 @@
 // route network, traffic, minimap and tire surface queries.
 const routes=[],segments=[],lanes=new Map(),towns=[],depots=[],ruralSigns=[],windmills=[],countryTrees=[],rockSites=[],trailheads=[]
 const cellLane=(x,z)=>floor(x/50)+256*floor(z/50)
-const interiorZone=(X,Z)=>abs(X)<10.6&&(Z>1420&&Z<1804||Z>3684&&Z<4004)||abs(Z-2140)<8.2&&X< -710&&X> -1050
+const interiorZone=(X,Z)=>abs(X+3460)<10&&Z>1311&&Z<1479||abs(X)<10.6&&(Z>1420&&Z<1804||Z>3684&&Z<4004)||abs(Z-2140)<8.2&&X< -710&&X> -1050
 function onHighway(X,Z){return Z>=1027||Z< -598||abs(X)>514||Z>=509&&abs(X)>343||Z>177&&abs(X-420)<11.3}
 function closestRoad(X,Z,all=false){
  if(Z>8000)return trailNearest(X,Z)
@@ -15,6 +15,7 @@ function closestRoad(X,Z,all=false){
  return {s,u,d:sqrt(d)}
 }
 function paved(X,Z){
+ if(X<-1500&&typeof Peninsula!=="undefined"&&Peninsula.surface(X,Z))return true
  if(X>1235&&typeof Lands!=="undefined"&&Lands.surface(X,Z))return true
  if(!onHighway(X,Z))return true
  if(abs(X-940)<27&&abs(Z-2099)<18.5||poiPaved(X,Z)||inAlley(X,Z)||abs(X)>=1492&&abs(X)<1598&&pierStops.some(t=>abs(Z-t)<7))return true
@@ -82,6 +83,7 @@ function layout(){
 }
 const fieldTex=texture(9,(b,n)=>grassFinish(b,n,true))
 const rockTex=texture(9,(b,n)=>{
+ if(surfaceScan(b,n,7))return
  const R=randomStream(146)
  let tmp=seed;seed=2420
  let oct=[4,9,17,36,70,148].map(f=>cloudNoise(n,f))
@@ -109,7 +111,7 @@ function layAsphalt(){
      quad(p(d2,l),p(d2,r),p(d1,r),p(d1,l),c,mat,u,v)
     }
     paintLine(-w-.72,w+.72,-1.6,len+1.6,-.047,0xc5b8a2,paving|256,3,len/4)
-    paintLine(-w,w,-1.26,len+1.26,h,W,road|asphalt,w*.245,len/9)
+    paintLine(-w,w,-1.26,len+1.26,h,free?0xe2e5e7:0xfff8ee,road|asphalt,w*.346,len/6)
     for(let s of [-1,1]){
      paintLine(s*(w-.8),s*(w-.64),-.15,len+.15,h+.049,0xf9eed7)
      paintLine(s*.105,s*.257,-.1,len+.1,h+.051,0xffbb35)
@@ -405,7 +407,7 @@ function countryside(){
  for(let i=0;i<30;i++)for(let j=0;j<26;j++){
   let x=i*100-1450,z=j*100+1077
   group(x,0,z,74,2220,()=>{
-   for(let k=0;k<10;k++)rect(x,z-45+k*10,100.005,10.006,-.108,0xa7b378,fieldTex|256,8,.8)
+   for(let k=0;k<10;k++)groundPatch(x,z-45+k*10,100.005,10.006,-.108,0xa7b378,fieldTex|256,6,.237)
   })
  }
  tunnel(0,1420,0,384,10.8);tunnel(-1050,2140,PI/2,340,8.2)
@@ -420,7 +422,9 @@ function countryside(){
  guide(420,1120,0,'Sea Cliffs','←  North Pass    Coast  ↑','02')
  for(let j of [1210,1250,1290,1330,1370,1408,1816,1856,1896,1936,1976,2016,2056,2096])for(let s of [-1,1])lamp(11.5*s,j,-s)
  for(let s of [-1,1])for(let [a,b] of [[1200,1410],[1814,2119],[2160,2680],[2720,3200],[3240,3435]])fence(s*10.32,a,s*10.32,b,true)
- ruralLife();heronFalls();verges();islandLife();E.raiseSurface(start,1)
+ ruralLife();heronFalls();verges();islandLife()
+ if(typeof Peninsula!=="undefined")Peninsula.build()
+ E.raiseSurface(start,1)
 }
 function conifer(model,distant=false){
  let R=randomStream(314+model*278),col=[0x376446,0x3e6c60,0x507246][model]
@@ -569,6 +573,7 @@ function turbines(){
  }
 }
 function district(x,z){
+ if(x<-1500&&typeof Peninsula!=="undefined"&&Peninsula.bounds(x,z))return z<942?"Meridian Links":z<1010?"Meridian Parkway":"Pacifica International Raceway"
  if(inReserve(x,z))return "Heron Falls"
  if(z>8000)return trailName(z)
  if(z>=3509||z<1027)return islandDistrict(x,z)
@@ -669,11 +674,87 @@ function verges(){
   }
  }
 }
+function understoryBeds(){
+ if(!urbanKit||typeof landscapeAtlas==='undefined'||!landscapeAtlas)return
+ // Compact herbaceous clusters are most visible from low chase cameras.
+ // All 3D models share a single small leaf-atlas texture and existing winds.
+ let R=randomStream(961479)
+ function specimen(index,scale,y,height,radius,material=planting|cut,range=-74){
+  return prototypeMesh(()=>botanicalMesh(index,material,W,scale,y),height,radius,range)
+ }
+ const gauze=specimen(4,3.45,-.092,.48,1.26),fern=specimen(5,2.7,-.103,.34,1.12)
+ const blossom=specimen(6,5.9,-.068,.23,.85),tussock=specimen(7,3.62,-.094,.27,.79)
+ const rocks=specimen(8,3.13,.05,.37,4,rockTex,-330),gravel=specimen(9,1.43,.014,.22,2,rockTex,-147)
+ // Each measured pine retains its own asymmetry, trunk, branches and buds.
+ // A small number of bent needle sprays replace the individual needles.
+ const saplings=[25,26,27].map(index=>prototypeMesh(()=>{
+  botanicalMesh(index,bark,0xeac8a8,1,-.041)
+  for(let [p,q] of specimenData[index].crown){
+   let a=Math.atan2(p[0],p[2]),r=.074+.076*R()
+   let t=[p[0],p[1]-.041,p[2]],u=[q[0],q[1]-.041,q[2]]
+   line(u,t,.0049,0x795436)
+   for(let s of [-1,1]){
+    let col=shadeColor(0x749b5a,.61+.54*t[1]+.28*R())
+    quad(polar(t,a,r,r*.23),polar(t,a+s*.73,r*1.29,-r*.31),polar(u,a+s*1.26,r*.33,-.03),u,col,sprays[1]|cut)
+   }
+  }
+ },.63,.94,-168))
+ const shellCast=prototypeMesh(()=>{
+  botanicalMesh(24,frontage,W,1.64,-.077)
+  // Sea lettuce follows the waterline around a small shell.
+  for(let j=0;j<6;j++){
+   const x=R()*.58-.29,z=(R()-.5)*.231,a=R()*tau,d=.043+.093*R()
+   const mid=[x+cos(a)*d,-.016,z+sin(a)*d],p=[x,-.099,z]
+   const t=[x+.17*cos(a),-.072,z+.19*sin(a)]
+   const color=j%2?0x746337:0x6c7342
+   for(let s of [-1,1]){
+    const edge=polar(mid,a+1.56,s*.024,-.028)
+    tri(p,mid,edge,color);tri(mid,edge,t,color)
+   }
+  }
+ },.016,.78,-52)
+ for(let [x,z,a,k] of meadow){
+  if(R()>.168)continue
+  place(R()>.81?blossom:tussock,x,z,a+R()*tau,k)
+ }
+ for(let [x,z,a,k] of vergeBeds){
+  if(z>1300&&z<3450&&R()<.13){
+   place(saplings[floor(3*R())],x,z,a,k*(1.3+R()*1.31))
+   continue
+  }
+  if(R()>.29)continue
+  place(R()>.38?fern:gauze,x+cos(a),z+sin(a),a,k)
+ }
+ for(let [x,z,a,k] of boulders)if(R()<.28)place(gravel,x,z,a,k)
+ for(let [x,z] of parks)for(let j=0;j<22;j++){
+  const a=R()*tau
+  place(j%3?fern:blossom,x+cos(a)*23,z+sin(a)*23,a,.77+R()*.6)
+ }
+ // Beach-side grass runs, grouped around the hardscape. Leave the driving
+ // lanes clear, particularly the straight through public beach access.
+ for(let i=-1470;i<1470;i+=7.2+5*R()){
+  if(abs(i-round(i/168)*168)<10)continue
+  let y=-2824-R()*5
+  for(let j=0;j<3;j++)place(j===0?gauze:tussock,i+R()*2,y+R()*1.5,R()*tau,.7+R()*.94)
+  if(R()<.51)place(gravel,i,-2920+R()*6,R()*tau,.37+R()*.47)
+ }
+ for(let x=-1480;x<1480;x+=3.8+R()*9.4){
+  // A narrow tide line intentionally leaves the long east-west run open.
+  let z=-2914-6.76*R()+3.1*sin(x*.061)
+  place(shellCast,x,z,R()*tau,.95+.16*R())
+  if(R()<.34)place(gravel,x+1.34,z+.79,R()*tau,.14+.29*R())
+ }
+ for(let z of [-2849,-2863,-2873,-2881,-2897,-2910,-2925]){
+  for(let s of [-1,1])place(rocks,s*1496,z,R()*tau,1.87+R())
+ }
+ for(let i=1;i<30;i+=2)place(rocks,-1450+100*i+32,-2928,R()*tau,.88+R())
+}
 function undergrowth(){
+ understoryBeds()
  let R=randomStream(663),types=[]
  for(let i=0;i<5;i++)types.push(prototypeMesh(()=>{
   for(let j=0;j<103;j++){
-   let x=(R()-.5)*3.18,z=(R()-.5)*7,y=.09+R()**1.5*.39,d=.009+R()*.011,t=R()*tau
+   let x=(R()-.5)*3.18,z=(R()-.5)*7,y=.09+R()**1.5*.39,d=.013+R()*.015,t=R()*tau
    let c=shadeColor([0x839855,0x929b52,0xad975a,0x718441,0x746f34][i],.76+.36*R())
    for(let side of [-1,1]){
     let a=t+side*.74,u=sin(a)*d,v=cos(a)*d,k=side<0?1:.816

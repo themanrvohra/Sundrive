@@ -4,27 +4,32 @@ const {OfflineAudioContext}=require('node-web-audio-api')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const source=fs.readFileSync('src/motors.js','utf8')
 const physics=fs.readFileSync('src/physics.js','utf8')
-const garage=process.argv.includes('--garage')
+const garage=process.argv.includes('--garage'),recorded=process.argv.includes('--recorded')
+const banks=fs.readFileSync('src/resonance.js','utf8')
 const catalogue=fs.readFileSync('src/collection.js','utf8').split('const defaults=')[0]
-const {models,profiles,create,gearFor,ratios,builds,select}=new Function(`
- const {min,max,abs}=Math,clamp=(a,b,c)=>min(c,max(a,b))
- ${physics.slice(0,physics.indexOf('const wheelRise'))}
- ${physics.slice(physics.indexOf('const ratios='),physics.indexOf('const gearRPM='))}
- ${physics.match(/const smooth=.*$/m)[0]}
+const {models,profiles,create,createFieldAudio,gearFor,gearRPM,builds,select}=new Function(`
+ const {min,max,abs,sin,cos}=Math,clamp=(a,b,c)=>min(c,max(a,b))
+ ${physics}
+ ${banks}
  ${source}
  ${garage?catalogue:'const collection=[]'}
  let edition=null
  return {
-  models,profiles:motorProfiles,create:createPowertrain,gearFor,ratios,
+  models,profiles:motorProfiles,create:createPowertrain,createFieldAudio,gearFor,gearRPM,
   builds:collection.map(c=>({...c,sound:carVoice(c)})),
-  select(c){edition=c}
+  select(c,index){
+   edition=c
+   vehicle=c?.base??index
+   if(typeof physicsMode!=='undefined')physicsMode=2
+   if(c)models[vehicle]={...c.spec,name:c.name}
+  }
  }
 `)()
-if(!garage)models.push(...['Parcel','Semi','Bus','Links'].map((name,i)=>({name,ev:i===3})))
+if(!garage)models.push(...['Parcel','Semi','Bus','Links'].map((name,i)=>({name,ev:i===3,power:[155000,420000,270000,10500][i],mass:[2390,8400,10200,430][i]})))
 const rate=44100
 async function render(i){
  const car=garage?builds[i]:null
- select(car)
+ select(car,i)
  const model=car?{name:car.name,...car.spec}:models[i],p=car?.sound||profiles[i]
  assert.equal(!p[1],!!model.ev)
  const context=new OfflineAudioContext(1,rate*4.5,rate)
@@ -37,12 +42,20 @@ async function render(i){
  }})
  const noise=context.createBuffer(1,rate*3,rate),data=noise.getChannelData(0)
  for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1
- const motor=create(ac,context.destination,noise)
+ const dest=context.destination
+ const field=recorded?createFieldAudio(ac,{motor:dest,exhaust:dest,turbo:dest},true,
+   async group=>fs.readFileSync('dist/audio/'+group+'.sfx')):null
+ const motor=create(ac,dest,noise,{},field)
+ field?.preload('contact')
  for(let j=0;j<270;j++){
   now=j/60
   const a=Math.max(0,Math.min(31,(now-.32)*11)-Math.max(0,now-3.16)*7)
   const gear=gearFor(a)
-  motor(car?car.base:i,a,now>.32&&now<3.16?1:0,now>3.4?.7:0,gear,Math.max(.09,a/ratios[gear-1]),0,0,now<4.31)
+  field?.begin()
+  motor(car?car.base:i,a,now>.32&&now<3.16?1:0,now>3.4?.7:0,gear,gearRPM(a),0,0,now<4.31)
+  field?.finish()
+  if(field&&j===0)await field.ready()
+  if(field&&j===170)assert(field.active()>0,'no recorded layer '+model.name)
  }
  assert.equal(bursts===0,!!model.ev)
  const audio=(await context.startRendering()).getChannelData(0)
@@ -51,10 +64,10 @@ async function render(i){
  const rms=Math.sqrt(power/audio.length)
  console.log(model.name,p[0],rms.toFixed(3),peak.toFixed(3),bursts)
  assert(rms>.006&&peak<1.55)
- if(process.argv[2]&&!garage)fs.writeFileSync(process.argv[2]+'/'+i+'.raw',Buffer.from(audio.buffer))
+ if(process.argv[2]&&!process.argv[2].startsWith('--')&&!garage)fs.writeFileSync(process.argv[2]+'/'+i+'.raw',Buffer.from(audio.buffer))
 }
 ;(async()=>{
- const count=garage?60:models.length
+ const count=garage?builds.length:models.length
  const bank=garage?builds.map(c=>c.sound):profiles
  assert.equal(bank.length,count)
  assert.equal(new Set(bank.map(p=>p.slice(1).join())).size,count)

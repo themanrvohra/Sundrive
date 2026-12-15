@@ -45,7 +45,7 @@ function islandBase(){
    if(z>=-598&&z<178&&abs(x)<455||z>=509&&z<1027&&abs(x)<255)continue
    group(x,0,z+d/2,82,2550,()=>{
     let n=z>=3627?10:1
-    for(let j=0;j<n;j++)rect(x,z+(j+.5)*d/n,100.01,d/n+.01,-.112,z<178?0x94a878:0x9eaf72,fieldTex|256,9,d/n*.09)
+    for(let j=0;j<n;j++)groundPatch(x,z+(j+.5)*d/n,100.01,d/n+.01,-.112,z<178?0x94a878:0x9eaf72,fieldTex|256,6,.237)
    })
   }
  }
@@ -252,6 +252,7 @@ function publicSpaceKit(){
  return {cycle,bench,bin,terraces,flowers,arbor}
 }
 function buildDistricts(){
+ streetFittings()
  const signs=['WEST END','DINER','PIZZA','METRO','NO. 8','GRAND','BAGELS','RECORDS','GROCERY','COFFEE','DELI','HOTEL']
  const glow=[0xe5bf87,0xd7e4ec,0xf9ce94,0xd98460]
  for(let i=0;i<12;i++){
@@ -313,6 +314,31 @@ function buildDistricts(){
    box(-4,.03,7,8,.18,3,0xc9b7a3)
    box(-4.55,h,1,1.26,3.4,1.52,0x875242,stone)
    box(-2.6,2.24,6.16,.25,.35,.21,bulb,solid)
+   // Sixty-foot frontages share a foundation. The styles vary in gable windows,
+   // shutters, covered stoops and material, even in adjacent lots.
+   const trim=i%3===2?0x3d504f:i%3===1?0x384151:0x823521
+   for(let s of [-1,1]){
+    line([s*8.06,.067,5.762],[s*8.06,h-.29,5.762],.059,trim)
+    line([s*8.06,h-.29,5.762],[s*8.76,h-.031,5.762],.052,trim)
+    box(8.748*s,h-.112,0,.16,.19,13.762,trim)
+    if(i%2){
+     box(-4.985+s*1.67,.95,6.103,.51,1.74,.129,trim,vent)
+     front(-4.985+s*1.67,1.81,6.181,.493,.081,0xc5b49c)
+    }
+    box(-4.96*s,.77,-6.115,2.96,.109,.44,trim)
+   }
+   if(i<2){
+    box(0,h+.634,6.088,1.848,1.274,.143,trim)
+    front(0,h+.74,6.182,1.56,1.046,W,glass[i]|suite,1/6,1/6)
+    front(0,h+.694,6.211,.129,1.142,0xf3e0c5)
+   }
+   if(i===3||i===4){
+    front(-5,.22,8.52,5.01,.117,trim)
+    for(let j=0;j<9;j++)line([-7+.54*j,.286,8.351],[-7+.54*j,1.08,8.351],.034,trim)
+    line([-7,1.086,8.351],[-2.68,1.086,8.351],.066,trim)
+   }
+   box(-1.41,.19,8.697,2.045,.084,.63,0xb49b86)
+   rect(-1.41,13.71,1.513,10.65,.018,0xe1d0be,paving|256,.68,4.78)
   },5,23,1120))
  }
  cityProps.push(prototypeMesh(()=>{
@@ -918,6 +944,7 @@ function bushPlane(livery){
 // South Beach is an additional 3 km of driveable sand below the promenade.
 // The apron and strand follow the same vertical curve as tire contact.
 const beachSand=texture(9,(b,n)=>{
+ if(surfaceScan(b,n,6))return
  const [clumps,ridges,fine]=grainFields(n,952,[5,21,93]),R=randomStream(86)
  noise(b,n,(x,y)=>{
   let a=clumps(x,y),d=ridges(x,y)
@@ -933,8 +960,8 @@ function beachFront(){
   let X=-1450+100*n
   group(X,0,-2878,84,1540,()=>{
    for(let j=0;j<29;j++){
-    let wet=clamp((j-21)/6,0,1),tint=shadeColor(0xfffdf6,1-.31*wet)
-    rect(X,-2824-j*4,100.003,4.007,-.067,tint,beachSand|256,7,.284)
+    let wet=clamp((j-21)/6,0,1),tint=shadeColor(0xfffdf6,1-.15*wet)
+    groundPatch(X,-2824-j*4,100.003,4.007,-.067,tint,beachSand|256,5.7,.174)
    }
    // A buoy line and timber groynes mark the shallow edge of the beach.
    for(let j=0;j<10;j++){

@@ -26,20 +26,23 @@ function aircraftSound(ac,out,effects,noise){
  function update(p,m,audible){
   if(!audible)return stop()
   const t=p.elapsed,n=p.spool,jet=!m.prop,inside=p.camera===0||p.camera===2
-  const scale=[1,.94,1.19,1.08,1.23,.957,1.04,.97,.805,.881,.762][p.id]
-  const count=p.id===10?4:p.id<3?1:2,rev=p.reverse&&p.ground
-  let doppler=1,falloff=1
+  const scale=[1,.94,1.19,1.08,1.23,.957,1.04,.97,.805,.881,.762,.735,.862,1.045][p.id]??1
+  const count=p.id===10||p.id===11?4:p.id<3?1:2,rev=p.reverse&&p.ground
+  let doppler=1,falloff=1,pan=0
   if(p.camera===6&&p.flyby){
    const dx=p.flyby.x-p.x,dz=p.flyby.z-p.z,dy=p.flyby.y-p.y
    const d=max(.1,hypot(dx,dy,dz)),radial=(dx*p.vx+dy*p.vy+dz*p.vz)/d
    doppler=343/(343-max(-197,min(158,radial)))
+   // The exterior mic stays put. Pan in the direction of travel and
+   // ease toward centre as the aircraft recedes behind the observer.
+   pan=.66*max(-1,min(1,radial/max(1,hypot(p.vx,p.vz))))
    const close=13+m.length*1.46
    falloff=min(1,1.29*close/(d+close*.18))
   }
   const beat=1+.021*sin(22*t+n*3)+.012*sin(47*t)
   const idle=min(1,14*n),rpm=idle*(.34+.66*n),power=n*n
   const base=(jet?(24+n*82)*scale:p.id<2?(11+n*34)*scale:15+n*16)*doppler
-  const blades=[2,3,5,4,20,18,22,24,19,21,18][p.id]
+  const blades=[2,3,5,4,20,18,22,24,19,21,18,19,18,20][p.id]??20
   set(main.gain,falloff*(inside?.52:1)*(.93+.06*count))
   set(fx.gain,inside?1:.54)
   core(base*(jet?1:2),rpm*(jet?.038:.062)*beat)
@@ -55,7 +58,7 @@ function aircraftSound(ac,out,effects,noise){
   pump(720+310*p.gearDown+260*p.flapTravel,moving?.13:flaps?.046:0)
   hum(112*scale,inside&&p.battery?.004:0)
   cabin(860+2*p.ias,inside&&p.battery?.018+.009*rpm:0)
-  return {doppler,falloff}
+  return {doppler,falloff,pan:pan*falloff}
  }
  return {update,stop}
 }

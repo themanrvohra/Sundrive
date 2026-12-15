@@ -144,7 +144,7 @@ async function checkAudio(){
  await eval(code)
  if(safe||recovery){
   assert($('safeStart').disabled)
-  assert.equal($('lo').getAttribute('aria-pressed'),'true')
+  assert.equal($('safeMode').getAttribute('aria-pressed'),'true')
  }
  assert(lastTick,$('load').textContent)
  frame()

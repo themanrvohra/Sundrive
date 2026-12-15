@@ -37,9 +37,9 @@ async function check(){
   sim.show(a,c)
   if(process.env.SCENES)fs.writeFileSync(process.env.SCENES+'/'+id+'.png',$('screen').tile.toBuffer('image/png'))
  }
- assert.equal(sim.collection.length,60)
- assert.equal(new Set(sim.collection.map(c=>c.id)).size,60)
- assert.equal(new Set(sim.collection.map(c=>c.make)).size,24)
+ assert.equal(sim.collection.length,103)
+ assert.equal(new Set(sim.collection.map(c=>c.id)).size,sim.collection.length)
+ assert.equal(new Set(sim.collection.map(c=>c.make)).size,32)
  $('marque').value='BMW'
  $('marque').onchange()
  assert(sim.collection.every(c=>c.button.hidden===(c.make!=='BMW')))
@@ -61,7 +61,7 @@ async function check(){
  }
  // Check the player's actual shadow path on both islands, each ramp,
  // the lower arrivals road and a single-level span over water.
- for(const [X,Z,upper] of [[4100,4400,true],[4100,4414,false],[2550,4400,true],[2380,4400,false],[4100+39*1609.344,4400,true],[0,343,false]]){
+ for(const [X,Z,upper] of [[4100,4400,true],[4100,4414,false],[2550,4400,true],[2380,4400,false],[4100+5*1609.344,4400,true],[0,343,false]]){
   assert.equal(sim.contactAt(X,Z),upper)
   const cells=new Uint32Array(sim.E.memory.buffer,sim.E.beams(),plane*2)
   const center=192*384+192
@@ -72,16 +72,18 @@ async function check(){
  // Generate all preview tiles with the same camera, material and lighting
  // code the player uses in Garage. Only the chosen mesh is loaded in game.
  if(process.env.GALLERY){
-  const atlas=createCanvas(2160,840),b=atlas.getContext('2d')
+  const atlas=createCanvas(2160,120*Math.ceil(sim.collection.length/9)),b=atlas.getContext('2d')
   b.imageSmoothingQuality='high'
   sim.pause(true)
   for(const [i,car] of sim.collection.entries()){
+   if(i<Number(process.env.FROM??0)||i>=Number(process.env.TO??sim.collection.length))continue
+   if(i%3===0)global.gc?.()
    await car.button.onclick()
    assert.equal(sim.current,car)
    sim.catalogPose();sim.show(0)
    b.drawImage($('screen').tile,i%9*240,Math.floor(i/9)*120,240,120)
   }
-  fs.writeFileSync(process.env.GALLERY,atlas.toBuffer('image/webp',88))
+  fs.writeFileSync(process.env.GALLERY,process.env.GALLERY.endsWith('.png')?atlas.toBuffer('image/png'):atlas.toBuffer('image/webp',88))
   return
  }
  if(process.env.FINISHES){
@@ -104,20 +106,31 @@ async function check(){
   console.log('Front and rear lamp previews passed')
   $('colors').children[16].click()
   const screens=new Set()
-  for(let i=0;i<5;i++){
+  for(let i=0;i<9;i++){
    $('finish').children[i].click()
    capture('finish'+i,0)
    screens.add(require('crypto').createHash('sha256').update($('screen').tile.toBuffer('image/png')).digest('hex'))
   }
-  assert.equal(screens.size,5)
+  assert.equal(screens.size,9)
+  $('finish').children[4].click()
   await sim.collection[1].button.onclick()
   await car.button.onclick()
   assert.equal($('finish').children[4].getAttribute('aria-pressed'),'true')
   assert.equal($('colors').children[16].className,'active')
-  console.log('Five distinct finishes and paint restoration passed')
+  $('rgbBody').value='#25364a';$('rgbBody').oninput()
+  for(const id of ['duo','trim','clamps']){
+   $(id+'Picker').value='#aa9977';$(id+'Picker').onchange()
+  }
+  $('finish').children[5].click();capture('specialPaint',0)
+  await sim.collection[1].button.onclick()
+  await car.button.onclick()
+  assert.equal($('rgbBody').value,'#25364a')
+  for(const id of ['duo','trim','clamps'])assert.equal($(id+'Picker').value,'#aa9977')
+  console.log('Nine distinct finishes, RGB, two tone, trim, calipers and paint restoration passed')
   return
  }
- for(const car of sim.collection){
+ for(const car of sim.collection.slice(Number(process.env.FROM??0),Number(process.env.TO??sim.collection.length))){
+  global.gc?.()
   sim.pause(true)
   await car.button.onclick()
   assert(!$('pausePane').hidden,'The garage must stay open after changing cars')

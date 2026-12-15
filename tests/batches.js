@@ -3,7 +3,7 @@
 const fs=require('fs'),assert=require('assert')
 const {createCanvas,ImageData}=require('@napi-rs/canvas')
 const src=fs.readFileSync('tests/scenarios.js','utf8')
-const test=src.slice(0,src.lastIndexOf("new Function("))
+const test=src.slice(0,src.lastIndexOf("// Run scenarios"))
 const buffers={},attributes=[],textures={},samplers={},vars={}
 let active=0,fb=null,stats={},surface={}
 function record(n,instances=1){
@@ -75,7 +75,8 @@ for(let scenario of [[0,0,0,31],[1,0,0,31],[2,0,0,246],[3,3,0,38],[2,1,0,3648],[
 }
 `
 const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor
-new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','inspect',run)(
+require('@napi-rs/canvas').loadImage('src/landscape.webp').then(image=>
+ new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','inspect','landscapeAtlas','botanicalFile',run)(
  new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('vendor/engine.wasm'))).exports,
  assert,createCanvas,ImageData,surface,()=>stats={},(s,lit)=>{
   if(upgrade&&s[0]===3)assert(promoted,'full shader never activated')
@@ -83,4 +84,4 @@ new AsyncFunction('E','assert','createCanvas','ImageData','gpu','resetStats','in
   assert.strictEqual(!!stats.shadow,lit)
   if(s[0]===2&&!slow)assert(resolves>0)
   console.log('Two frames',s.join('/'),stats)
- })
+ },image,fs.readFileSync('src/botany.bin').toString('base64')))

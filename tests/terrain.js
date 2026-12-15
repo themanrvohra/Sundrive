@@ -30,7 +30,7 @@ async function terrain(){
  const ptr=e.appendDistrict(count)
  assert(ptr>0)
  new Float32Array(e.memory.buffer,ptr,packet.data.length).set(packet.data)
- assert.equal(e.size(),count);assert.equal(e.appendDistrict(-1),0);assert.equal(e.appendDistrict(1790000),0)
+ assert.equal(e.size(),count);assert.equal(e.appendDistrict(-1),0);assert.equal(e.appendDistrict(2010000),0)
  e.indexStream(0,count,T.U,T.Z,1,1,0)
  e.streamRanges(T.U,T.Z,1,0,1,0)
  assert(e.rangeCount()>0)

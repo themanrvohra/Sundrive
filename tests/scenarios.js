@@ -13,7 +13,7 @@ function part(first,last){
  assert(a>=0&&b>a,first+last)
  return game.slice(a,b)
 }
-const production=['world','geometry','car','physics','collection','impacts','actors','events','gps','gpu','region','districts','frontier','marina']
+const production=['world','geometry','car','physics','collection','impacts','roadfleet','footpaths','actors','events','gps','gpu','region','districts','frontier','marina']
  .map(n=>n==='gps'?read(n).split('const landmarks=')[0]:read(n)).join('\n')
 const test=`
 const $=id=>({textContent:id==='district'?'Downtown':'',hidden:true,setAttribute(){}})
@@ -28,6 +28,7 @@ let rainDetail=1,bladePhase=0,wiperSetting=0,lightMode=0,km=false,ac=null,fovSca
 let row=0
 const scenes=[
  ['tide',-218,-2920,-1.96,0,9],['cascade',935,2003,Math.PI,1,9],['cycleway',143,-2788.55,Math.PI/2,1,1],['sandbar',168,-2851,-2.31,1,2],['strand',-706,-2893,1.57,0,3,4],['falls',940,2094,Math.PI,1],['egret',955,2057,3.36,1,1],['airfield',719,3877,-1.16,1],['apron',784,3937,-2.53,0],['runway',449,3966,1.57,1],['midday',2.57,31,0,1],['downtown-night',2.57,31,0,6],
+ ['shopfront',5.7,27,1.571,1],['terrace',72,-62,-1.56,1],['wetSand',-221,-2919,-1.1,1],
  ['estates',942,765.5,1.571,1],['residential',2.57,537,0,0],
  ['freeway',2.7,1285,0,1,3,0,67.056],['sunrise',2.6,2720,0,0,4],
  ['summit',-2.64,3395,Math.PI,1,5],['coast',422.5,1250,0,1,12],
@@ -71,4 +72,10 @@ if(cars){
 }
 console.log('WASM MiB',E.memory.buffer.byteLength/1048576, 'RSS MiB',process.memoryUsage().rss/1048576)
 `
-new Function('E','assert','fs','path','out','createCanvas','ImageData','cars','process',test)(E,assert,fs,path,out,createCanvas,ImageData,process.argv[3]==='cars',process)
+// Run scenarios with embedded artwork unless the fallback path is requested.
+const atlas=process.argv.includes('--fallback')?Promise.resolve(null):require('@napi-rs/canvas').loadImage('src/landscape.webp')
+atlas.then(image=>{
+ const models=process.argv.includes('--fallback')?'':fs.readFileSync('src/botany.bin').toString('base64')
+ new Function('E','assert','fs','path','out','createCanvas','ImageData','cars','process','landscapeAtlas','botanicalFile',test)(
+  E,assert,fs,path,out,createCanvas,ImageData,process.argv[3]==='cars',process,image,models)
+})

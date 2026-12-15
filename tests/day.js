@@ -7,7 +7,7 @@ let el={},$=id=>el[id]??={setAttribute(){}}
 function choice(id,start,cb){cb(start);return cb}
 let climate=0,rain=false,dirty=false,downpour=0,surfaceFilm=-1,clock=0,ac=true,mute=false,rumbles=0
 function noiseHit(){rumbles++}
-`+cut('const conditions=','const driveNotes=')+cut('let exposureLevel=','const changeDrive=')+`
+`+cut('const conditions=','const driveNotes=')+cut('let exposureLevel=',"choice('physicsMode'")+`
 for(let mode of [1,2]){
  islandHour=0;selectCycle(mode)
  const secs=(mode===1?12:30)*60
