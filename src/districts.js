@@ -698,7 +698,7 @@ function coastalLife(){
 // texture sample. The Sobel kernel wraps so the mip edges meet on long roads.
 function pavementRelief(source,stone){
  return texture(9,(b,n)=>{
-  const input=images[source].getContext('2d').getImageData(0,0,n,n).data
+  const input=new Uint8Array(E.memory.buffer,E.surface(source),n*n*4)
   const out=b.createImageData(n,n),dest=out.data,mask=n-1
   const lum=(x,y)=>input[((y&mask)*n+(x&mask))*4+1]
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){

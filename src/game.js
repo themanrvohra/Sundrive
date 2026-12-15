@@ -83,7 +83,7 @@ if(!safeStart){
 }
 if(!hardware)releaseGPU()
 if(safeStart){low=true;balanced=ultra=superUltra=false}
-for(let i=1;i<images.length;i++)if(i!==panelTex&&images[i]){images[i].width=1;images[i].height=1;images[i]=null}
+for(let i=1;i<images.length;i++)if(i!==panelTex)images[i]=null
 $('safeStart').hidden=true
 await loadStage('SETTING UP CONTROLS',98)
 $('gpu').addEventListener('webglcontextlost',e=>{
@@ -163,8 +163,23 @@ const selectTab=choice('tabs',0,i=>{
  Array.from($('pages').children).forEach((p,j)=>p.hidden=j!==i)
  $('pages').scrollTop=0
 })
-const selectAngle=choice('angles',0,i=>{
- garageAngle=[.52,1.55,2.62,0][i];garageCam=i===3?2:0;garageTilt=i===3?0:.054
+const selectTools=choice('bayTabs',0,i=>{
+ $('catalog').hidden=i!==0
+ $('styleTools').hidden=i!==1
+ $('inspectTools').hidden=i!==2
+ $('modelNotes').hidden=i!==0
+ $('pages').scrollTop=0
+})
+const selectBackdrop=choice('backdrop',0,i=>{
+ studioEnabled=i!==2
+ studioZoom=i===1?1.32:1
+ if(garageCam===2&&studioEnabled)selectAngle(4)
+ $('testLighting').hidden=!studioEnabled||garageCam===2
+})
+choice('lightCheck',0,i=>{inspectionLight=i})
+const selectAngle=choice('angles',4,i=>{
+ $('testLighting').hidden=!studioEnabled||i===3
+ garageAngle=[0,PI*.5,PI,0,.69][i];garageCam=i===3?2:0;garageTilt=i===3?0:i===4?.073:.041
 })
 const selectView=choice('cameras',0,i=>{cam=i;orbit=tilt=0})
 let wiperSetting=0,rainDetail=1,bladePhase=0
@@ -480,28 +495,42 @@ function raceMap(){
 $('traffic').onclick=()=>{traffic=!traffic;$('traffic').setAttribute('aria-pressed',traffic);dirty=true;clearSpawn()}
 $('people').onclick=()=>{walkers=!walkers;$('people').setAttribute('aria-pressed',walkers);dirty=true}
 collection.forEach((c,i)=>{
- const make=c.name.split(' ')[0]
+ const make=c.name.match(/^(Land Rover|Aston Martin|[^ ]+)/)[0]
  c.make=make
- const type=c.info.split('  ')[0],sound=c.spec.ev?15:/V12/.test(type)?13:/V10/.test(type)?14:/V8/.test(type)?(c.id==='f430'?14:8):0
- c.sound=[...motorProfiles[sound]]
- c.sound[0]=type
- if(/V10/.test(type))c.sound[1]=10
- if(!c.spec.ev)c.sound[4]+=i*4-52
- c.trim={BMW:0x59332a,Lamborghini:0x39393e,McLaren:0x33373c,Ferrari:0x692628,Porsche:0x795444}[make]
- c.accent={BMW:0x559bed,Lamborghini:0xffc529,McLaren:0xff741d,Ferrari:0xf52925,Porsche:0xe3c398}[make]
+ c.sound=carVoice(c)
+ c.trim={BMW:0x59332a,Lamborghini:0x39393e,McLaren:0x33373c,Ferrari:0x692628,Porsche:0x795444,Ford:0x49312a,Jeep:0x4d3431,Volvo:0x715039,Volkswagen:0x754135,Jaguar:0x8a4c31,'Mercedes-Benz':0x624536,Audi:0x3c4148,Lexus:0x654639,Tesla:0x414249}[make]||[0x353639,0x252a34,0x642d23,0x3a3532][i%4]
+ c.accent={BMW:0x559bed,Lamborghini:0xffc529,McLaren:0xff741d,Ferrari:0xf52925,Porsche:0xe3c398,'Mercedes-Benz':0x87c1ff,Volkswagen:0xffc877,Jeep:0xe2b561,Jaguar:0x44dfb0,Nissan:0xff414b,Mazda:0xe95840,Chevrolet:0xfccb52,Volvo:0x90dfff,Hyundai:0x7dbaff,Koenigsegg:0xe1a157,Ford:0x5cbaff,Audi:0xff585f,Honda:0xff4b44,Tesla:0xc7f7ff}[make]||[0xf2ca77,0x78b6df,0xeb7154,0x78ddcf][i%4]
  c.button=document.createElement('button')
- c.button.innerHTML=(c.id==='m4-club'?'M4 Club':c.name.slice(make.length+1))+'<small>'+make.toUpperCase()+(c.wing?' · TUNED':'')+'</small>'
+ c.button.style.setProperty('--col',i%9*12.5+'%')
+ c.button.style.setProperty('--row',Math.floor(i/9)*100/6+'%')
+ const modelName=c.id==='m4-club'?'M4 Club':c.name.slice(make.length+1)
+ c.button.innerHTML='<span class="carArt" aria-hidden="true"></span><small>'+make.toUpperCase()+(c.wing?' · TUNED':'')+'</small><span class="modelName">'+modelName+'</span>'
  $('editions').append(c.button)
  c.button.onclick=()=>selectEdition(c)
 })
-for(const [i,b] of [...$('makes').children].entries()){
- b.setAttribute('aria-pressed',String(!i))
- b.onclick=()=>{
-  for(const other of $('makes').children)other.setAttribute('aria-pressed',String(other===b))
-  for(const c of collection)c.button.hidden=!!i&&(b.textContent==='Tuned'?!c.wing:c.make!==b.textContent)
-  $('editions').scrollTop=0
- }
+const marque=$('marque'),classTabs=[...$('makes').children]
+for(const make of [...new Set(collection.map(c=>c.make))].sort()){
+ const item=document.createElement('option')
+ item.textContent=item.value=make
+ marque.append(item)
 }
+function garageFilter(index=0){
+ const make=marque.value||''
+ let n=0
+ for(const [i,b] of classTabs.entries()){
+  b.disabled=!!i&&!collection.some(c=>(!make||c.make===make)&&c.group===b.textContent)
+  b.setAttribute('aria-pressed',String(index===i))
+ }
+ for(const c of collection){
+  c.button.hidden=!!make&&c.make!==make||!!index&&c.group!==classTabs[index].textContent
+  if(!c.button.hidden)n++
+ }
+ $('matchCount').textContent=n+(n===1?' model':' models')
+ $('pages').scrollTop=0
+}
+for(const [i,b] of classTabs.entries())b.onclick=()=>{if(!i)marque.value='';garageFilter(i)}
+marque.onchange=()=>garageFilter()
+garageFilter()
 for(const [i,b] of [...$('finish').children].entries())b.onclick=()=>chooseFinish(i)
 for(let v of models){
  let button=document.createElement('button');button.textContent=v.name;$('garage').append(button)
@@ -509,6 +538,7 @@ for(let v of models){
 function describeCar(){
  syncEdition()
  let v=models[vehicle],category=['Grand tourer','Sport utility','Open two-seater','Gas launch concept','Crew pickup','Rally hatch','Muscle coupe','Electric sedan','Track coupe','Off-road utility','Sport wagon','Drift coupe','Electric hypercar · AWD','V12 supercar · AWD','Track supercar · RWD','Electric supercar · AWD'][vehicle]
+ $('previewType').textContent=edition?'SUNDRIVE   /   '+edition.group.toUpperCase():'SUNDRIVE   /   GARAGE'
  $('previewName').textContent=Dispatch.state.car>=16?Transit.extra[Dispatch.state.car-16]:v.name
  showEngineMix()
  $('spec').textContent=edition?'':category+'   /   '+round(v.power/745.7)+' hp   /   '+v.mass.toLocaleString('en-US')+' kg'
@@ -824,7 +854,7 @@ function pause(p,showMap=false){
  paused=p;$('pausePane').hidden=!p||showMap;resetInput();drag=null;last=performance.now();sound()
  document.body.classList.toggle('inspect',p&&!showMap);dirty=true
  if(showMap)return
- if(p){raceMenu();selectTab(0);selectAngle(0);$('resume').focus({preventScroll:true})}
+ if(p){raceMenu();selectTab(0);selectTools(0);selectAngle(4);$('resume').focus({preventScroll:true})}
  else document.activeElement.blur()
 }
 function cameraView(){selectView((cam+1)%5);dirty=true;flash(['Chase camera','High chase','Driver seat','Hood camera','Tracking camera'][cam])}
@@ -863,7 +893,7 @@ $('install').onclick=async()=>{
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}}
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen'})
-for(let [name,c] of Object.entries({Amber:0xff9304,Crimson:0xe4161e,Ocean:0x1264f5,Mint:0x00cca1,Pearl:0xf8f3e9,Graphite:0x333445,Violet:0x713acc,Lime:0xafe929,Blush:0xf15393,Ice:0x78dafa,Obsidian:0x101117,Titanium:0x73777b,Slate:0x3a4655,Forest:0x123e34,Oxblood:0x631923,Plum:0x392438,Midnight:0x142848,Champagne:0xc5af91})){
+for(let [name,c] of Object.entries({Amber:0xff9304,Crimson:0xe4161e,Ocean:0x1264f5,Mint:0x00cca1,Pearl:0xf8f3e9,Graphite:0x333445,Violet:0x713acc,Lime:0xafe929,Blush:0xf15393,Ice:0x78dafa,Obsidian:0x101117,Titanium:0x73777b,Slate:0x3a4655,Forest:0x123e34,Oxblood:0x631923,Plum:0x392438,Midnight:0x142848,Champagne:0xc5af91,'Signal Yellow':0xf3c515,'Nardo Gray':0x949797,'Racing Blue':0x123eb4,Juniper:0x356457,Alpine:0xe6ebee,'Dark Copper':0x814628})){
  let b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.style.backgroundColor='#'+c.toString(16).padStart(6,'0');if(c===paint)b.className='active'
  b.rgb=c;b.onclick=()=>{paint=c;if(finishMode===3)chooseFinish(2);rememberPaint();$('shadeName').textContent=name;dirty=true;for(let t of $('colors').children)t.className='';b.className='active'}
  $('colors').append(b)
@@ -1024,10 +1054,26 @@ function updateProbe(){
  }
  probeSerial++
 }
+// A static preview can afford a sharper render than real-time driving.
+// While dragging, keep the live frame budget. Restore it exactly on exit.
+let garagePixels=false
+function studioSize(enabled){
+ if(!enabled){
+  if(garagePixels){garagePixels=false;resize()}
+  return
+ }
+ const area=innerWidth*innerHeight
+ const multiplier=min(max(1,devicePixelRatio||1),sqrt((hardware?3450000:2230000)/area))
+ const width=round(innerWidth*multiplier),height=round(innerHeight*multiplier)
+ if(width<=w||height<=h)return
+ w=canvas.width=width;h=canvas.height=height
+ frame=null;garagePixels=true
+}
 function draw(){
  let saved=[cam,orbit,tilt]
  if(paused&&!$('pausePane').hidden&&stage===0){cam=garageCam;orbit=garageAngle;tilt=garageTilt}
  else if(keys.q){cam=0;orbit=PI;tilt=0}
+ studioSize(edition&&cam===0&&paused&&stage===0&&studioEnabled&&!drag&&!$('pausePane').hidden&&!Dispatch.plane&&$('pausePane').clientWidth)
  if(edition&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
  paintScene()
  ;[cam,orbit,tilt]=saved
@@ -1053,9 +1099,13 @@ function lampScale(focal,forward,cosPitch,vertical,sinPitch){
  const depth=forward*cosPitch+vertical*sinPitch
  return depth>.125?focal/depth:0
 }
+function onUpperRoad(){
+ return !endless&&typeof Lands!=='undefined'&&x>1750&&abs(z-Transit.Z-436)<=10&&Lands.height(x,z)>Transit.H+.001
+}
 function paintScene(){
  const extra=typeof Dispatch!=="undefined"&&Dispatch.started
  if(extra&&Dispatch.plane)return Dispatch.flightDraw()
+ if(edition&&studioEnabled&&cam===0&&paused&&stage===0&&!$('pausePane').hidden)return inspectionFrame()
  const roadBase=(V,X=x)=>extra&&X>1250&&!endless?Lands.height(X,V):E.ground(V)
  let a=cam>=2?yaw:angle+orbit,d=cam===0?6.18:cam===1?8.8:cam===2?.036:-.23,up=cam===0?1.93:cam===1?4.27:cam===2?1.19:1.18
  let pitch=(cam===0?.104:cam===1?.284:cam===2?.117:.09)+(cam>=2?0:tilt)
@@ -1064,9 +1114,9 @@ function paintScene(){
   d=7.3+1.26*sin(clock*.328);up=1.74+.6*sin(clock*.328)+.016*abs(speed)
   pitch=Math.atan2(up-.92,d+1.6)+tilt
  }
- if(vehicle===1||models[vehicle].cab===1){up+=cam===2||cam===3?.443:.61;if(cam<2||cam===4)d+=.98}
+ if(vehicle===1||models[vehicle].cab===1){up+=cam===2&&edition?0:cam===2||cam===3?.443:.61;if(cam<2||cam===4)d+=.98}
  if(vehicle===2&&cam===0)d-=.26
- if(vehicle>=4&&cam<2)d+=.95*(models[vehicle].len-2.34)
+ if((vehicle>=4||edition)&&cam<2)d+=.95*(models[vehicle].len-2.34)
  const rigType=extra?Dispatch.state.car:-1
  if(rigType>=16){
   const trailer=rigType===17&&Dispatch.trailer
@@ -1076,7 +1126,7 @@ function paintScene(){
   else if(rigType!==19){d+=rigType===18?4:2.85;up+=1.53;pitch+=.106}
   else {d+=.8;up+=.4}
  }
- let grade=(roadBase(z+1)-roadBase(z-1))*.5,gradeX=extra&&x>1250?(roadBase(z,x+1)-roadBase(z,x-1))*.5:0
+ let grade=onUpperRoad()?0:(roadBase(z+1)-roadBase(z-1))*.5,gradeX=extra&&x>1250?(roadBase(z,x+1)-roadBase(z,x-1))*.5:0
  up+=hitTimer*.29*sin(clock*92);pitch-=grade*cos(a)+gradeX*sin(a)+roadFeel*(cam>=2?.56:.135)*(dive+curbPitch+punch*.32)
  let A=sin(a),B=cos(a),C=sin(pitch),D=cos(pitch)
  if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13;if(edition){pitch+=.084;C=sin(pitch);D=cos(pitch)}}
@@ -1090,6 +1140,8 @@ function paintScene(){
  }
  f=min(h*.977,w*.86)*(1-.0021*abs(speed))/fovScale
  if(edition&&paused&&!$('pausePane').hidden&&stage===0&&cam===0)f*=w/h<.83?1.58:min(1.82,.69*w/h+.21)
+ const liftCab=edition?cabinOffset(edition):vehicle===1||models[vehicle].cab===1?.427:vehicle===2?-.05:0
+ E.vehicleFrame(+onUpperRoad(),.882+liftCab,.945+liftCab,edition?.beam??.81)
  let isBraking=!!(pad.hand||keys[' ']||brakePressure>.08||shiftHold>0)
  if(extra&&!endless&&x>1540&&Lands.extension(x,z)){
   E.rewind(dynamicStart)
@@ -1105,7 +1157,7 @@ function paintScene(){
  }
  let mode=extra&&Dispatch.state.car>=16?1:cam===3?2:cam===2?0:d<2.85?1:0
  let X=x-A*d,Z=z-B*d
- if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(rigType>=16?0:(vehicle===2?-.045:0)+seatDrop[vehicle]*.61)-.39*(roll+shock);f*=rigType>=16?.81:.598}
+ if(cam===2){X-=B*.39;Z+=A*.39;up+=hop+(rigType>=16?0:edition?liftCab:(vehicle===2?-.045:0)+seatDrop[vehicle]*.61)-.39*(roll+shock);f*=rigType>=16?.81:.598}
  // Keep tire contact on raised sidewalks and grass strips.
  up+=curb+roadBase(Z,X)+clamp(heave-curb,-.075,.075)*roadFeel*(cam===2?.82:.47)
  if(cam===2)up-=.39*curbRoll
@@ -1143,7 +1195,7 @@ function paintScene(){
  }
  // Both the tail lamps and camera must be in the same elevation frame.
  const relativeHeight=up-(roadBase(z)+curb+hop)
- if((!extra||Dispatch.state.car<16)&&cam<2&&d>2.85&&cos(a-yaw)>.42)for(let s of [-1,1]){
+ if(!edition&&(!extra||Dispatch.state.car<16)&&cam<2&&d>2.85&&cos(a-yaw)>.42)for(let s of [-1,1]){
   let u=.74*s*cos(yaw-a)-2.39*sin(yaw-a),v=d-2.39*cos(yaw-a)-.74*s*sin(yaw-a),q=lampScale(f,v,D,relativeHeight-.76,C)
   glow(w/2+u*q,h/2-((.76-relativeHeight)*D+v*C)*q,q*(isBraking?.56:.28),isBraking?'#ff180780':'#ff14063c')
  }
@@ -1212,7 +1264,7 @@ function tireMist(X,Y,Z,A,B,C,D){
  function emit(cx,cz,heading,velocity,slipSpeed,axle,halfWidth,player){
   let a=abs(velocity)
   if(a<4)return
-  let h0=E.ground(cz),dir=velocity<0?-1:1,U=sin(heading),V=cos(heading)
+  let h0=!endless&&cx>1250?Lands.height(cx,cz):E.ground(cz),dir=velocity<0?-1:1,U=sin(heading),V=cos(heading)
   let film=wet?filmAt(cx,cz):0
   let strength=clamp((ford&&player?1:wet?surfaceFilm*((climate===4?.55:.31)+film*.39):0)+(player?drift*.64+(launch?.9:0)+(dust?.47:0):0),0,1)*min(1,(a-4)/19)
   if(!strength)return

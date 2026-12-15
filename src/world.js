@@ -3,9 +3,18 @@ let seed=195761
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[floor(rnd()*a.length)]
 const solid=512,cut=1024,road=256|131072,W=0xffffff,obstacles=[]
 const images=[],rayBoxes=[],parkedCars=[];let ti=0
-function texture(p,paint){
- let c=document.createElement('canvas'),n=c.width=c.height=1<<p,b=c.getContext('2d'),i=++ti
- paint(b,n);images[i]=c;let ptr=E.allocTex(i,p);new Uint8Array(E.memory.buffer,ptr,4*n*n).set(b.getImageData(0,0,n,n).data);E.mip(i);return i
+function texture(p,paint,live=false){
+ const c=document.createElement('canvas'),n=c.width=c.height=1<<p,i=++ti
+ const b=c.getContext('2d',{willReadFrequently:true})
+ paint(b,n)
+ const ptr=E.allocTex(i,p)
+ new Uint8Array(E.memory.buffer,ptr,4*n*n).set(b.getImageData(0,0,n,n).data)
+ E.mip(i)
+ // Static texels already live in the WASM mip chain. Release the drawing
+ // surface immediately instead of keeping every backing store until 94%.
+ images[i]=live?c:{width:n}
+ if(!live){c.width=1;c.height=1}
+ return i
 }
 function noise(b,n,fn){
  let im=b.createImageData(n,n),a=im.data

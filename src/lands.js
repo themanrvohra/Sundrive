@@ -167,7 +167,7 @@ const Lands=(()=>{
   const k=E.size(),phase=travel/.338
   showTraffic({a,oa:0,x:X,z:V,ox:0,oz:0,color:color%8,braking,rolls:[phase,phase,phase,phase]},16,false)
   E.pose(k,0,H+.075+(raised?elevated(X,V):0),0,0,1)
-  if(travel)E.beam(X,V,sin(a),cos(a),1,+braking,+(climate>=2),2.34)
+  E.beam(X,V,sin(a),cos(a),raised&&elevated(X,V)>.001?3:travel?1:0,+braking,+(climate>=2),2.34)
   if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:1,d:2.3})
  }
  function roadLine(X,V,w,d,y=H){
@@ -290,9 +290,9 @@ const Lands=(()=>{
   // the actual ramp plane so paint and reflectors follow the grade.
   const deck=(a,b,u,v)=>{
    const pt=(t,d,y)=>[a+(b-a)*t,u+(v-u)*t+y,V+d]
-   const band=(d,w,h,c,f=0,g=1)=>quad(pt(f,d-w,h),pt(f,d+w,h),pt(g,d+w,h),pt(g,d-w,h),c,256)
+   const band=(d,w,h,c,f=0,g=1)=>quad(pt(f,d-w,h),pt(f,d+w,h),pt(g,d+w,h),pt(g,d-w,h),c,256|1048576)
    const nearDeck=near((a+b)*.5,V,535)
-   quad(pt(0,-9.2,0),pt(0,9.2,0),pt(1,9.2,0),pt(1,-9.2,0),0xb1b3b7,road|asphalt,2.36,abs(a-b)/8)
+   quad(pt(0,-9.2,0),pt(0,9.2,0),pt(1,9.2,0),pt(1,-9.2,0),0xb1b3b7,road|asphalt|1048576,2.36,abs(a-b)/8)
    for(let r of [-1,1]){
     const face=(d,e,h,j,col)=>quad(pt(0,d*r,h),pt(1,d*r,h),pt(1,e*r,j),pt(0,e*r,j),col)
     face(8.84,9.06,0,.38,0x969493)

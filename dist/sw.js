@@ -1,5 +1,5 @@
 // A network-first shell. Never cache authentication redirects or outside pages.
-const cacheName='sundrive-islands-v25'
+const cacheName='sundrive-islands-v26'
 const root=new URL('./',self.location.href)
 const assets=['','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','favicon.ico','favicon.svg'].map(p=>new URL(p,root).href)
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))

@@ -23,7 +23,7 @@ for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js
  if data.count('@'+f)!=1: raise RuntimeError('Missing or repeated script slot '+f)
  data=data.replace('@'+f,src)
 data=data.replace('@transport.css',Path('src/transport.css').read_text())
-for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg']:
+for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp']:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 Path('dist/index.html').write_text(data)
 import json,os

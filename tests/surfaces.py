@@ -142,3 +142,45 @@ clear=shadeTest(0,False);left=shadeTest(-.78);right=shadeTest(.78)
 print('occlusion and moving cascade',delta(clear,left),delta(left,right))
 assert delta(clear,left)>1600 and delta(left,right)>2700
 assert sum(clear)>sum(left) and sum(clear)>sum(right)
+
+# Activate a mobile contact shadow on one level at a time. No channel from
+# the upper roadway should be visible in the ground-level sample or vice versa.
+vec('shadowSize',0)
+def roadShadow(upper,stamp):
+ G.glActiveTexture(33990)
+ black=bytes([0,0,0,218])*8
+ clear=bytes(32)
+ pixels=(black if stamp==0 else clear)+(black if stamp==1 else clear)
+ G.glTexSubImage2D(3553,0,0,0,4,4,6408,5121,pixels)
+ G.glVertexAttrib1f(3,F(256|131072|(upper<<20)))
+ return render(0,0,0)
+for layer in range(2):
+ baseline=roadShadow(layer,-1)
+ assert baseline==roadShadow(layer,1-layer)
+ assert delta(baseline,roadShadow(layer,layer))>5000
+print('Both bridge levels isolate contact shadows')
+# Verify material, lamp and reflection outputs with the production fragment
+# program. Stay independent of browser-specific MSAA and postprocessing.
+uni('mode',1);vec('baySize',1,2.3,1.35)
+G.glVertexAttrib1f(3,F(4096))
+G.glVertexAttrib3f(1,F(.1),F(.8),F(-.6))
+finishes=[]
+for i in range(5):
+ uni('bodyFinish',i)
+ finishes.append(render(0,0,0))
+assert len(set(finishes))==5
+uni('lightPass',2)
+assert delta(render(0,0,0),finishes[-1])>5000
+uni('lightPass',0)
+G.glVertexAttrib3f(2,F(74),F(31),F(32))
+for lamp,control in [(2,'brake'),(6,'lampsOn'),(3,'turn'),(4,'reverse')]:
+ G.glVertexAttrib1f(3,F(98304|lamp))
+ before=render(0,0,0)
+ if lamp in [2,6]:uni(control,1)
+ else:vec('indicators',int(lamp==3),int(lamp==4))
+ after=render(0,0,0)
+ assert delta(after,before)>6000 and sum(after)>sum(before),control
+ if lamp in [2,6]:uni(control,0)
+ else:vec('indicators',0,0)
+print('Studio finishes, polished floor, brake lights, turn, reverse and low beams passed')
+

@@ -29,6 +29,7 @@ void main(){
  vec3 localPosition=position;
  if(mode==1){localPosition=turn(P);if((mat&4096)!=0)T=turn(T);}
  if(mode==1||mode==4)P=car+localPosition;
+ if(lightPass==2)P.y=-P.y;
  if(mode==3){
   P=vec3(pose.x+position.x*pose.w+position.z*pose.z,position.y*length(pose.zw)+altitude+14.*smoothstep(1120.,1420.,pose.y)-4.*smoothstep(1804.,1954.,pose.y)+2.8*smoothstep(2410.,2550.,pose.y)+33.*smoothstep(2910.,3370.,pose.y)-11.*smoothstep(3370.,3626.,pose.y),pose.y+position.z*pose.w-position.x*pose.z);
  }
@@ -59,6 +60,8 @@ precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
 uniform int bodyFinish;
+uniform vec4 axleLight;
+uniform vec2 groundSlope;
 uniform vec3 eye,car,paint,lens,bodyFrame;
 uniform vec4 view;
 uniform vec2 heading;
@@ -95,6 +98,117 @@ float sat(float a){return clamp(a,0.,1.);}
 #ifndef QUICK
 // Intersect the view ray with a moving cloud layer. Stop each march at
 // the nearest road, wing, or building so the deck can be flown through.
+uniform vec3 baySize;
+float sq(float x){return x*x;}
+float ease(float v){return smoothstep(0.,1.,v);}
+// Interior of the inspection bay, in car coordinates. Trace the same panels
+// for camera rays, glass and body reflections. No extra cube-map captures.
+float fold(float v){return abs(v-floor(v)-.5);}
+float strip(float x,float w,float blur){return ease(.5+(w-abs(x))/blur);}
+vec3 studioRay(vec3 p,vec3 d,bool reflection){
+ float tx=(d.x>0.?10.-p.x:10.+p.x)/max(.0001,abs(d.x));
+ float tz=(d.z>0.?12.-p.z:12.+p.z)/max(.0001,abs(d.z));
+ float ty=(d.y>0.?6.8-p.y:p.y)/max(.0001,abs(d.y));
+ float edge=min(tx,tz);
+ vec3 hit=p+d*min(edge,ty);
+ float a=hit.x,b=hit.z,h=hit.y;
+ if(ty<edge&&d.y<0.){
+  float r=sqrt(a*a+b*b);
+
+ 
+  float shade=.087*ease((a+.34*b+3.)*.45)*ease((4.-a-.34*b)*.35);
+  float grain=a*431.4+b*326.7;
+  float grit=fold(grain*fold(grain*.027));
+  float k=.255+.037*b/12.+shade+grit*.026;
+  vec3 stone=vec3(.916,.977,1.06)*k;
+  float seam=.14*strip(min(fold(a*.36),fold(b*.36)),.0019,.006);
+  float rim=strip(r-3.96,.026,.025);
+  float slab=strip(r,3.94,.012);
+  vec3 color=stone*(1.-seam)*(1.-slab)+vec3(.316,.342,.38)*(1.+grit*.046-r*.023)*slab;
+  color=color+vec3(.62,.58,.49)*rim+vec3(.042,.048,.059)*ease((r-4.)*.6);
+  // Long, diffused patches of light from the high windows.
+  float band=strip(a+.42*b+2.1,1.59,.74)+strip(a+.42*b-2.27,1.6,.69);
+  color=color+vec3(.137,.115,.085)*(band*(.3+.7*ease((b+6.)*.115)));
+  color=color+vec3(.08,.069,.053)*ease((abs(a)-5.)*.2);
+  if(reflection)return color*.79;
+  float dx=max(0.,abs(a)-baySize.x*.68),dz=max(0.,abs(b)-baySize.y*.79);
+  float dx2=max(0.,abs(a+.23)-baySize.x*.88),dz2=max(0.,abs(b-.28)-baySize.y*.94);
+  float ao=.75/(1.+(dx*dx+dz*dz)*4.3);
+  float shadeCast=.46/(1.+(dx2*dx2+dz2*dz2)*2.2);
+  float w=abs(a)-baySize.x*.83,t=abs(b)-baySize.z;
+  float tire=.79/(1.+w*w*27.+t*t*19.);
+  float heel=.56*strip(t,.173,.12)*strip(w,.096,.089);
+  return color*((1.-ao)*(1.-shadeCast)*(1.-tire)*(1.-heel));
+ }
+ if(ty<edge){
+  float panel=strip(a,3.8,.084)*strip(b,6.8,.086);
+  float light=strip(fold(a*.37),.39,.046)*strip(b,5.6,.071);
+  return vec3(.118,.13,.149)+vec3(.969,.973,1.)*(panel*(.3+.76*light));
+ }
+ float u=tx<tz?b:a;
+ float inset=strip(u,8.2,.08);
+ float foot=strip(h-.13,.13,.036);
+ float wide=strip(u,7.44,.09);
+ float reveal=strip(h-.317,.029,.032);
+ float tint=strip(h-3.46,2.35,.089);
+ float rib=fold(u*4.8);
+ float veil=strip(rib,.082,.087);
+ float vertical=.17+.14*ease(h*.44)+.095*strip(u,4.7,6.);
+ float variant=.81+.19*fold(u*.142);
+ vec3 stone=vec3(.956,.989,1.067)*(vertical*variant*(1.-veil*.19));
+ stone=stone*(1.-.48*foot)+vec3(.17,.127,.084)/(.95+sq(h-.38)*2.7);
+ vec3 wall=stone+vec3(.84,.593,.292)*(reveal*inset);
+ if(tx<tz){
+  float blind=strip(fold(u*.62),.024,.036);
+  float panel=tint*wide;
+  vec3 sky=mix(vec3(1.19,1.043,.836),vec3(.45,.623,.843),ease((h-1.)*.215));
+  float rail=strip(h-4.81,.047,.037);
+  float sill=strip(h-1.12,.096,.043);
+  wall=mix(wall,sky,panel*(1.-.89*max(blind,rail)));
+  wall=wall*(1.-sill*wide*.69);
+ }else{
+  float alcove=strip(h-3.31,2.31,.05)*inset;
+  float wash=strip(u,6.3,4.4)*ease(h*.36);
+  wall=mix(wall,vec3(.137,.155,.188)+vec3(.166,.175,.2)*wash,alcove);
+  float fluted=strip(abs(u)-6.4,1.79,.03);
+  wall=mix(wall,vec3(.245,.158,.113)*(.71+rib-veil*.47),fluted*alcove);
+  float lamp=strip(abs(u)-4.735,.073,.055)*strip(h-3.28,2.18,.097);
+  wall=wall+vec3(1.,.85,.65)*(lamp+.17/(1.+sq(abs(u)-4.735)*6.));
+ }
+ return wall;
+}
+vec3 studioPaint(vec3 p,vec3 n,vec3 d,vec3 base,int flags,int coating){
+ float facing=abs(n.x*d.x+n.y*d.y+n.z*d.z);
+ vec3 r=d-n*(2.*(n.x*d.x+n.y*d.y+n.z*d.z));
+ vec3 env=studioRay(p,r,true);
+ float f=sq(1.-min(facing,1.));
+ float sky=sat(n.y*.63+.56);
+ float key=sat(.58*n.x+.63*n.y-.51*n.z);
+ float side=sat(-.71*n.x+.3*n.y+.61*n.z);
+ float light=.43+.45*sky+.24*key+.17*side;
+ float occ=.62+.38*ease(p.y*1.63);
+ float catchLight=ease((env.y-.66)*2.8);
+ if((flags&8192)!=0)return vec3(.023,.041,.061)+env*(.37+.37*f);
+ if((flags&65536)!=0){
+  float metallic=ease((base.z-.49)*4.8)*(1.-ease((base.x-.8)*5.));
+  return (base*(light*(1.-metallic*.44))+env*(.037+.39*metallic+.082*f))*occ;
+ }
+ if((flags&16384)!=0){base=vec3(.039,.045,.058);coating=2;}
+ if(coating==3)return vec3(.009,.011,.016)*light+env*(.009+.047*f);
+ float sheen=coating==1?.112:coating==2?.04:.28;
+ float streak=strip(abs(r.x)-.917,.041,.061)*strip(r.y-.25,.27,.056);
+ vec3 pigment=base*(light*(1.-.075*f));
+ vec3 shine=env*(sheen*(.54+f)+.068*f)+vec3(.88,.9,1.)*((catchLight*.29+streak*.53)*sheen);
+ if(coating==4){
+  float row=(p.x+p.z)*96.,col=(p.y*1.35+p.z-p.x)*96.;
+  float twill=fold((floor(row)+floor(col))*.25+.125)>.24?fold(row):fold(col);
+  pigment=(vec3(.07,.076,.084)+base*.064)*((.76+twill*.75)*light);
+  shine=shine*.84;
+ }
+ vec3 c=(pigment+shine+env*base*(sheen*.57))*occ;
+ vec3 peak=vec3(max(0.,c.x-.82),max(0.,c.y-.82),max(0.,c.z-.82));
+ return c-peak+vec3(peak.x/(1.+5.*peak.x),peak.y/(1.+5.*peak.y),peak.z/(1.+5.*peak.z));
+}
 vec3 flightCloud(vec3 color,vec3 dir,float farT){
  if(flying!=1||low==1||farT<40.)return color;
  bool rainCell=climate==3||climate==4;
@@ -438,6 +552,7 @@ vec3 renderSurface(float sunlit){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
   if(flying==1)uv=mat2(bank.y,-bank.x,bank.x,bank.y)*uv;
   float z=view.w+uv.y*view.z;
+  if(baySize.x>0.)return studioRay(eye,normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x)),false);
 #ifdef QUICK
   return ambientSky(normalize(vec3(uv.x*view.y+z*view.x,uv.y*view.w-view.z,z*view.y-uv.x*view.x)));
 #else
@@ -459,6 +574,10 @@ vec3 renderSurface(float sunlit){
  if(cabin==1&&(mat&4096)!=0&&(mat&1048576)!=0)return vec3(.102,.11,.141);
  if((mat&4096)!=0){
   vec3 n=normalize(T);
+  if(baySize.x>0.){
+   vec3 signY=lightPass==2?vec3(1.,-1.,1.):vec3(1.);
+   return studioPaint(P*signY,n,d*signY,(mat&65536)!=0?C:paint,mat,bodyFinish);
+  }
   if(mode==1&&(mat&4194304)==0){
    vec2 right=vec2(heading.y,-heading.x);
    vec3 local=vec3(dot(P.xz-car.xz,right),P.y-bodyFrame.y,dot(P.xz-car.xz,heading));
@@ -473,6 +592,12 @@ vec3 renderSurface(float sunlit){
 #ifndef QUICK
   if(mode==1&&low!=1&&r.y>max(abs(r.x),abs(r.z)))refl=bounce(P,r);
 #endif
+  if((mat&65536)!=0){
+   float metal=smoothstep(.52,.73,C.b)*(1.-smoothstep(.79,.94,C.r));
+   float illumination=.42+.235*n.y+(climate>=5?.22:climate>=2?.5:sunlit)*(.13+.44*max(dot(n,sun),0.));
+   float floorFade=mix(.67,1.,smoothstep(.04,.76,P.y-bodyFrame.y));
+   return (C*illumination*(1.-.34*metal)+refl*(.032+.345*metal+.109*fr))*floorFade;
+  }
   if((mat&8192)!=0)return vec3(.017,.037,.064)+refl*(glassShade==2&&mode==1?.44:.7);
   float lit=climate>=5?.1:climate>=2?.33:sunlit;
   vec3 col=(mat&16384)!=0?vec3(.048,.052,.072):(mat&512)!=0?C:paint;
@@ -515,6 +640,16 @@ vec3 renderSurface(float sunlit){
  }
  if((mat&32768)!=0){
   float side=dot(P.xz-car.xz,vec2(heading.y,-heading.x));
+  if((mat&65536)!=0){
+   int lensType=mat&255;
+   if(lensType==1)return brake==1?vec3(1.,.116,.073):C*(lampsOn==1?1.:.81);
+   if(lensType==2)return brake==1?vec3(1.,.39,.225):C;
+   if(lensType==3&&side*indicators.x>0.)return vec3(1.,.645,.081);
+   if(lensType==4&&indicators.y>.5)return vec3(.93,.96,1.);
+   if(lensType==6&&lampsOn==1)return vec3(.955,.978,1.);
+   if(lensType==10&&brake==1)return vec3(1.,.174,.094);
+   return C;
+  }
   if(side*indicators.x>.66)return vec3(1.,.685,.102);
   if(indicators.y>.5&&abs(side)>.38&&abs(side)<.59)return vec3(.906,.953,1.);
   return brake==1?vec3(1.,.41,.28):C;
@@ -609,18 +744,21 @@ vec3 renderSurface(float sunlit){
   }
   vec2 right=vec2(heading.y,-heading.x);
   float along=dot(off,heading),side=abs(dot(off,right));
-  vec2 tire=vec2(side-.91,abs(along)-1.44);
-  c*=1.-.68*sat(1.-dot(tire,tire)*6.);
-  if(lampsOn==1&&along>1.65&&along<63.){
+  float layer=(mat&1048576)!=0?1.:0.;
+  float delta=abs(P.y-bodyFrame.y-dot(off,groundSlope));
+  bool sameRoad=layer==axleLight.w;
+  vec2 tire=vec2(side-axleLight.x,abs(along)-axleLight.y);
+  if(sameRoad&&delta<.85)c*=1.-.71*sat(1.-dot(tire,tire)*7.);
+  if(lampsOn==1&&along>1.65&&along<63.&&delta<1.1+along*.041&&(sameRoad||delta<.48)){
    float t=along-1.65;
-   vec2 r=vec2(side-.82-.036*t,side+.82+.036*t);
+   vec2 r=vec2(side-axleLight.z-.036*t,side+axleLight.z+.036*t);
    vec2 u=r/(.52+.122*t),v=r/(1.18+.29*t);
    vec2 lobes=.7*exp2(-1.64*u*u)+.29*exp2(-1.65*v*v);
    float gain=smoothstep(.0,2.65,t)*(1.-smoothstep(31.,61.,t))/(1.+.0021*t*t);
    c+=vec3(.79,.819,.85)*gain*(lobes.x+lobes.y)*(climate>3||tunnel?.89:.39);
   }
   if(max(abs(off.x),abs(off.y))<63.8){
-   vec4 light=textureLod(beams,off/128.+.5,0.);
+   vec4 light=textureLod(beams,vec2(off.x/128.+.5,(off.y/128.+.5+layer)*.5),0.);
    c=c*(1.-light.a)+light.rgb;
   }
 
@@ -628,10 +766,10 @@ vec3 renderSurface(float sunlit){
  // Spill the two low beams onto nearby walls, signs and shop fronts.
  if(lampsOn==1&&mode!=1&&capturing==0&&(mat&768)==0){
   vec2 q=P.xz-car.xz;
-  float l=dot(q,heading),y=P.y-bodyFrame.y;
-  if(l>1.9&&l<48.&&y<3.5){
+  float l=dot(q,heading),y=P.y-bodyFrame.y-dot(q,groundSlope);
+  if(l>1.9&&l<48.&&y>-.42&&y<3.5){
    float side=abs(dot(q,vec2(heading.y,-heading.x)));
-   float cone=(side-.85)/(.58+l*.205);
+   float cone=(side-axleLight.z)/(.58+l*.205);
    float cutoff=1.-smoothstep(.74+l*.017,1.14+l*.034,y);
    float gain=cutoff*exp2(-cone*cone*1.66)*smoothstep(1.9,3.,l)*(1.-smoothstep(20.,48.,l))/(1.+.006*l*l);
    c+=vec3(.66,.71,.78)*gain*(climate>=5||tunnel?.88:.27);
@@ -657,7 +795,7 @@ void main(){
  if(mirrorOn<0&&mode!=2&&(P.y<surfaceY+.09||(mat&256)!=0))discard;
  if(seaPhase<0&&mode!=2&&((mat&2048)!=0||P.y< -5.99))discard;
  float sunlit=1.;
- if(mode!=2&&(mat&512)==0&&climate<5)sunlit=shadow(P);
+ if(baySize.x==0.&&mode!=2&&(mat&512)==0&&climate<5)sunlit=shadow(P);
  if(capturing!=0&&mode!=2){
   if((mat&262144)!=0){
    frag=vec4(signals[(mat>>21)&1]==((mat>>19)&3)?C*1.2:vec3(.08),1.);return;
@@ -675,10 +813,15 @@ void main(){
   frag=vec4(tint,1.);return;
  }
  vec3 rgb=renderSurface(sunlit);
+ if(lightPass==2){
+  vec3 ray=normalize(P-eye);
+  float falloff=.245/(1.+4.8*P.y*P.y);
+  rgb=mix(studioRay(eye,ray,false),min(rgb,vec3(.91)),falloff);
+ }
 #ifndef QUICK
  if(flying==1&&mode!=2)rgb=flightCloud(rgb,normalize(P-eye),distance(P,eye));
 #endif
- if(climate<2){
+ if(baySize.x==0.&&climate<2){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
   if(flying==1)uv=mat2(bank.y,-bank.x,bank.x,bank.y)*uv;
   float z=view.w+uv.y*view.z;
@@ -810,7 +953,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='bodyFinish eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
+ const samplers=[],u={},names='baySize axleLight groundSlope bodyFinish eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -822,27 +965,42 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  gl.texStorage3D(tex,compact?9:10,gl.RGBA8,side,side,images.length)
  const aux=document.createElement('canvas');aux.width=aux.height=side
  const b=aux.getContext('2d',{willReadFrequently:true})
+ const staging=document.createElement('canvas')
+ const stagePixels=staging.getContext('2d',{willReadFrequently:true})
  function upload(i,live=false){
   let source=images[i]
   if(source.signArt&&side>256){
+   b.clearRect(0,0,side,side)
    b.save();b.scale(side/256,side/256);source.signArt(b,256);b.restore();source=aux
+  }else if(!live&&source.width>=side){
+   // The smaller atlas can use the prefiltered mip level directly.
+   let start=E.surface(i)
+   for(let n=source.width;n>side;n>>=1)start+=4*n*n
+   source=new Uint8Array(E.memory.buffer,start,side*side*4)
   }else if(source.width!==side){
+   if(!live){
+    const n=source.width
+    if(staging.width!==n||staging.height!==n)staging.width=staging.height=n
+    const pixels=new Uint8ClampedArray(E.memory.buffer,E.surface(i),4*n*n)
+    stagePixels.putImageData(new ImageData(pixels,n,n),0,0)
+    source=staging
+   }
    b.clearRect(0,0,side,side);b.drawImage(source,0,0,side,side);source=aux
-  }else if(!live)source=new Uint8Array(E.memory.buffer,E.surface(i),side*side*4)
+  }
   gl.texSubImage3D(tex,0,0,0,i,side,side,1,gl.RGBA,gl.UNSIGNED_BYTE,source)
  }
  for(let i=1;i<images.length;i++){
   if(i%6===1)await stage('LOADING MATERIALS',89+floor(4*i/images.length))
   upload(i)
-  if(i!==panelTex){images[i].width=1;images[i].height=1;images[i]=null}
+  if(i!==panelTex)images[i]=null
  }
  gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(tex)
  let ext=gl.getExtension('EXT_texture_filter_anisotropic')
  if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
  textureUnit(6,gl.TEXTURE_2D,u.beams)
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,384,384)
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,384,768)
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
- const liveLights=new Uint8Array(E.memory.buffer,E.beams(),384*384*4)
+ const liveLights=new Uint8Array(E.memory.buffer,E.beams(),384*384*8)
  textureUnit(4,gl.TEXTURE_2D,u.street)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1600,2304,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(E.memory.buffer,E.lightfield(),1600*2304*4))
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
@@ -1198,6 +1356,36 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    }else gl.deleteProgram(full)
   }
   uploaded=false;carCount=-1
+  if(mode===3){
+   // The inspection bay uses one car pass, one backdrop and a glass pass.
+   // Keep all stream buffers and reflection probe state intact for resume.
+   const spec=edition.spec
+   gl.uniform3f(u.baySize,spec.width,spec.len,spec.wb*.5)
+   gl.uniform3f(u.bodyFrame,0,0,0)
+   gl.uniform1i(u.lightPass,0);gl.uniform1i(u.flying,0);gl.uniform1i(u.capturing,0)
+   gl.uniform1i(u.glassPass,0);gl.uniform1i(u.mirrorOn,0);gl.uniform1i(u.seaPhase,0)
+   gl.uniform1f(u.exposure,0);gl.uniform1f(u.shadowSize,0)
+   gl.uniform3f(u.eye,X,Y,Z);gl.uniform3f(u.car,0,0,0);gl.uniform2f(u.localEye,X,Z)
+   gl.uniform4f(u.view,A,B,C,D);gl.uniform3f(u.lens,w,h,f);gl.uniform2f(u.heading,0,1)
+   gl.uniform1i(u.climate,0);gl.uniform1i(u.wet,0);gl.uniform1i(u.cabin,0)
+   gl.uniform1i(u.glassShade,glassShade);gl.uniform1i(u.brake,+brake)
+   gl.uniform1i(u.lampsOn,inspectionLight===1?1:0)
+   gl.uniform2f(u.indicators,inspectionLight===3?1:0,+(inspectionLight===4))
+   gl.uniform1i(u.bodyFinish,finishMode);gl.uniform3f(u.paint,(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255)
+   const edges=startEdges()
+   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   drawCar()
+   // Mirror only the inspection mesh into the polished floor. Reuse the
+   // uploaded vertices and depth test, without a second render target.
+   gl.uniform1i(u.lightPass,2);drawCar();gl.uniform1i(u.lightPass,0)
+   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+   gl.uniform1i(u.glassPass,1);drawCar()
+   gl.disable(gl.BLEND)
+   if(edges)resolveEdges()
+   gl.uniform3f(u.baySize,0,0,0)
+   return
+  }
   const query=timerStart()
   streamPrefix()
   const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
@@ -1230,12 +1418,15 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,384,gl.RED,gl.UNSIGNED_BYTE,wakePixels)
   }
   gl.activeTexture(gl.TEXTURE6)
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,384,gl.RGBA,gl.UNSIGNED_BYTE,liveLights)
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,384,x>1750&&z>4300&&z<4500?768:384,gl.RGBA,gl.UNSIGNED_BYTE,liveLights)
   gl.uniform1i(u.lampsOn,+headlight());gl.uniform1i(u.dashSpeed,round(abs(speed)*2.237));gl.uniform1i(u.roomFirst,apartments[0]);gl.uniform1i(u.poolMap,lagoon);gl.uniform1i(u.glassPass,0)
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+(surfaceFilm>.01));gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade)
   gl.uniform3f(u.car,x,0,z)
-  let slope=.5*(roadHeight(z+1)-roadHeight(z-1))
+  let slope=onUpperRoad()?0:.5*(roadHeight(z+1)-roadHeight(z-1))
   const east=x>1250&&!endless&&typeof Lands!=='undefined'?.5*(Lands.height(x+1,z)-Lands.height(x-1,z)):0
+  const current=models[vehicle]
+  gl.uniform4f(u.axleLight,current.hub??.91,current.wb*.5,edition?.beam??.81,+onUpperRoad())
+  gl.uniform2f(u.groundSlope,east,slope)
   gl.uniform3f(u.bodyFrame,roll+shock+curbRoll-slope*sin(yaw)+east*cos(yaw),hop+curb+roadHeight(z),dive+punch+curbPitch+slope*cos(yaw)+east*sin(yaw))
   if(cam===2&&panelSerial!==lastPanel){
    gl.activeTexture(gl.TEXTURE0)

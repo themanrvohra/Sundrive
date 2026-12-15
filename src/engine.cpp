@@ -103,6 +103,7 @@ static int tar=-1,slab=-1,tarMap=0,slabMap=0;
 extern "C" void roadMaterials(int a,int b,int c,int d){tar=a;slab=b;tarMap=c;slabMap=d;}
 static int climate=0,glazing=1,cabin=0,maxed=0;
 extern "C" void atmosphere(int mode,int tint,int inside){climate=mode;glazing=tint;cabin=inside;}
+static int deck=0;static float helmY=.882f,hoodY=.91f,beamWidth=.81f;
 static float grade=0;static float noseC=1,noseS=0;extern "C" void incline(float v,float s,float c){grade=v;noseS=s;noseC=c;}
 static int ultra=0,PS=192;static float lift;static int rain,lean,signalState[2],which;
 extern "C" {
@@ -386,7 +387,7 @@ inline V trace(V o,V r){
 }
 inline V chassis(V p,int mat){
  if(mat&8388608){
-  float a=p.x+.39f,b=p.y-((which==0||which==3)?.882f:which==1?1.309f:.832f);
+  float a=p.x+.39f,b=p.y-helmY;
   float y=b*wheelTurnC-a*wheelTurnS;
   float weight=(mat&1048576)?sat((p.z-.082f)/.213f):1.f;
   p.x+=weight*(a*wheelTurnC+b*wheelTurnS-a);p.y+=weight*(y-b);p.z+=weight*(y-b)*.26f;
@@ -417,7 +418,7 @@ extern "C" float *pack(int start,int end,int vehicle,int hood){
  for(int i=start;i<end;i++){
   auto &t=tris[i];float mat=t.mat;
   if(hood>=2 && !(t.mat&8192))continue;
-  if((hood&1)&&(t.a.p.z<.61f||t.b.p.z<.61f||t.c.p.z<.61f||t.a.p.y>(which==1?1.24f:.91f)||t.b.p.y>(which==1?1.24f:.91f)||t.c.p.y>(which==1?1.24f:.91f)))mat=-1;
+  if((hood&1)&&(t.a.p.z<.61f||t.b.p.z<.61f||t.c.p.z<.61f||t.a.p.y>hoodY||t.b.p.y>hoodY||t.c.p.y>hoodY))mat=-1;
   auto put=[&](Vertex a){if(vehicle)a=deform(a,t.mat);V p=vehicle?chassis(a.p,t.mat):a.p;*dst++=p.x;*dst++=p.y;*dst++=p.z;*dst++=a.t.x;*dst++=a.t.y;*dst++=a.t.z;*dst++=t.tint.x;*dst++=t.tint.y;*dst++=t.tint.z;*dst++=mat;};
   put(t.a);put(t.b);put(t.c);
  }
@@ -452,6 +453,116 @@ inline Screen project(Vertex a){float d=1/a.p.z;return {K+F*a.p.x*d,L-F*a.p.y*d,
 static bool oceanPass=false;static U mirrorSea[1024*768];static int seaW=0,seaH=0;
 static U probe[4*448*448];static int face=-1;
 extern "C" U* environment(){return probe;}
+static V baySize;
+extern "C" void displayBay(float halfWidth,float halfLength,float axle){baySize={halfWidth,halfLength,axle};}
+// Interior of the inspection bay, in car coordinates. Trace the same panels
+// for camera rays, glass and body reflections. No extra cube-map captures.
+inline float fold(float v){return absf(v-__builtin_floorf(v)-.5f);}
+inline float strip(float x,float w,float blur){return ease(.5f+(w-absf(x))/blur);}
+V studioRay(V p,V d,bool reflection){
+ float tx=(d.x>0.f?10.f-p.x:10.f+p.x)/hi(.0001f,absf(d.x));
+ float tz=(d.z>0.f?12.f-p.z:12.f+p.z)/hi(.0001f,absf(d.z));
+ float ty=(d.y>0.f?6.8f-p.y:p.y)/hi(.0001f,absf(d.y));
+ float edge=lo(tx,tz);
+ V hit=p+d*lo(edge,ty);
+ float a=hit.x,b=hit.z,h=hit.y;
+ if(ty<edge&&d.y<0.f){
+  float r=__builtin_sqrtf(a*a+b*b);
+
+ 
+  float shade=.087f*ease((a+.34f*b+3.f)*.45f)*ease((4.f-a-.34f*b)*.35f);
+  float grain=a*431.4f+b*326.7f;
+  float grit=fold(grain*fold(grain*.027f));
+  float k=.255f+.037f*b/12.f+shade+grit*.026f;
+  V stone=V{.916f,.977f,1.06f}*k;
+  float seam=.14f*strip(lo(fold(a*.36f),fold(b*.36f)),.0019f,.006f);
+  float rim=strip(r-3.96f,.026f,.025f);
+  float slab=strip(r,3.94f,.012f);
+  V color=stone*(1.f-seam)*(1.f-slab)+V{.316f,.342f,.38f}*(1.f+grit*.046f-r*.023f)*slab;
+  color=color+V{.62f,.58f,.49f}*rim+V{.042f,.048f,.059f}*ease((r-4.f)*.6f);
+  // Long, diffused patches of light from the high windows.
+  float band=strip(a+.42f*b+2.1f,1.59f,.74f)+strip(a+.42f*b-2.27f,1.6f,.69f);
+  color=color+V{.137f,.115f,.085f}*(band*(.3f+.7f*ease((b+6.f)*.115f)));
+  color=color+V{.08f,.069f,.053f}*ease((absf(a)-5.f)*.2f);
+  if(reflection)return color*.79f;
+  float dx=hi(0.f,absf(a)-baySize.x*.68f),dz=hi(0.f,absf(b)-baySize.y*.79f);
+  float dx2=hi(0.f,absf(a+.23f)-baySize.x*.88f),dz2=hi(0.f,absf(b-.28f)-baySize.y*.94f);
+  float ao=.75f/(1.f+(dx*dx+dz*dz)*4.3f);
+  float shadeCast=.46f/(1.f+(dx2*dx2+dz2*dz2)*2.2f);
+  float w=absf(a)-baySize.x*.83f,t=absf(b)-baySize.z;
+  float tire=.79f/(1.f+w*w*27.f+t*t*19.f);
+  float heel=.56f*strip(t,.173f,.12f)*strip(w,.096f,.089f);
+  return color*((1.f-ao)*(1.f-shadeCast)*(1.f-tire)*(1.f-heel));
+ }
+ if(ty<edge){
+  float panel=strip(a,3.8f,.084f)*strip(b,6.8f,.086f);
+  float light=strip(fold(a*.37f),.39f,.046f)*strip(b,5.6f,.071f);
+  return V{.118f,.13f,.149f}+V{.969f,.973f,1.f}*(panel*(.3f+.76f*light));
+ }
+ float u=tx<tz?b:a;
+ float inset=strip(u,8.2f,.08f);
+ float foot=strip(h-.13f,.13f,.036f);
+ float wide=strip(u,7.44f,.09f);
+ float reveal=strip(h-.317f,.029f,.032f);
+ float tint=strip(h-3.46f,2.35f,.089f);
+ float rib=fold(u*4.8f);
+ float veil=strip(rib,.082f,.087f);
+ float vertical=.17f+.14f*ease(h*.44f)+.095f*strip(u,4.7f,6.f);
+ float variant=.81f+.19f*fold(u*.142f);
+ V stone=V{.956f,.989f,1.067f}*(vertical*variant*(1.f-veil*.19f));
+ stone=stone*(1.f-.48f*foot)+V{.17f,.127f,.084f}*(1.f/(.95f+sq(h-.38f)*2.7f));
+ V wall=stone+V{.84f,.593f,.292f}*(reveal*inset);
+ if(tx<tz){
+  float blind=strip(fold(u*.62f),.024f,.036f);
+  float panel=tint*wide;
+  V sky=mix(V{1.19f,1.043f,.836f},V{.45f,.623f,.843f},ease((h-1.f)*.215f));
+  float rail=strip(h-4.81f,.047f,.037f);
+  float sill=strip(h-1.12f,.096f,.043f);
+  wall=mix(wall,sky,panel*(1.f-.89f*hi(blind,rail)));
+  wall=wall*(1.f-sill*wide*.69f);
+ }else{
+  float alcove=strip(h-3.31f,2.31f,.05f)*inset;
+  float wash=strip(u,6.3f,4.4f)*ease(h*.36f);
+  wall=mix(wall,V{.137f,.155f,.188f}+V{.166f,.175f,.2f}*wash,alcove);
+  float fluted=strip(absf(u)-6.4f,1.79f,.03f);
+  wall=mix(wall,V{.245f,.158f,.113f}*(.71f+rib-veil*.47f),fluted*alcove);
+  float lamp=strip(absf(u)-4.735f,.073f,.055f)*strip(h-3.28f,2.18f,.097f);
+  wall=wall+V{1.f,.85f,.65f}*(lamp+.17f/(1.f+sq(absf(u)-4.735f)*6.f));
+ }
+ return wall;
+}
+V studioPaint(V p,V n,V d,V base,int flags,int coating){
+ float facing=absf(n.x*d.x+n.y*d.y+n.z*d.z);
+ V r=d-n*(2.f*(n.x*d.x+n.y*d.y+n.z*d.z));
+ V env=studioRay(p,r,true);
+ float f=sq(1.f-lo(facing,1.f));
+ float sky=sat(n.y*.63f+.56f);
+ float key=sat(.58f*n.x+.63f*n.y-.51f*n.z);
+ float side=sat(-.71f*n.x+.3f*n.y+.61f*n.z);
+ float light=.43f+.45f*sky+.24f*key+.17f*side;
+ float occ=.62f+.38f*ease(p.y*1.63f);
+ float catchLight=ease((env.y-.66f)*2.8f);
+ if((flags&8192)!=0)return V{.023f,.041f,.061f}+env*(.37f+.37f*f);
+ if((flags&65536)!=0){
+  float metallic=ease((base.z-.49f)*4.8f)*(1.f-ease((base.x-.8f)*5.f));
+  return (base*(light*(1.f-metallic*.44f))+env*(.037f+.39f*metallic+.082f*f))*occ;
+ }
+ if((flags&16384)!=0){base=V{.039f,.045f,.058f};coating=2;}
+ if(coating==3)return V{.009f,.011f,.016f}*light+env*(.009f+.047f*f);
+ float sheen=coating==1?.112f:coating==2?.04f:.28f;
+ float streak=strip(absf(r.x)-.917f,.041f,.061f)*strip(r.y-.25f,.27f,.056f);
+ V pigment=base*(light*(1.f-.075f*f));
+ V shine=env*(sheen*(.54f+f)+.068f*f)+V{.88f,.9f,1.f}*((catchLight*.29f+streak*.53f)*sheen);
+ if(coating==4){
+  float row=(p.x+p.z)*96.f,col=(p.y*1.35f+p.z-p.x)*96.f;
+  float twill=fold((__builtin_floorf(row)+__builtin_floorf(col))*.25f+.125f)>.24f?fold(row):fold(col);
+  pigment=(V{.07f,.076f,.084f}+base*.064f)*((.76f+twill*.75f)*light);
+  shine=shine*.84f;
+ }
+ V c=(pigment+shine+env*base*(sheen*.57f))*occ;
+ V peak={hi(0.f,c.x-.82f),hi(0.f,c.y-.82f),hi(0.f,c.z-.82f)};
+ return c-peak+V{peak.x/(1.f+5.f*peak.x),peak.y/(1.f+5.f*peak.y),peak.z/(1.f+5.f*peak.z)};
+}
 inline V reflectCity(V p,V d){
  float t=hi(absf(d.x),absf(d.z));
  if(t<.001f||absf(d.y)>t)return trace(p,d);
@@ -499,14 +610,22 @@ inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
 }
 // Local light texture shared by both renderers. One texel per 33 cm.
 constexpr int LS=384;
-static U mobile[LS*LS];static float originX,originZ;
+// Traffic below the departures road has independent lights and contact shadows.
+static U mobile[2*LS*LS];
+
+extern "C" void vehicleFrame(int upper,float pivot,float hood,float halfLights){
+ deck=upper;helmY=pivot;hoodY=hood;beamWidth=halfLights;
+}
+static float originX,originZ;
 extern "C" U *beams(){return mobile;}
 extern "C" void clearBeams(float x,float z){
  originX=x;originZ=z;
- __builtin_memset(mobile,0,sizeof(mobile));
+ __builtin_memset(mobile,0,(z>4300&&z<4500&&x>1750)?sizeof(mobile):sizeof(mobile)/2);
 }
 // type 0 is parked, 1 is traffic, 2 is player.
 extern "C" void beam(float x,float z,float a,float b,int type,int stopping,int dark,float len){
+ const bool upper=type==3||(type==2&&deck);
+ if(type==3)type=1;
  float u=x-originX,v=z-originZ;
  float radius=dark&&type==1?25:8;
  if(absf(u)>radius+64||absf(v)>radius+64)return;
@@ -530,14 +649,14 @@ extern "C" void beam(float x,float z,float a,float b,int type,int stopping,int d
    head=115*sat(l*.37f)*sq(sat(1-sq((side-.73f)/(1.06f+.205f*l))))*sq(sat(1-l*.046f));
   }
   if(!(occ+rear+head))continue;
-  U& val=mobile[j*384+i];V col=un(val)+(V{1,.10f,.046f}*rear+V{.93f,.978f,1}*head)*fade;
+  U& val=mobile[(upper?LS*LS:0)+j*384+i];V col=un(val)+(V{1,.10f,.046f}*rear+V{.93f,.978f,1}*head)*fade;
   val=(rgb(col)&0xffffff)|(U(hi(val>>24,occ*255*fade))<<24);
  }
 }
-inline V lightRoad(V c,V p){
+inline V lightRoad(V c,V p,bool upper){
  float x=191.5f+3*(p.x-originX),z=191.5f+3*(p.z-originZ);
  if(x<0||z<0||x>=383||z>=383)return c;
- auto row=mobile+(int)z*384+(int)x;
+ auto row=mobile+(upper?LS*LS:0)+(int)z*384+(int)x;
  if(!(row[0]|row[1]|row[384]|row[385]))return c;
  float a=x-(int)x,b=z-(int)z;
  auto apply=[&](U val){return c*(1-(val>>24)*.00392157f)+un(val);};
@@ -582,7 +701,15 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   V n=(mat&512)?t:V{ca*t.x+sa*t.z,t.y,ca*t.z-sa*t.x}; n=n.unit();
   if(!(mat&512))n=V{n.x-n.y*(ca*bodyRoll+sa*bodyPitch),n.y,n.z-n.y*(ca*bodyPitch-sa*bodyRoll)}.unit();
   V d=ray.unit();float nd=absf(n.dot(d)); V r=d-n*(2*d.dot(n));
+  if(baySize.x>0)return studioPaint(p,n,d,((mat&65536)?tint:paint)*(1.f/255),mat,bodyFinish)*255;
   V refl=reflectCity(p,r);float fr=sq(1-nd);
+  if(mat&65536){
+   // Factory trim and upholstery have their own albedo and gloss.
+   float metal=sat((tint.z-134)*.021f),sunlight=climate>=5?.24f:climate>=2?.54f:lightCar;
+   float illumination=.44f+.24f*n.y+sunlight*(.14f+.41f*hi(0,n.dot(sun)));
+   float floorFade=.73f+.27f*sat((p.y-lift)*1.45f);
+   return (tint*(illumination*(1-.32f*metal))+refl*(.033f+.32f*metal+.095f*fr))*floorFade;
+  }
   if(mat&8192)return V{4,10,15}+refl*((mat&512)?.7f:glazing==2?.44f:.73f);
   float lit=hi(n.dot(sun),0);
   V base=(mat&16384)?V{16,18,22}:(mat&512)?tint:paint;
@@ -612,6 +739,15 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  }
  if(mat&32768){
   float side=(p.x-car.x)*ca-(p.z-car.z)*sa;
+  if(mat&65536){
+   if(id==1)return brake?V{255,30,19}:tint*(lampsOn?1.f:.81f);
+   if(id==2)return brake?V{255,100,57}:tint;
+   if(id==3&&side*indicator>0)return {255,164,21};
+   if(id==4&&reverseLights)return {237,245,255};
+   if(id==6&&lampsOn)return {244,249,255};
+   if(id==10&&brake)return {255,44,24};
+   return tint;
+  }
   if(side*indicator>.66f)return {255,174,26};
   if(reverseLights&&absf(side)>.38f&&absf(side)<.59f)return {231,243,255};
   return brake?V{255,119,75}:tint;
@@ -699,11 +835,13 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
    occ+=sat(sunlit)*(sun.x*gx+sun.z*gz)*.79f;
   }
   float along=dx*sa+dz*ca,side=absf(dx*ca-dz*sa);
-  float tire=sq(side-.909f)+sq(absf(along)-wheelBase*.5f);
-  occ*=1-.7f*sat(1-tire*6);
-  if(lampsOn&&along>2&&along<56){
+  float tire=sq(side-trackWidth)+sq(absf(along)-wheelBase*.5f);
+  bool upper=(mat&1048576)!=0;
+  float delta=absf(p.y-(lift+grade*(along*noseC-(dx*ca-dz*sa)*noseS)));
+  if(upper==bool(deck)&&delta<.85f)occ*=1-.71f*sat(1-tire*7);
+  if(lampsOn&&along>2&&along<56&&delta<1.1f+along*.041f&&(upper==bool(deck)||delta<.48f)){
    float distance=along-2;
-   float lens=side-.81f-.036f*distance;
+   float lens=side-beamWidth-.036f*distance;
    float t=lens/(.51f+.13f*distance),b=lens/(1.2f+.28f*distance);
    float cone=(.78f/sq(1+t*t)+.32f/sq(1+b*b))*ease(distance*.42f)*ease((56-along)*.04f)/(1+.0018f*distance*distance);
    c=c+V{138,138,126}*(cone*(climate>=4||tunnel?.84f:.43f));
@@ -717,7 +855,7 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
     c=mix(c,mix(c*.51f,reflected,.06f+.45f*sq(sat(1+d.y))),climate==8?1:waterLoad);
    }else if(climate<2&&!tunnel)c=c+V{189,106,45}*(spec*sunlit*polish*hi(0,1+m*.86f))+V{55,43,47}*(sat(1+d.y*3)*.65f);
   }
-  c=lightRoad(c,p)*occ;
+  c=lightRoad(c,p,upper)*occ;
  }
  float fog=sat((z-18)*(flying?.000063f:lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f));fog=fog*(1.49f-.49f*fog);
  if(flying&&climate<2)return mix(c,climate?V{188,213,226}:V{207,178,156},fog);
@@ -740,7 +878,7 @@ static void raster(Screen a,Screen b,Screen c,int index,int mat){
  float dx=(b.d-a.d)*u+(c.d-a.d)*v;
  int y0=hi(0,__builtin_ceilf(a.y)),y1=lo(H,__builtin_ceilf(c.y));
  float longStep=(c.x-a.x)/(c.y-a.y),invY=1/(c.y-a.y);
- int id=mat&255;
+ int id=(mat&32768)?0:mat&255;
  for(int y=y0;y<y1;y++){
   float l=a.x+longStep*(y-a.y),r=y<b.y?a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y):b.x+(c.x-b.x)*(y-b.y)/(c.y-b.y);
   int x0=hi(0,__builtin_ceilf(lo(l,r))),x1=lo(W,__builtin_ceilf(hi(l,r)));
@@ -782,13 +920,12 @@ extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float 
  if(numProps>=65000)__builtin_trap();
  props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z),farFirst,farLast};
 }
-static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr){
+static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr,bool reflected=false){
  float scale=prop?__builtin_sqrtf(prop->s*prop->s+prop->c*prop->c):1;
 
  for(int i=start;i<end;i++){
   auto &t=tris[i];if(bool(t.mat&8192)!=glassPass||oceanPass&&(t.mat&2048))continue; Vertex a=t.a,b=t.b,c=t.c;
-  if(hood&&which!=1&&(a.p.z<.61f||b.p.z<.61f||c.p.z<.61f||a.p.y>.91f||b.p.y>.91f||c.p.y>.91f))continue;
-  if(hood&&which==1&&(a.p.z<1||b.p.z<1||c.p.z<1))continue;
+  if(hood&&(a.p.z<.61f||b.p.z<.61f||c.p.z<.61f||a.p.y>hoodY||b.p.y>hoodY||c.p.y>hoodY))continue;
   if(vehicle){
    auto moving=[&](Vertex v)->Vertex{
     v=deform(v,t.mat);V p=chassis(v.p,t.mat);
@@ -796,6 +933,7 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
     return v;
    };
    a=moving(a);b=moving(b);c=moving(c);
+   if(reflected){a.p.y=-a.p.y;b.p.y=-b.p.y;c.p.y=-c.p.y;}
   }
   if(prop){
    auto placeVertex=[&](V v)->V{return {prop->x+v.x*prop->c+v.z*prop->s,v.y*scale+prop->elev,prop->z+v.z*prop->c-v.x*prop->s};};
@@ -1066,6 +1204,8 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  }
 
  lightCar=climate>=5?.105f:climate>=2?.33f:shadow(car+V{0,1+(tileCount?lift:ground(cz)),0});if(mode!=1)draw(carStart,carEnd,true,mode==2);
+ if(baySize.x>0)draw(carStart,carEnd,true,false,nullptr,true);
+ if(baySize.x<=0){
  drawStream(dynStart,count);
  // Coarse front-to-back order builds a depth buffer early in dense streets.
  int heads[192]={};
@@ -1084,12 +1224,18 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  scenery(false);
  V sd=camera(eye+sun);int sx=K+F*sd.x/sd.z,sz=L-F*sd.y/sd.z;
  sunVis=sd.z>0&&U(sx)<U(W)&&U(sz)<U(H)&&!dep[sz*W+sx];
+ }else sunVis=false;
  // Keep coverage and geometry at full resolution. On the light preset,
  // shade alternate samples only on continuous spans of a single triangle.
  auto sample=[](int i,V r){
-  if(!dep[i])return rgb(sky(r.unit(),true));
+  if(!dep[i])return baySize.x>0?rgb(studioRay(eye,r.unit(),false)*255):rgb(sky(r.unit(),true));
   auto&t=tris[owner[i]];float z=1/dep[i];
-  return rgb(shade(eye+r*z,params[i]*z,t.tint,t.mat,z,r,mipLevel[i]));
+  V p=eye+r*z;
+  if(baySize.x>0&&p.y<0){
+   V reflection=shade({p.x,-p.y,p.z},params[i]*z,t.tint,t.mat,z,{r.x,-r.y,r.z},mipLevel[i]);
+   return rgb(mix(studioRay(eye,r.unit(),false)*255,reflection,.245f/(1+4.8f*p.y*p.y)));
+  }
+  return rgb(shade(p,params[i]*z,t.tint,t.mat,z,r,mipLevel[i]));
  };
  // Shade even rows first. Reconstruct interior samples vertically only
  // where both neighbours belong to this exact triangle. Preserve thin
@@ -1120,7 +1266,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  }
  __builtin_memcpy(glassData,pix,w*h*4);glassPass=true;
  if(mode!=1)draw(carStart,carEnd,true,mode==2);
- drawStream(dynStart,glassEnd>dynStart?glassEnd:count);
+ if(baySize.x<=0)drawStream(dynStart,glassEnd>dynStart?glassEnd:count);
  glassPass=false;
  if(!lean&&!adaptive){
   // Smooth high-contrast triangle boundaries without blurring the whole frame.

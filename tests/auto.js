@@ -23,7 +23,7 @@ console.log('Auto backoff, scale floor, recovery and throttling passed')
 // With the camera pitched up at elevation 45 the old lamp depth went
 // negative. Project the same lamps on flat and elevated roads.
 const lamps=new Function('ctx','up','E','pitch',`
- const extra=false,roadBase=E.ground,z=0,curb=0,hop=0,w=2191,h=1022,cam=0,d=6.18,f=940,yaw=0,a=0
+ const extra=false,edition=null,roadBase=E.ground,z=0,curb=0,hop=0,w=2191,h=1022,cam=0,d=6.18,f=940,yaw=0,a=0
  const {sin,cos}=Math,C=sin(pitch),D=cos(pitch),isBraking=true
  ${src.slice(src.indexOf('function lampScale'),src.indexOf('function paintScene'))}
  ${src.slice(src.indexOf(' function glow('),src.indexOf(" ctx.globalCompositeOperation='screen'",src.indexOf(' function glow(')))}

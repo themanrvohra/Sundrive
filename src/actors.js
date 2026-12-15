@@ -333,6 +333,7 @@ function projectedSun(){
  return [.194*k,cos(t)*k]
 }
 function carShade(dark){
+ const layer=onUpperRoad()?384*384:0
  const [sx,sz]=projectedSun()
  let a=sin(yaw),b=cos(yaw),L=models[vehicle].len||2.32
  function lobe(u,v,w,l,fade){
@@ -350,11 +351,11 @@ function carShade(dark){
    let roof=lobe(u-1.22*p,v-1.22*q+.19,.98,L*.67,.84)
    shade=.38*max(body,roof)
   }
-  let n=4*(384*j+i)+3
+  let n=4*(layer+384*j+i)+3
   lightingPixels[n]=max(lightingPixels[n],round(255*(1-(1-oc)*(1-shade))))
  }
 }
-const lightingPixels=new Uint8Array(E.memory.buffer,E.beams(),384*384*4)
+const lightingPixels=new Uint8Array(E.memory.buffer,E.beams(),384*384*8)
 function prepareLighting(){
  nearLamps.length=0
  if(climate<5)return

@@ -64,16 +64,70 @@ function wheel(x,z,s,r=.363){
    quad(pt(q,-.052,d),pt(q+.043,-.052,d+.003),pt(q+.03,-.052,d+.011),pt(q-.013,-.052,d+.008),0x29282d,M)
   }
  }
+ // Period steel dishes and utility wheels have deeper tire shoulders.
+ const key=edition?.id,steel=['bus','defender','volvo','sprinter','gullwing'].includes(key)
+ const truck=['cyber','raptor','defender'].includes(key)
+ const aero=key==='cyber'
+ if(truck||steel){
+  const edge=truck?.209:.235,depth=truck?.311:.295
+  const rimColor=alloy?alloys[alloy]:key==='defender'?0xd7ccb3:key==='bus'?0xe9ded2:truck?0x383941:0xa8abb6
+  const segments=60
+  for(let j=0;j<segments;j++){
+   const a=j*tau/segments,b=(j+1)*tau/segments
+   const factor=.84+.16*sin(a)
+   function band(inner,outer,h0,h1,c){
+    quad(pt(a,h0,inner),pt(b,h0,inner),pt(b,h1,outer),pt(a,h1,outer),shadeColor(c,factor),M)
+   }
+   band(edge,depth-.038,.022,.025,0x141518)
+   band(depth-.038,depth,.025,.019,0x25272c)
+   band(depth-.034,depth-.031,.0255,.026,0x393a3e)
+   band(edge-.016,edge,.026,.023,rimColor)
+   band(edge-.022,edge-.016,.015,.026,0x6f7177)
+   if(truck){
+    for(const off of [-.005,-.141]){
+     quad(pt(a,off,.345),pt(a+.074,off,.345),pt(a+.104,off-.106,.368),pt(a+.028,off-.106,.368),j%2?0x27292a:0x1f2225,M)
+    }
+   }
+   if(steel||aero){
+    band(.035,.111,.041,.03,rimColor)
+    band(.111,edge-.022,.03,.024,rimColor)
+    if(steel&&!aero&&key!=='bus'&&key!=='gullwing'&&j%5<3){
+     quad(pt(a,.032,.147),pt(b,.032,.147),pt(b,.031,.175),pt(a,.031,.175),0x12141a,M)
+    }
+    if(key==='bus'||key==='gullwing'){
+     band(.096,.138,.061,.031,shadeColor(0xb8c3ce,.62+.63*abs(sin(a*1.4))))
+     band(.034,.096,.072,.061,shadeColor(0xbcc5cd,.81+.14*sin(a*3)))
+    }
+   }
+  }
+  if(aero){
+   for(let i=0;i<7;i++){
+    let t=i*tau/7
+    const l=pt(t-.29,.043,.071),r=pt(t+.29,.043,.071),q=pt(t+.14,.049,.227),p=pt(t-.14,.049,.227)
+    quad(l,r,q,p,0x262830,M)
+    tri(l,pt(t,.063,.095),p,0x434853,M)
+    tri(q,pt(t,.063,.095),p,0x353941,M)
+   }
+  }
+  if(steel||aero){
+   const h=key==='bus'||key==='gullwing'?.074:.044
+   crestFace(edition.make,[x+h*s,y,z],.081*k,0,M,s)
+   return
+  }
+ }
+
  // Separate stationary caliper behind the machined spokes.
  const clampMat=M|1048576
- const ceramic=buildID===3||buildID===12?0xe9b73d:0xba2c24
+ const ceramic=edition&&vintageIDs.has(edition.id)?0x676970:buildID===3||buildID===12?0xe9b73d:0xba2c24
  for(let j=0;j<10;j++){
   let a=2.73+.085*j,b=a+.085
   quad(pt(a,-.043,.155),pt(b,-.043,.155),pt(b,-.043,.232),pt(a,-.043,.232),shadeColor(ceramic,.83+.19*sin(a*3)),clampMat)
   quad(pt(a,-.043,.232),pt(b,-.043,.232),pt(b,-.093,.232),pt(a,-.093,.232),0x702620,clampMat)
  }
  for(let a of [2.87,3.42])oval(...pt(a,-.042,.195),.003,.01,.01,0x2b2b2e,7,4,clampMat)
- const [count,split,v,faces]=wheelForgings[models[buildID].ev?1:0]
+ const vintage=edition&&vintageIDs.has(edition.id)
+ const [n,split,v,faces]=wheelForgings[models[buildID].ev||vintage||edition&&['Audi','Mercedes-Benz','Ford','Nissan'].includes(edition.make)?1:0]
+ const count=edition?({bus:5,kenmeri:8,integra:10,volvo:8,quattro:12,gullwing:10,defender:6,raptor:6,rx7:6,zproto:5,gtr:6,sclass:12,sls:7,cyber:7,a8:10,micra:6,nsx:5}[edition.id]||n):n
  const finishes=[.16,.35,.62,.93,1.23].map(g=>shadeColor(alloys[alloy],g))
  for(let j=0;j<count;j++){
   let a=tau*j/count+.24,A=cos(a),B=sin(a)
@@ -94,6 +148,7 @@ function wheel(x,z,s,r=.363){
   quad(pt(a,.006,.073),pt(b,.006,.073),pt(b,.025,.047),pt(a,.025,.047),dark(silver,.46+.23*sin(a)),M)
   tri(pt(a,.026,.047),pt(b,.026,.047),pt(a,.03,0),0x14161e,M)
  }
+ if(edition)crestFace(edition.make,[x+.031*s,y,z],.064*k,0,M,s)
  for(let j=0;j<5;j++){let a=tau*j/5;oval(...pt(a,.017,.057),.008,.008,.008,silver,5,2,M)}
 }
 function faceDetail(x,y,z,skin,hair,style=0,M=0,n=9){
@@ -474,7 +529,7 @@ function cabinLip(x,y,z,w,h,r,d,c,m=plastic){
  }
 }
 // One live 512 px instrument texture split into the binnacle and nav display.
-const panelTex=texture(9,(b,n)=>{b.fillStyle='#111722';b.fillRect(0,0,n,n)})
+const panelTex=texture(9,(b,n)=>{b.fillStyle='#111722';b.fillRect(0,0,n,n)},true)
 let panelStamp=-9,panelSerial=0
 function panel(x,y,z,w,h,t,b){
  let a=[x-w/2,y+h,z],c=[x+w/2,y,z],M=panelTex|plastic|2097152
@@ -484,8 +539,8 @@ function panel(x,y,z,w,h,t,b){
 // The upper half of the live atlas is the instrument cluster. Use a real
 // needle angle, individual graduations and a dimmable glass layer.
 function clusterFace(b,mph,gear,load,accent,ev){
- let v=models[vehicle],classic=edition?edition.make==='Porsche'||['f40','f1lm'].includes(edition.id):v.style==='classic'
- let track=edition?['Lamborghini','McLaren'].includes(edition.make)||edition.wing:v.style==='hyper'||v.style==='track'
+ let v=models[vehicle],classic=edition?edition.make==='Porsche'||vintageIDs.has(edition.id):v.style==='classic'
+ let track=edition?['Lamborghini','McLaren','Bugatti','Koenigsegg'].includes(edition.make)||edition.wing:v.style==='hyper'||v.style==='track'
  let dark=climate>=5||interiorZone(x,z)
  let muted=dark?'#8b9aa9':'#acbcc7',white=dark?'#e0e8f4':'#f5fbff'
  const text=(str,x,y,color,size,maxWidth=500)=>{
@@ -622,13 +677,13 @@ function dashUpdate(){
  panelSerial++
 }
 function rearview(){
- const X=-.245,Y=1.242,Z=.215
+ const X=-.233,Y=1.266,Z=.242
  // Laminated glass, bright edge and rubber outer seal.
  for(let [w,h,d,c] of [[.149,.047,.007,0x0a0b0e],[.145,.044,.005,0x43434b],[.143,.042,.003,0x161821]]){
   box(X,Y-h/2,Z+d,w,h,.003,c,plastic)
   for(let i of [-1,1])oval(X+i*w*.483,Y,Z+d,.006,h*.5,.003,c,12,6,plastic)
  }
- rod([X,Y+.022,Z+.017],[X,1.305,.19],.007,.009,ink,12,plastic)
+ rod([X,Y+.022,Z+.017],[X,1.413,.156],.007,.009,ink,12,plastic)
  front(X,Y-.0186,Z,.139,.0372,W,plastic|524288)
 }
 const buttons=texture(8,(b,n)=>{
@@ -660,15 +715,100 @@ const hub=texture(9,(b,n)=>{
  b.strokeStyle='#88858d';b.lineWidth=2;b.setLineDash([9,10]);b.stroke()
  b.font='bold 27px Arial';b.textAlign='center';b.fillStyle='#171823';b.fillText('AIRBAG',256,395)
 })
+// Dedicated center stack layouts share the live navigation texture.
+function cabinType(car){
+ if(!car)return 'standard'
+ if(car.spec.ev)return 'electric'
+ if(['bus','volvo','gullwing','defender','kenmeri','quattro'].includes(car.id))return 'heritage'
+ if(utilityIDs.has(car.id))return 'utility'
+ if(['Mercedes-Benz','Lexus','Jaguar','Aston Martin','Audi'].includes(car.make))return 'touring'
+ if(['Bugatti','Koenigsegg','McLaren','Ferrari','Lamborghini'].includes(car.make))return 'race'
+ return 'standard'
+}
+function cabinConsole(family,accent,bright){
+ const col=0x16191f
+ function knob(X,Y,r){
+  rod([X,Y,.445],[X,Y,.418],r,r*.94,bright,28,plastic)
+  oval(X,Y,.417,r*.91,r*.91,.003,0x20242c,20,7,plastic)
+  line([X,Y+r*.39,.413],[X,Y+r*.86,.413],.00085,accent,plastic)
+  for(let j=0;j<22;j++){
+   let a=tau*j/22
+   line([X+r*.99*cos(a),Y+r*.99*sin(a),.441],[X+r*.95*cos(a),Y+r*.95*sin(a),.419],.0005,0x606066,plastic)
+  }
+ }
+ function screen(x,y,w,h,rim){
+  box(x,y-h*.5-.008,.470,w+.022,h+.016,.044,col,plastic)
+  front(x,y-h*.5-.008,.447,w+.019,h+.016,0x080c12,plastic)
+  panel(x,y-h*.5,.442,w,h,.442,.998)
+  cabinLip(x,y,.441,w+.02,h+.018,.008,.0024,rim)
+ }
+ function jet(x,y,r){
+  oval(x,y,.448,r,r,.009,bright,32,10,plastic)
+  oval(x,y,.442,r*.89,r*.89,.007,0x090c11,32,10,plastic)
+  for(let j=0;j<9;j++){
+   const a=tau*j/9,p=(t,l)=>[x+r*l*cos(t),y+r*l*sin(t),.433+.004*l]
+   quad(p(a,.18),p(a+.25,.18),p(a+.57,.84),p(a+.39,.84),shadeColor(bright,.44+.24*sin(a)),plastic)
+  }
+  knob(x,y,.008)
+ }
+ if(family==='heritage'){
+  front(.024,.717,.466,.365,.256,W,plastic|dashWalnut,2.3,1.5)
+  cabinLip(.024,.845,.463,.371,.26,.009,.0028,bright)
+  for(let i=0;i<13;i++)front(.02,.91+i*.004,.458,.146,.002,0x101219,plastic)
+  for(let s of [-1,1])jet(.022+s*.126,.936,.0365)
+  screen(.021,.829,.218,.119,0xd6cab0)
+  for(let s of [-1,1])knob(.022+s*.147,.835,.016)
+  for(let i=-3;i<=3;i++){
+   let X=.023+.038*i
+   rod([X,.736,.452],[X,.726,.42],.005,.004,bright,10,plastic)
+   oval(X,.726,.417,.008,.007,.011,i===0?0x9b3328:0x2a2527,12,6,plastic)
+  }
+ }else if(family==='electric'){
+  screen(.058,.895,.391,.217,0x343c47)
+  front(.058,.773,.442,.315,.002,accent,plastic)
+ }else if(family==='utility'){
+  screen(.024,.89,.258,.147,bright)
+  for(let s of [-1,1]){
+   let X=.024+s*.158
+   front(X,.804,.448,.038,.165,0x10151b,plastic)
+   cabinLip(X,.887,.446,.041,.17,.007,.004,bright)
+   for(let j=0;j<4;j++)front(X-.012+j*.008,.815,.443,.003,.14,0x515963,plastic)
+   knob(.024+s*.11,.767,.018)
+  }
+  for(let j=-2;j<=2;j++){
+   front(.024+j*.033,.754,.437,.03,.026,0x363945,plastic)
+   front(.024+j*.033,.775,.435,.015,.002,j===0?0xf15f32:accent,plastic)
+  }
+ }else if(family==='touring'){
+  screen(.026,.907,.332,.148,0x676d7b)
+  for(let j=-1;j<=1;j++)jet(.024+j*.092,.78,.039)
+ }else{
+  screen(.029,.896,.221,.168,0x3f4855)
+  for(let s of [-1,1]){
+   let X=.029+s*.146
+   for(let i=0;i<8;i++)front(X,.828+.019*i,.439,.038,.004,0x595e66,plastic)
+   cabinLip(X,.896,.435,.045,.169,.011,.002,bright)
+   knob(X,.779,.016)
+  }
+  for(let j=-3;j<=3;j++){
+   let X=.029+j*.032
+   front(X,.76,.441,.023,.03,0x22252b,plastic)
+   front(X,.774,.438,.013,.004,j?0x8996a2:accent,plastic)
+   rod([X,.768,.436],[X,.762,.424],.003,.003,bright,10,plastic)
+  }
+ }
+}
+
 function cockpit(x,skin,ev){
  skin=0x393942
  const spinMat=plastic|8388608
- const classic=edition?edition.make==='Porsche'||edition.id==='f40':buildID===6
- const performanceCar=edition?edition.make!=='BMW':[8,11,12,13,14,15].includes(buildID)
- const fasciaTex=(!edition&&classic)||upholstery===4?dashWalnut:weave
+ const classic=edition?edition.make==='Porsche'||vintageIDs.has(edition.id):buildID===6
+ const family=cabinType(edition),period=family==='heritage',silent=family==='electric'
+ const performanceCar=edition?edition.group==='Sport'||edition.group==='Tuned':[8,11,12,13,14,15].includes(buildID)
+ const fasciaTex=period||family==='touring'||(!edition&&classic)||upholstery===4?dashWalnut:weave
  const bright=classic?0xc4b395:0xb6bdc2
  const strip=upholstery?shadeColor(hides[upholstery],.54):edition?.trim||0x242832,accent=upholstery?inlays[upholstery]:edition?.accent|| (ev?0x64d9fa:0xffb34f)
- const badge=edition?crests[edition.make]:buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
+ const badge=buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
  // Curved, double-stitched dash and stitched steering wheel.
  let row=[[-.826,.882],[-.79,.916],[-.725,.93],[-.662,.941],[-.61,.987],[-.556,1.006],[-.494,1.014],[-.39,1.019],[-.276,1.012],[-.218,.997],[-.185,.972],[-.152,.949],[-.075,.931],[.23,.924],[.56,.928],[.769,.913],[.838,.856]]
  row=subdivide(row,4)
@@ -719,6 +859,8 @@ function cockpit(x,skin,ev){
   rod([edge,.843,.47],[edge,.989,.47],.003,.003,0xb0b4b9,12,plastic)
 
  }
+ if(family!=='standard')cabinConsole(family,accent,bright)
+ else{
  // Cantilevered nav display, recessed switches and milled surround.
  box(.018,.786,.464,.315,.22,.026,0x0a0b11,plastic)
  for(let [x1,y1,y2,c] of [[.315,.785,.219,0xa9afb9],[.313,.786,.217,0x131620],[.307,.789,.211,0x03060d]]){
@@ -742,13 +884,21 @@ function cockpit(x,skin,ev){
   oval(a,.8,.435,.009,.009,.006,0x232732,16,9,plastic)
   line([a,.804,.428],[a,.808,.428],.0006,0xffde86,plastic)
  }
- for(let k=0;k<7;k++)front(.487,.85+.007*k,.473,.44,.003,0x414450,plastic)
+ }
+ if(period||family==='touring'||silent){
+  front(.486,.825,.47,.436,.08,silent?0x626575:W,plastic|fasciaTex,3,1)
+  front(.486,.896,.465,.433,.002,bright,plastic)
+ }else for(let k=0;k<7;k++)front(.487,.85+.007*k,.473,.44,.003,0x414450,plastic)
  front(.483,.907,.475,.478,.004,accent,plastic)
  if(edition){
-  const index=collection.indexOf(edition),u=(index%2)*.5,t=floor(index/2)/16
+  const index=collection.indexOf(edition),u=(index%4)*.25,t=floor(index/4)/16
   const a=[.286,.839,.455],b=[.516,.839,.455],c=[.516,.809,.455],d=[.286,.809,.455]
-  tri(a,b,c,W,scriptPlate|plastic,u,t,u+.5,t,u+.5,t+.0625)
-  tri(a,c,d,W,scriptPlate|plastic,u,t,u+.5,t+.0625,u,t+.0625)
+  tri(a,b,c,W,scriptPlate|plastic,u,t,u+.25,t,u+.25,t+.0625)
+  tri(a,c,d,W,scriptPlate|plastic,u,t,u+.25,t+.0625,u,t+.0625)
+  if(family==='utility'){
+   rod([.297,.867,.459],[.62,.867,.459],.009,.009,0x191d23,16,plastic)
+   for(const o of [.305,.611])rod([o,.867,.481],[o,.867,.452],.014,.015,bright,12,plastic)
+  }
   if(edition.make==='BMW')for(let i=0;i<3;i++)front(.31+i*.009,.846,.468,.008,.047,[0x60b9fa,0x194dbb,0xcf2c32][i],plastic)
   if(edition.make==='Lamborghini')for(let i=0;i<4;i++)for(let s of [-1,1])line([.304+i*.099,.875+s*.029,.461],[.33+i*.099,.875,.461],.002,accent,plastic)
   if(edition.make==='Porsche')for(let i=0;i<3;i++)cabinLip(.349+.125*i,.873,.47,.105,.07,.028,.004,bright)
@@ -799,25 +949,34 @@ function cockpit(x,skin,ev){
  let helmStart=E.size()
  for(let s of [-1,1]){
   let a=x+s*.146
-  oval(a,.922,.437,.027,.068,.011,0x9f9c93,15,9,plastic)
+  if(performanceCar&&!ev)oval(a,.922,.437,.027,.068,.011,0x9f9c93,15,9,plastic)
   rod([x+s*.041,.917,.382],[a,.914,.391],.033,.019,0x37383c,12,spinMat)
   if(edition?.make==='Ferrari'){
    oval(x+s*.116,.877,.354,.014,.014,.009,s===1?0xe33120:0x303340,16,8,spinMat)
    for(let i=0;i<5;i++)oval(x+s*(.011+i*.013),1.068-i*i*.00051,.403,.004,.003,.003,i<3?0xe42a23:0xf5bd4d,8,5,spinMat)
+  }
+  if(period){
+   for(let k=0;k<3;k++)oval(x+s*(.079+.022*k),.916,.348,.006,.006,.003,0x25242a,12,4,spinMat)
+   quad([x+s*.06,.935,.353],[x+s*.156,.929,.358],[x+s*.156,.901,.354],[x+s*.06,.898,.353],bright,spinMat)
+   continue
   }
   let k=x+s*.094
   front(k,.89,.359,.066,.053,W,buttons|spinMat)
   cabinLip(k,.9165,.357,.073,.059,.008,.0038,bright,spinMat)
   rod([k-.014,.917,.357],[k+.014,.917,.357],.006,.006,0xa4a6ad,14,spinMat)
   for(let i=-6;i<=6;i++)front(k+i*.002,.913,.3506,.0008,.008,0x494a50,spinMat)
+  if(!performanceCar||ev)continue
   let rear=x+s*.126
   front(rear,.949,.424,.017,.021,0x32363c,plastic)
   front(rear,.959,.423,.01,.0015,0xdbdbdc,plastic)
   if(s>0)front(rear,.955,.423,.0015,.01,0xdbdbdc,plastic)
  }
  let tube=(a,q)=>{
-  let v=sin(a),u=cos(a),rr=.018+.004*(abs(u)**6),r=.166+rr*cos(q)
+  let v=sin(a),u=cos(a),rr=(period?.0135:.018)+.004*(abs(u)**6),r=.166+rr*cos(q)
   let y=r*v*(1-(classic?0:performanceCar?.179:.104)*max(0,-v)**7)
+  if(edition?.id==='cyber'){y*=1-.19*abs(v)**4;u*=1+.12*abs(v)**2}
+  if(edition?.make==='Bugatti'||edition?.make==='Koenigsegg')y*=1-.12*max(0,v)**3
+  if(family==='utility'){y*=1.05;u*=1.04}
   if(edition?.make==='Lamborghini')y*=1-.083*max(0,v)**6
   if(edition?.make==='McLaren')y*=.93+.07*abs(u)
   return [x+r*u,.919+y,.382+.26*y+rr*sin(q)]
@@ -826,11 +985,11 @@ function cockpit(x,skin,ev){
   let a=j*tau/160,b=(j+1)*tau/160
   for(let k=0;k<22;k++){
    let u=k*tau/22,v=(k+1)*tau/22
-   let c=j>=39&&j<42&&!classic?(ev?0x69dfed:accent):classic&&abs(sin(a))>.62?0x995932:0x303239
+   let c=j>=39&&j<42&&!classic&&performanceCar?accent:period?0x834326:family==='touring'&&abs(sin(a))>.6?strip:0x303239
    let bright=.64+.34*cos(u)*sin(a)-.28*sin(u)+.16*sin(2*u)+.54*max(0,cos(u+1.1))**16*(.6+.4*sin(a))
    quad(tube(a,u),tube(b,u),tube(b,v),tube(a,v),shadeColor(c,bright),spinMat|hideGrain,.236,.152)
   }
-  if(j%2===0){
+  if(j%2===0&&!period){
    let st=classic?0xd6b992:seams[upholstery]
    line(tube(a,4.05),tube(b,4.24),.00071,st,spinMat)
    line(tube(a,3.88),tube(b,3.74),.0006,st,spinMat)
@@ -844,13 +1003,18 @@ function cockpit(x,skin,ev){
   tri(p(a,.953,.327),p(b,.953,.327),p(0,0,.325),W,hub|spinMat,.5+.494*cos(a),.5-.494*sin(a),.5+.494*cos(b),.5-.494*sin(b),.5,.5)
  }
  for(let s of [-1,1]){
+  if(period){
+   for(let k=0;k<3;k++)oval(x+s*(.079+.022*k),.916,.348,.006,.006,.003,0x25242a,12,4,spinMat)
+   quad([x+s*.06,.935,.353],[x+s*.156,.929,.358],[x+s*.156,.901,.354],[x+s*.06,.898,.353],bright,spinMat)
+   continue
+  }
   let k=x+s*.094
   front(k,.887,.361,.074,.059,0xbfc1c6,spinMat)
   quad([x+.011*s,.86,.351],[x+.043*s,.868,.357],[x+.07*s,.776,.338],[x+.032*s,.767,.334],0x717584,spinMat|weave)
   line([x+.042*s,.867,.348],[x+.067*s,.776,.33],.0022,silver,spinMat)
  }
  if(!edition)cabinLip(x,.9135,.324,.075,.018,.004,.0015,bright,spinMat)
- if(edition)front(x,.887,.322,.052,.052,W,badge|spinMat)
+ if(edition)crestFace(edition.make,[x,.913,.321],.055,0,spinMat)
  else front(x,.907,.324,.07,.013,W,badge|spinMat)
  // Fingers wrap the rim. Hands stay locked to it during turn-in.
  for(let s of [-1,1]){

@@ -1,10 +1,10 @@
 # Sundrive • Coast to Coast
 
-For a single offline file, run `STANDALONE=Sundrive-Real-Cars.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The 27 community models (30 selectable builds) load when selected and are cached for offline use by the service worker. See [model credits and licenses](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
+For a single offline file, run `STANDALONE=Sundrive-Garage-26.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The 57 community models (60 selectable builds across 24 makes) load when selected and are cached for offline use by the service worker. See [model credits and licenses](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
-[Airport screenshots and career results](docs/Airport.md) · [Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [Original 16 cars](docs/Sundrive-Cars.jpg) · [Test notes](docs/Checks.md)
+[Airport screenshots and career results](docs/Airport.md) · [Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [Garage gallery](src/gallery.webp) · [Test notes](docs/Checks.md)
 
 ## Startup recovery
 
@@ -58,11 +58,20 @@ Balanced and higher WebGL settings use a second camera for wet reflections on fl
 
 Press J to open Explore. Crown Estates starts on Ocean View between the larger homes. Use the driveway entrances to see the patios and pools from behind the houses. Golf Club has two landscaped blocks west of the bridge. Ferry Pier faces the eastern deck. The six piers end at a safety rail. The short lanes through downtown blocks are drivable shortcuts outside GPS routing.
 
-All presets adapt resolution to sustained frame times. Performance targets a sharp image with a smaller draw distance. High and above limit total pixel count and refresh parts of the environment map each frame. Use Restart with GPU in settings to leave Safe Mode. Car contact shading uses a shared lighting texture. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
+All presets adapt resolution to sustained frame times. Performance targets a sharp image with a smaller draw distance. High and above limit total pixel count and refresh parts of the environment map each frame. Use Restart with GPU in settings to leave Safe Mode. The lighting texture keeps the elevated roadway and the ground below it in separate layers. The WebGL path adds twin headlamp beams and animated pool highlights. The software fallback has simpler headlamps and still pool water.
 
-## Supercars
+## Car Update · Edition 26
 
-Choose a make in Garage or browse all 30 cars. The Club, Circuit and R builds share a source mesh with their road version and get different aerodynamics and performance. Choose Gloss, Satin, Matte, Vanta or tinted Carbon. Paint and finish are saved locally per build. Driver views combine the exterior model with custom functional gauges, marque motifs and trim. These are game interpretations, not manufacturer replicas.
+Start **Free Roam** and open **Pause → Garage** for the full collection. Career uses the vehicles you own. The Club, Circuit and R builds share a source mesh with their road versions and have different tuning. Each build has its own synthesized sound profile. The cabins use custom instruments, steering badges and trim. These are artistic interpretations of the cars and their sounds.
+
+- **Cars** shows each build in the studio. Filter by make to compare models.
+- **Customize** stores color and finish on this device for each build. Try Satin, Matte, Vanta or tinted Carbon alongside Gloss.
+- **Inspect** lets you drag to rotate, check the cabin or zoom in with Detail. Select Day, Beams, Brake, Turn or Reverse to see the fitted lamps. Choose Street to see how the car looks in the current weather.
+
+![F40 in the studio](docs/Sundrive-Studio.webp)
+![M4 Club rear badge and brake lights](docs/Sundrive-M4.webp)
+
+See [model artists and adaptation licenses](docs/Real-Cars.md) for the underlying meshes.
 
 ## Build and test
 
@@ -76,9 +85,11 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
 
 Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
 
-Run `node tests/motors.js` with `node-web-audio-api` installed for the 16-car audio check. Run `node tests/mobile.js --recover --audio` or `node tests/mobile.js --safe --pointers` to test startup recovery. `node tests/batches.js` records graphics upload checkpoints and validates draw calls.
+With the same canvas and DOM dependencies, run `node tests/collection.js` to exercise all 60 builds, wheel motion, light modes and saved selection. Pass a standalone HTML path to test the offline version. Add `--record` to exercise the WebGL call recorder or set `FINISHES=1` for paint checks. To regenerate the selector images from the software renderer, run `GALLERY=src/gallery.webp node tests/collection.js` and rebuild.
 
-On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks and paint. It uses controlled inputs and does not benchmark browser performance.
+Run `node tests/motors.js --garage` with `node-web-audio-api` installed for the 60-build audio check. Run `node tests/mobile.js --recover --audio` or `node tests/mobile.js --safe --pointers` to test startup recovery. `node tests/batches.js` records graphics upload checkpoints and validates draw calls.
+
+On Linux with Mesa EGL and GLES 3, run `python3 tests/surfaces.py` for a separate offscreen check of wet asphalt, reflections, tire tracks, paint, studio lighting and shadow separation between road levels. It uses controlled inputs and does not benchmark browser performance.
 
 Build before running the engine tests. They use /tmp/sun.wasm. The game’s graphics and driving dynamics are approximations. The compressed-gas launch and brake assist are fictional. Font license files are in src.
 
@@ -100,4 +111,4 @@ Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.p
 
 On desktop hardware supporting four samples, Auto tier 5 and manual Ultra or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
 
-Version 24 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets render at the device pixel ratio times the user’s scale setting. The software fallback has a separate pixel budget. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.
+The game defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets render at the device pixel ratio times the user’s scale setting. The software fallback has a separate pixel budget. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.
