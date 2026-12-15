@@ -484,7 +484,8 @@ function panel(x,y,z,w,h,t,b){
 // The upper half of the live atlas is the instrument cluster. Use a real
 // needle angle, individual graduations and a dimmable glass layer.
 function clusterFace(b,mph,gear,load,accent,ev){
- let v=models[vehicle],classic=v.style==='classic',track=v.style==='hyper'||v.style==='track'
+ let v=models[vehicle],classic=edition?edition.make==='Porsche'||['f40','f1lm'].includes(edition.id):v.style==='classic'
+ let track=edition?['Lamborghini','McLaren'].includes(edition.make)||edition.wing:v.style==='hyper'||v.style==='track'
  let dark=climate>=5||interiorZone(x,z)
  let muted=dark?'#8b9aa9':'#acbcc7',white=dark?'#e0e8f4':'#f5fbff'
  const text=(str,x,y,color,size,maxWidth=500)=>{
@@ -564,6 +565,7 @@ function clusterFace(b,mph,gear,load,accent,ev){
    for(let j=-1;j<=1;j++)b.fillRect(389,187+j*4,9,1.6)
   }
  }
+ if(edition)text(edition.name.toUpperCase(),256,classic?195:203,accent,15,182)
  if(turnSwitch&&clock%.72<.36)text(turnSwitch===1?'▶':'◀',turnSwitch===1?478:34,115,'#72ff9f',21)
  let sheen=b.createLinearGradient(0,0,212,191)
  sheen.addColorStop(0,'#dbedf11c');sheen.addColorStop(.56,'#bfdfea05');sheen.addColorStop(.57,'#b3d0ef00')
@@ -575,7 +577,7 @@ function dashUpdate(){
  let b=images[panelTex].getContext('2d'),mph=round(abs(speed)*2.237),v=models[vehicle],ev=vehicle===3||v.ev
  let gear=speed<-.2?'R':mph===0?'N':ev?'D':manual?selectedGear:gearFor(abs(speed))
  let load=ev?min(1,abs(speed)/95+(launch?.55:.04)):mph===0?.09:gear==='R'?.15+mph/29:gearRPM(abs(speed))
- let accent=ev?'#66ecff':handling===2?'#ff7051':'#ffc16d'
+ let accent=edition?'#'+edition.accent.toString(16).padStart(6,'0'):ev?'#66ecff':handling===2?'#ff7051':'#ffc16d'
  b.setTransform(1,0,0,1,0,0)
  clusterFace(b,mph,gear,load,accent,ev)
  const text=(str,x,y,color,size,width=500)=>{b.font='bold '+size+'px Arial';b.textAlign='center';b.fillStyle=color;b.fillText(str,x,y,width)}
@@ -661,11 +663,12 @@ const hub=texture(9,(b,n)=>{
 function cockpit(x,skin,ev){
  skin=0x393942
  const spinMat=plastic|8388608
- const classic=buildID===6,performanceCar=[8,11,12,13,14,15].includes(buildID)
- const fasciaTex=classic||upholstery===4?dashWalnut:weave
+ const classic=edition?edition.make==='Porsche'||edition.id==='f40':buildID===6
+ const performanceCar=edition?edition.make!=='BMW':[8,11,12,13,14,15].includes(buildID)
+ const fasciaTex=(!edition&&classic)||upholstery===4?dashWalnut:weave
  const bright=classic?0xc4b395:0xb6bdc2
- const strip=upholstery?shadeColor(hides[upholstery],.54):0x242832,accent=upholstery?inlays[upholstery]:ev?0x64d9fa:0xffb34f
- const badge=buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
+ const strip=upholstery?shadeColor(hides[upholstery],.54):edition?.trim||0x242832,accent=upholstery?inlays[upholstery]:edition?.accent|| (ev?0x64d9fa:0xffb34f)
+ const badge=edition?crests[edition.make]:buildID>=4?badges[buildID-4]:ev?roadsterPlate:brand
  // Curved, double-stitched dash and stitched steering wheel.
  let row=[[-.826,.882],[-.79,.916],[-.725,.93],[-.662,.941],[-.61,.987],[-.556,1.006],[-.494,1.014],[-.39,1.019],[-.276,1.012],[-.218,.997],[-.185,.972],[-.152,.949],[-.075,.931],[.23,.924],[.56,.928],[.769,.913],[.838,.856]]
  row=subdivide(row,4)
@@ -740,7 +743,18 @@ function cockpit(x,skin,ev){
   line([a,.804,.428],[a,.808,.428],.0006,0xffde86,plastic)
  }
  for(let k=0;k<7;k++)front(.487,.85+.007*k,.473,.44,.003,0x414450,plastic)
- front(.483,.907,.475,.478,.004,0xe5b893,plastic)
+ front(.483,.907,.475,.478,.004,accent,plastic)
+ if(edition){
+  const index=collection.indexOf(edition),u=(index%2)*.5,t=floor(index/2)/16
+  const a=[.286,.839,.455],b=[.516,.839,.455],c=[.516,.809,.455],d=[.286,.809,.455]
+  tri(a,b,c,W,scriptPlate|plastic,u,t,u+.5,t,u+.5,t+.0625)
+  tri(a,c,d,W,scriptPlate|plastic,u,t,u+.5,t+.0625,u,t+.0625)
+  if(edition.make==='BMW')for(let i=0;i<3;i++)front(.31+i*.009,.846,.468,.008,.047,[0x60b9fa,0x194dbb,0xcf2c32][i],plastic)
+  if(edition.make==='Lamborghini')for(let i=0;i<4;i++)for(let s of [-1,1])line([.304+i*.099,.875+s*.029,.461],[.33+i*.099,.875,.461],.002,accent,plastic)
+  if(edition.make==='Porsche')for(let i=0;i<3;i++)cabinLip(.349+.125*i,.873,.47,.105,.07,.028,.004,bright)
+  if(edition.make==='Ferrari')for(let i=0;i<3;i++)cabinLip(.354+.125*i,.873,.47,.09,.09,.041,.005,bright)
+  if(edition.make==='McLaren')for(let i=0;i<7;i++)line([.313+i*.05,.843,.463],[.342+i*.05,.903,.463],.003,bright,plastic)
+ }
  box(0,.346,.543,1.756,.465,.218,0x171c23,plastic|hideGrain)
  // Close the cowl and the doors at both windshield corners. A satin rail
  // sits below the screens, so the dashboard never crosses the map.
@@ -787,6 +801,10 @@ function cockpit(x,skin,ev){
   let a=x+s*.146
   oval(a,.922,.437,.027,.068,.011,0x9f9c93,15,9,plastic)
   rod([x+s*.041,.917,.382],[a,.914,.391],.033,.019,0x37383c,12,spinMat)
+  if(edition?.make==='Ferrari'){
+   oval(x+s*.116,.877,.354,.014,.014,.009,s===1?0xe33120:0x303340,16,8,spinMat)
+   for(let i=0;i<5;i++)oval(x+s*(.011+i*.013),1.068-i*i*.00051,.403,.004,.003,.003,i<3?0xe42a23:0xf5bd4d,8,5,spinMat)
+  }
   let k=x+s*.094
   front(k,.89,.359,.066,.053,W,buttons|spinMat)
   cabinLip(k,.9165,.357,.073,.059,.008,.0038,bright,spinMat)
@@ -800,6 +818,8 @@ function cockpit(x,skin,ev){
  let tube=(a,q)=>{
   let v=sin(a),u=cos(a),rr=.018+.004*(abs(u)**6),r=.166+rr*cos(q)
   let y=r*v*(1-(classic?0:performanceCar?.179:.104)*max(0,-v)**7)
+  if(edition?.make==='Lamborghini')y*=1-.083*max(0,v)**6
+  if(edition?.make==='McLaren')y*=.93+.07*abs(u)
   return [x+r*u,.919+y,.382+.26*y+rr*sin(q)]
  }
  for(let j=0;j<160;j++){
@@ -829,8 +849,9 @@ function cockpit(x,skin,ev){
   quad([x+.011*s,.86,.351],[x+.043*s,.868,.357],[x+.07*s,.776,.338],[x+.032*s,.767,.334],0x717584,spinMat|weave)
   line([x+.042*s,.867,.348],[x+.067*s,.776,.33],.0022,silver,spinMat)
  }
- cabinLip(x,.9135,.324,.075,.018,.004,.0015,bright,spinMat)
- front(x,.907,.324,.07,.013,W,badge|spinMat)
+ if(!edition)cabinLip(x,.9135,.324,.075,.018,.004,.0015,bright,spinMat)
+ if(edition)front(x,.887,.322,.052,.052,W,badge|spinMat)
+ else front(x,.907,.324,.07,.013,W,badge|spinMat)
  // Fingers wrap the rim. Hands stay locked to it during turn-in.
  for(let s of [-1,1]){
   let u=x+s*.163

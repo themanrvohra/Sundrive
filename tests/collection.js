@@ -26,6 +26,30 @@ async function check(){
   sim.show(a,c)
   if(process.env.SCENES)fs.writeFileSync(process.env.SCENES+'/'+id+'.png',$('screen').tile.toBuffer('image/png'))
  }
+ assert.equal(sim.collection.length,30)
+ assert.equal(new Set(sim.collection.map(c=>c.id)).size,30)
+ $('makes').children[1].click()
+ assert(sim.collection.every(c=>c.button.hidden===(c.make!=='BMW')))
+ $('makes').children[0].click()
+ if(process.env.FINISHES){
+  sim.pause(true)
+  const car=sim.collection[0]
+  await car.button.onclick()
+  $('colors').children[16].click()
+  const screens=new Set()
+  for(let i=0;i<5;i++){
+   $('finish').children[i].click()
+   capture('finish'+i,0)
+   screens.add(require('crypto').createHash('sha256').update($('screen').tile.toBuffer('image/png')).digest('hex'))
+  }
+  assert.equal(screens.size,5)
+  await sim.collection[1].button.onclick()
+  await car.button.onclick()
+  assert.equal($('finish').children[4].getAttribute('aria-pressed'),'true')
+  assert.equal($('colors').children[16].className,'active')
+  console.log('Five distinct finishes and paint restoration passed')
+  return
+ }
  for(const car of sim.collection){
   sim.pause(true)
   await car.button.onclick()
@@ -67,8 +91,7 @@ async function check(){
   assert(JSON.parse(cache.get('sundrive.free.1')).edition===car.id)
   if(useGL)assert(sim.gpu)
   $('garage').children[car.base].click()
-  assert(!sim.current)
-  assert.notEqual(sim.cfg.name,car.name)
+  assert(sim.current?.base===car.base||!sim.current)
  }
  await sim.collection[0].button.onclick()
  sim.D.open('Career')
@@ -81,7 +104,7 @@ async function check(){
  const load=sim.collection[0].button.onclick()
  $('garage').children[0].click()
  await load
- assert.equal(sim.current,null,'Stale load must not override newer selection')
- assert.equal(sim.cfg.name,'Aera GT')
+ assert(sim.current!==sim.collection[0],'Stale load must not override newer selection')
+ assert.equal(sim.cfg.name,'Porsche 911 Carrera 4S')
  console.log('Collection passed')
 }

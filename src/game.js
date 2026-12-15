@@ -14,6 +14,7 @@ await loadStage('PLANTING THE FORESTS',73)
 buildForest();undergrowth();shopUnits()
 if(typeof Lands!=="undefined")Lands.init()
 await loadStage('CONNECTING THE ROADS',84)
+makeCrests()
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
@@ -22,8 +23,8 @@ function loadVehicle(i,cabin=false){
  if(typeof Lands!=="undefined")Lands.invalidate()
  E.rewind(garageBase)
  buildID=i
- if(i>=4||upholstery||alloy){
-  if(edition&&!cabin)buildEdition(edition)
+ if(edition||i>=4||upholstery||alloy){
+  if(edition)buildEdition(edition)
   else if(i>=4)coachwork(i)
   else if(i===0||i===3)carModel(i===3)
   else alternative(i===1)
@@ -158,6 +159,7 @@ const headlight=()=>lightMode===1||lightMode===0&&(climate>=2||interiorZone(x,z)
 const selectTab=choice('tabs',0,i=>{
  if(stage===3&&i!==3)stopDemo()
  stage=i
+ document.body.classList.toggle('showroom',i===0)
  Array.from($('pages').children).forEach((p,j)=>p.hidden=j!==i)
  $('pages').scrollTop=0
 })
@@ -478,9 +480,29 @@ function raceMap(){
 $('traffic').onclick=()=>{traffic=!traffic;$('traffic').setAttribute('aria-pressed',traffic);dirty=true;clearSpawn()}
 $('people').onclick=()=>{walkers=!walkers;$('people').setAttribute('aria-pressed',walkers);dirty=true}
 collection.forEach((c,i)=>{
- c.button=$('editions').children[i]
+ const make=c.name.split(' ')[0]
+ c.make=make
+ const type=c.info.split('  ')[0],sound=c.spec.ev?15:/V12/.test(type)?13:/V10/.test(type)?14:/V8/.test(type)?(c.id==='f430'?14:8):0
+ c.sound=[...motorProfiles[sound]]
+ c.sound[0]=type
+ if(/V10/.test(type))c.sound[1]=10
+ if(!c.spec.ev)c.sound[4]+=i*4-52
+ c.trim={BMW:0x59332a,Lamborghini:0x39393e,McLaren:0x33373c,Ferrari:0x692628,Porsche:0x795444}[make]
+ c.accent={BMW:0x559bed,Lamborghini:0xffc529,McLaren:0xff741d,Ferrari:0xf52925,Porsche:0xe3c398}[make]
+ c.button=document.createElement('button')
+ c.button.innerHTML=(c.id==='m4-club'?'M4 Club':c.name.slice(make.length+1))+'<small>'+make.toUpperCase()+(c.wing?' · TUNED':'')+'</small>'
+ $('editions').append(c.button)
  c.button.onclick=()=>selectEdition(c)
 })
+for(const [i,b] of [...$('makes').children].entries()){
+ b.setAttribute('aria-pressed',String(!i))
+ b.onclick=()=>{
+  for(const other of $('makes').children)other.setAttribute('aria-pressed',String(other===b))
+  for(const c of collection)c.button.hidden=!!i&&(b.textContent==='Tuned'?!c.wing:c.make!==b.textContent)
+  $('editions').scrollTop=0
+ }
+}
+for(const [i,b] of [...$('finish').children].entries())b.onclick=()=>chooseFinish(i)
 for(let v of models){
  let button=document.createElement('button');button.textContent=v.name;$('garage').append(button)
 }
@@ -516,8 +538,8 @@ function attachFader(name,key,def){
  input.oninput=()=>{apply();rememberMix(key,input.value);updateMixer();sound()}
 }
 function showEngineMix(){
- $('motorLabel').textContent=models[vehicle].name+' · '+motorProfiles[vehicle][0]
- attachFader('motor','mix.car.'+vehicle,100)
+ $('motorLabel').textContent=models[vehicle].name+' · '+(edition?.sound||motorProfiles[vehicle])[0]
+ attachFader('motor','mix.car.'+(edition?.id??vehicle),100)
 }
 for(const [name,title] of Object.entries(trackNames)){
  const label=document.createElement('label'),output=document.createElement('output'),span=document.createElement('span'),input=document.createElement('input')
@@ -558,7 +580,7 @@ function instruments(){
  $('tank').classList.toggle('firing',!!gasBrake)
  $('jet').textContent=gasBrake?'GAS BRAKE':boostLock?'CHARGING':boostMode===2?'GAS  ·  B':'GAS  ·  AUTO'
  $('service').hidden=!atGarage()
- $('status').textContent=drift>.35?'DRIFT':vehicle===3?(launch>0?'GAS BOOST':armed?'LAUNCH READY':'ROADSTER'):''
+ $('status').textContent=drift>.35?'DRIFT':vehicle===3?(launch>0?'GAS BOOST':armed?'LAUNCH READY':'LAUNCH'):''
  $('status').hidden=!$('status').textContent
  $('speed').textContent=km?round(abs(speed)*3.6):mph;$('gear').textContent=gear
  let rpm=models[vehicle].ev?min(1,.088+mph/265+(launch?.68:0)):mph===0?.09:gear==='R'?.15+mph/29:gearRPM(abs(speed))
@@ -841,9 +863,9 @@ $('install').onclick=async()=>{
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}}
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen'})
-for(let [name,c] of Object.entries({Amber:0xff9304,Crimson:0xe4161e,Ocean:0x1264f5,Mint:0x00cca1,Pearl:0xf8f3e9,Graphite:0x333445,Violet:0x713acc,Lime:0xafe929,Blush:0xf15393,Ice:0x78dafa})){
+for(let [name,c] of Object.entries({Amber:0xff9304,Crimson:0xe4161e,Ocean:0x1264f5,Mint:0x00cca1,Pearl:0xf8f3e9,Graphite:0x333445,Violet:0x713acc,Lime:0xafe929,Blush:0xf15393,Ice:0x78dafa,Obsidian:0x101117,Titanium:0x73777b,Slate:0x3a4655,Forest:0x123e34,Oxblood:0x631923,Plum:0x392438,Midnight:0x142848,Champagne:0xc5af91})){
  let b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.style.backgroundColor='#'+c.toString(16).padStart(6,'0');if(c===paint)b.className='active'
- b.onclick=()=>{paint=c;dirty=true;for(let t of $('colors').children)t.className='';b.className='active'}
+ b.rgb=c;b.onclick=()=>{paint=c;if(finishMode===3)chooseFinish(2);rememberPaint();$('shadeName').textContent=name;dirty=true;for(let t of $('colors').children)t.className='';b.className='active'}
  $('colors').append(b)
 }
 const tripID='sundrive.coastal.drive'
@@ -859,19 +881,23 @@ try{
 function savedTrip(sessionOnly=false){
  if(!bookmark)return
  $('returnHere').disabled=false
- $('savedWhere').textContent=models[bookmark.vehicle].name+' · '+bookmark.area+' · '+conditions[bookmark.climate]+(sessionOnly?' · This session only':'')
+ $('savedWhere').textContent=(collection.find(c=>c.id===bookmark.edition)||defaults[bookmark.vehicle]).name+' · '+bookmark.area+' · '+conditions[bookmark.climate]+(sessionOnly?' · This session only':'')
 }
 savedTrip()
 $('parkHere').onclick=()=>{
- bookmark={mode:endless,offset:trailOffset,x,z,yaw,vehicle,paint:[...$('colors').children].findIndex(b=>b.classList.contains('active')),cam,climate,
+ bookmark={mode:endless,offset:trailOffset,x,z,yaw,vehicle,edition:edition?.id,finish:finishMode,paint:[...$('colors').children].findIndex(b=>b.classList.contains('active')),cam,climate,
    alloy,upholstery,glassShade,handling,area:$('district').textContent,dest:destination?[destination[0],destination[1]]:null}
  try{ localStorage.setItem(tripID,JSON.stringify(bookmark));savedTrip();flash('Drive saved') }
  catch{savedTrip(true);flash('Saved for this session')}
 }
-$('returnHere').onclick=()=>{
+$('returnHere').onclick=async()=>{
  if(!bookmark||Dispatch.onIsland||Dispatch.busy||!Dispatch.state.free)return flash('Available in Pacifica Free Roam')
  let t=bookmark
- $('garage').children[t.vehicle].click();$('colors').children[t.paint].click()
+ const savedCar=collection.find(c=>c.id===t.edition&&c.base===t.vehicle)||defaults[t.vehicle]
+ await selectEdition(savedCar)
+ if(edition!==savedCar)return
+ $('colors').children[t.paint].click()
+ chooseFinish([0,1,2,3,4].includes(t.finish)?t.finish:0)
  selectLeather(t.upholstery);selectAlloy(t.alloy);selectTint(t.glassShade)
  changeDrive(t.handling);changeSky(t.climate);selectView(t.cam)
  clearNav();reset(t.x,t.z,t.yaw,t.mode||0,t.offset||0)
@@ -1056,10 +1082,14 @@ function paintScene(){
  if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13;if(edition){pitch+=.084;C=sin(pitch);D=cos(pitch)}}
  if(cam<2||cam===4){
   up+=sin(tilt)*d;d*=cos(tilt)
-  for(let k=.52;k<d;k+=.25)if(collision(x-A*k,z-B*k,.04)){d=max(.1,k-.24);break}
+  for(let k=.52;k<d;k+=.25)if(collision(x-A*k,z-B*k,.04)){
+   if(edition&&paused&&stage===0&&cam===0){up+=1.4;pitch+=.179;C=sin(pitch);D=cos(pitch)}
+   else d=max(.1,k-.24)
+   break
+  }
  }
  f=min(h*.977,w*.86)*(1-.0021*abs(speed))/fovScale
- if(edition&&paused&&!$('pausePane').hidden&&stage===0&&cam===0)f*=min(1.82,.69*w/h+.21)
+ if(edition&&paused&&!$('pausePane').hidden&&stage===0&&cam===0)f*=w/h<.83?1.58:min(1.82,.69*w/h+.21)
  let isBraking=!!(pad.hand||keys[' ']||brakePressure>.08||shiftHold>0)
  if(extra&&!endless&&x>1540&&Lands.extension(x,z)){
   E.rewind(dynamicStart)
@@ -1086,7 +1116,7 @@ function paintScene(){
  let sunAngle=(islandHour-6)*PI/12
  E.conditionsNow(+!hardware,surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin(sunAngle),cos(sunAngle),+(speed<-.16),clock%.72<.36?turnSwitch:0)
  E.speedo(round(abs(speed)*2.237));E.elevation(hop+curb+roadBase(z));let turn=.81*Math.tanh(steering*4.8);E.helm(sin(turn),cos(turn))
- E.lamps(+headlight());E.atmosphere(renderClimate(),glassShade,cam===2?1:0);E.settings(clock,+(surfaceFilm>.18),superUltra?3:ultra?2:+low,lights(0),lights(1),roll+shock,dive+punch,sin(spin),cos(spin),sin(steering),cos(steering),models[vehicle].wb,models[vehicle].cab??(vehicle>=4?0:vehicle))
+ E.setFinish(edition?finishMode:0);E.lamps(+headlight());E.atmosphere(renderClimate(),glassShade,cam===2?1:0);E.settings(clock,+(surfaceFilm>.18),superUltra?3:ultra?2:+low,lights(0),lights(1),roll+shock,dive+punch,sin(spin),cos(spin),sin(steering),cos(steering),models[vehicle].wb,models[vehicle].cab??(vehicle>=4?0:vehicle))
  dashUpdate();updateProbe()
  if(hardware){
   ctx.clearRect(0,0,w,h)

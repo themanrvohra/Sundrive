@@ -76,19 +76,20 @@ const Dispatch=(()=>{
   if(s.rental&&s.rental.id!==i||s.leases?.[i])return false
   if(s.job&&!restore){flash('Finish the current trip first');return false}
   editionRequest++
-  const saved=restore?collection.find(c=>c.base===i&&c.id===s.edition):null
+  const saved=custom||(restore&&collection.find(c=>c.base===i&&c.id===s.edition))||defaults[i]
   edition=custom||(saved?.parts?saved:null)
   s.edition=(custom||saved)?.id||null
   if(saved&&!edition)selectEdition(saved,true)
+  else if(saved&&!custom)applyStyle(saved)
   s.car=i
   const base=i<16?i:configs[i-16][0]
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
   vehicle=base;models[base]={...baseModels[base]}
+  if(saved)Object.assign(models[base],saved.spec,{name:saved.name})
   if(i>=16){
    const [,mass,wb,limit,width,len]=configs[i-16]
    Object.assign(models[base],{mass,wb,limit,width,len,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
   }
-  if(edition)Object.assign(models[base],edition.spec,{name:edition.name})
   let mods=s.upgrades[i]||[]
   if(mods.includes('Motor'))models[base].power*=1.18
   if(mods.includes('Tires'))models[base].mu*=1.08
@@ -114,7 +115,7 @@ const Dispatch=(()=>{
  function begin(v){
   lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
-  clearNav();choose(s.car,true);paint=s.paint;reset(...s.position,0,0,true)
+  clearNav();paint=s.paint;choose(s.car,true);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
   if(s.job)navigate(active())
   close();persist();flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Open SunDash to take a job')

@@ -76,6 +76,8 @@ inline V ruralShadow(V p,float base){
 }
 static int W,H;static float F,K,L,sy,cy,sp,cp,sa,ca;
 static V eye,car,paint;
+static int bodyFinish=0;
+extern "C" void setFinish(int v){bodyFinish=v;}
 static V sun={-.113f,.165f,.9798f},moon={.271f,.296f,.916f};
 static float contact[4],trackWidth=.92f,baseRadius=.363f,camber=0,camberPitch=0;
 static float waterLoad=1,skyRatio=-1;
@@ -590,6 +592,21 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   V coat=V{.17f,.18f,.21f}+base*.00175f;
   float glint=sat((refl.x+refl.y+refl.z-309.f)*.002f);
   V finish=base*hi(.11f,strength)+refl*coat*(.77f+fr)+refl*(.24f*glint+.27f*fr+waterLoad*.09f*sat(n.y))+spec;
+  if(bodyFinish && !(mat&(512|16384))){
+   float wetCoat=waterLoad*.1f*sat(n.y);
+   if(bodyFinish==3)finish=V{2,3,4}*(.66f+lit)+refl*(.012f+.049f*fr+wetCoat);
+   else if(bodyFinish==4){
+    float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
+    float u=(x+z)*76,v=(1.4f*(p.y-car.y-bodyRoll*x-bodyPitch*z)+x-z)*76;
+    int parity=int(__builtin_floorf(u)+__builtin_floorf(v))&3;
+    float thread=parity<2?u:v;
+    float fiber=(.5f-absf(thread-__builtin_floorf(thread)-.5f))*sat(1.35f-.023f*ray.dot(ray));
+    finish=(V{14,16,19}+base*.048f)*(.87f+fiber*1.42f+lit*.31f)+refl*(.126f+.41f*fr+wetCoat)+spec*.34f;
+   }else{
+    float sheen=bodyFinish==1?.23f:.052f;
+    finish=base*hi(.12f,strength*1.12f)+refl*(sheen*(.43f+fr)+wetCoat)+V{9,9,9}*fr+spec*sheen;
+   }
+  }
   auto highlight=[](float c){float x=hi(0,c-211);return lo(211,c)+x/(1+.021f*x);};
   return {highlight(finish.x),highlight(finish.y),highlight(finish.z)};
  }

@@ -58,6 +58,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 precision highp usampler2D;
+uniform int bodyFinish;
 uniform vec3 eye,car,paint,lens,bodyFrame;
 uniform vec4 view;
 uniform vec2 heading;
@@ -486,6 +487,9 @@ vec3 renderSurface(float sunlit){
   vec3 v=-d,hv=normalize(v+sun);
   float nl=sat(dot(n,sun)),nv=max(.02,sat(dot(n,v))),nh=sat(dot(n,hv));
   float rough=clamp(.255+.08*flake-film*.096,.14,.32);
+  int coatMode=mode==1&&(mat&(512|16384))==0?bodyFinish:0;
+  if(coatMode==1)rough=.46-film*.1;
+  if(coatMode==2)rough=.73-film*.13;
   float a2=rough*rough*rough*rough,k=(rough+1.)*(rough+1.)*.125;
   float distribution=a2/(3.14159*pow(1.+nh*nh*(a2-1.),2.));
   float vis=.25/max(.0001,(nv*(1.-k)+k)*(nl*(1.-k)+k));
@@ -494,6 +498,18 @@ vec3 renderSurface(float sunlit){
   if(climate<2)spec=.28*spec+min(1.9,ggx)*vec3(1.,.89,.73);else spec*=.12;
   vec3 base=col*max(.115,(climate>=6?.088:.268)+.361*n.y+.373*lit*max(dot(n,sun),0.)+.151*lit);
   vec3 finish=base*(1.-.09*film)+refl*(vec3(.17,.18,.21)+col*.446)*(.77+fr)+refl*(.24*highlight+.30*fr+.112*film)+spec+.037*flake;
+  if(coatMode==1||coatMode==2){
+   float sheen=coatMode==1?.23:.052;
+   finish=base*(1.12-.11*film)+refl*(sheen*(.43+fr)+film*.15)+vec3(.9,.87,.84)*ggx+.035*fr;
+  }else if(coatMode==3){
+   finish=vec3(.009,.011,.016)*(.66+nl)+refl*(.012+.049*fr+film*.06);
+  }else if(coatMode==4){
+   float height=P.y-bodyFrame.y-dot(bodyFrame.xz,bodyUV);
+   vec2 thread=vec2(bodyUV.x+bodyUV.y,height*1.4+bodyUV.x-bodyUV.y)*76.;
+   float twill=mod(floor(thread.x)+floor(thread.y),4.)<2.?thread.x:thread.y;
+   float fiber=(.5-abs(fract(twill)-.5))*(1.-smoothstep(2.,7.,distance(P,eye)));
+   finish=(vec3(.053,.061,.077)+col*.048)*(.87+fiber*1.42+nl*.31)+refl*(.126+.41*fr+.11*film)+spec*.34;
+  }
   vec3 peak=max(finish-.81,vec3(0.));
   return min(finish,vec3(.81))+peak/(1.+4.8*peak);
  }
@@ -794,7 +810,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
+ const samplers=[],u={},names='bodyFinish eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -1344,7 +1360,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform2f(u.localEye,X-x,Z-z)
   gl.uniform3f(u.eye,X,Y,Z);gl.uniform3f(u.car,x,0,z);gl.uniform4f(u.view,A,B,C,D);gl.uniform3f(u.lens,w,h,f);gl.uniform2f(u.heading,sin(yaw),cos(yaw))
   gl.uniform1f(u.cityGlow,cityExposure());gl.uniform1f(u.time,clock);gl.uniform1i(u.wet,+(surfaceFilm>.01));gl.uniform1i(u.low,superUltra?3:ultra?2:+low);gl.uniform1i(u.climate,renderClimate());gl.uniform1i(u.cabin,+(cam===2));gl.uniform1i(u.glassShade,cam===2?0:glassShade);gl.uniform1i(u.brake,+brake)
-  gl.uniform2i(u.signals,lights(0),lights(1));gl.uniform3f(u.paint,(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255)
+  gl.uniform2i(u.signals,lights(0),lights(1));gl.uniform1i(u.bodyFinish,finishMode);gl.uniform3f(u.paint,(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255)
   cityPass(X,Z,A,B,C)
   scenery(X,Z,A,B)
   bind(dyn)

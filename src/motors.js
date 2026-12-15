@@ -83,15 +83,17 @@ function createPowertrain(ac,out,noise){
   burst(t,pitch,.165,.38*force);burst(t,2100,.089,.49*force,true)
  }
  function update(index,speed,gas,brake,ratio,rev,sliding,torque,active,exhaust=false){
-  const t=ac.currentTime,p=motorProfiles[index],n=p[1]
-  const fresh=index!==car||last<0||t-last>.6
+  const model=typeof edition!=='undefined'&&edition&&index===edition.base?edition:null
+  const key=model?.id??index
+  const t=ac.currentTime,p=model?.sound||motorProfiles[index],n=p[1]
+  const fresh=key!==car||last<0||t-last>.6
   const dt=fresh?.016:clamp(t-last,0,.25)
-  if(index!==car){
+  if(key!==car){
    if(n){
-    if(!waves.has(index))waves.set(index,[firingWave(ac,p,0),firingWave(ac,p,1)])
-    const pair=waves.get(index);tail.o.setPeriodicWave(pair[0]);bank.o.setPeriodicWave(pair[1])
+    if(!waves.has(key))waves.set(key,[firingWave(ac,p,0),firingWave(ac,p,1)])
+    const pair=waves.get(key);tail.o.setPeriodicWave(pair[0]);bank.o.setPeriodicWave(pair[1])
    }
-   car=index
+   car=key
   }
   if(fresh){boost=cut=blip=0;lastEvent=-2}
   if(!active||!n){

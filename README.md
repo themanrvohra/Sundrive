@@ -1,6 +1,6 @@
 # Sundrive • Coast to Coast
 
-For a single offline file, run `STANDALONE=Sundrive-Real-Cars.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The three community models load when selected and are cached for offline use by the service worker. See [model credits, controls and images](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
+For a single offline file, run `STANDALONE=Sundrive-Real-Cars.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The 27 community models (30 selectable builds) load when selected and are cached for offline use by the service worker. See [model credits and licenses](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
@@ -37,7 +37,7 @@ Start driving or tap the speaker to enable sound. Tap it again or press M to mut
 
 **Rev car** plays a short acceleration and lift-off in the mixer. Engine pitch follows gear ratio, throttle and tire slip. Turbo cars build boost and release it on shifts. Electric cars have separate motor and regeneration tones. All sounds are synthesized.
 
-[Compare all 16 cars](docs/Sundrive-Engines.mp3) in 4.5-second clips. Each row covers 18 seconds in the demo.
+[Archive of the original 16 engines](docs/Sundrive-Engines.mp3) in 4.5-second clips. Each row covers 18 seconds in the demo.
 
 | Start | First | Second | Third | Fourth |
 | --- | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ All presets adapt resolution to sustained frame times. Performance targets a sha
 
 ## Supercars
 
-Open Garage and choose Ion E-X for electric acceleration, Flux EV for nimble all-wheel drive, Strada V12 for a rear-biased power split or Kestrel R for a lightweight rear-drive setup. Paint, wheel finishes and trim are selectable. Vehicle names and specifications for these four cars are fictional.
+Choose a make in Garage or browse all 30 cars. The Club, Circuit and R builds share a source mesh with their road version and get different aerodynamics and performance. Choose Gloss, Satin, Matte, Vanta or tinted Carbon. Paint and finish are saved locally per build. Driver views combine the exterior model with custom functional gauges, marque motifs and trim. These are game interpretations, not manufacturer replicas.
 
 ## Build and test
 
