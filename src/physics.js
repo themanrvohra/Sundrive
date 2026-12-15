@@ -59,7 +59,7 @@ function sidewalkHeight(X,Z){
  return t*t*(3-2*t)*(sub?.15:.163)
 }
 function suspension(dt,v,a,off){
- const A=sin(yaw),B=cos(yaw),track=(v.width||1)-.16,L=v.wb*.5
+ const A=sin(yaw),B=cos(yaw),track=v.hub??((v.width||1)-.16),L=v.wb*.5
  const dx=B*track,dz=-A*track,g=A*L,h=B*L
  const fl=sidewalkHeight(x+g-dx,z+h-dz),fr=sidewalkHeight(x+g+dx,z+h+dz)
  const rl=sidewalkHeight(x-g-dx,z-h-dz),rr=sidewalkHeight(x-g+dx,z-h+dz)
@@ -129,7 +129,7 @@ function step(dt){
  const surfaceGrip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)
  // Four contact patches. Lateral load transfer makes the outside
  // patch count more. One tire in a puddle no longer wets an entire axle.
- let track=(v.width||1.01)-.16,A=sin(yaw),B=cos(yaw)
+ let track=v.hub??((v.width||1.01)-.16),A=sin(yaw),B=cos(yaw)
  let transfer=clamp(omega*speed*v.height/(19.62*track),-.41,.41)
  let left=.5+transfer,right=1-left,frontWater=0,rearWater=0
  for(let i=0;i<4;i++){
@@ -325,7 +325,7 @@ function step(dt){
  pitchRate+=((pitch-dive)*wp-1.29*pitchRate)*wp*dt
  roll+=rollRate*dt
  dive+=pitchRate*dt
- let radius=vehicle===1||v.cab===1?.415:.363
+ let radius=v.radius??(vehicle===1||v.cab===1?.415:.363)
  spin+=speed*dt/radius
  for(let i=0;i<4;i++){
   let side=(i&1?1:-1)*track

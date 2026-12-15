@@ -71,10 +71,15 @@ const Dispatch=(()=>{
   }catch{flash('Could not load this career file')}}
   b.click()
  }
- function choose(i,restore=false){
+ function choose(i,restore=false,custom=null){
   if(!s.free&&!s.owned.includes(i)&&!trial&&s.rental?.id!==i)return false
   if(s.rental&&s.rental.id!==i||s.leases?.[i])return false
   if(s.job&&!restore){flash('Finish the current trip first');return false}
+  editionRequest++
+  const saved=restore?collection.find(c=>c.base===i&&c.id===s.edition):null
+  edition=custom||(saved?.parts?saved:null)
+  s.edition=(custom||saved)?.id||null
+  if(saved&&!edition)selectEdition(saved,true)
   s.car=i
   const base=i<16?i:configs[i-16][0]
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
@@ -83,12 +88,13 @@ const Dispatch=(()=>{
    const [,mass,wb,limit,width,len]=configs[i-16]
    Object.assign(models[base],{mass,wb,limit,width,len,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
   }
+  if(edition)Object.assign(models[base],edition.spec,{name:edition.name})
   let mods=s.upgrades[i]||[]
   if(mods.includes('Motor'))models[base].power*=1.18
   if(mods.includes('Tires'))models[base].mu*=1.08
   if(mods.includes('Suspension'))models[base].height*=.85
   loadVehicle(base);speed=0;clearDynamics();damageLast=0;doors=false;trailer=null;cam=0;orbit=0
-  for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i)
+  for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
   describeCar();$('launchInfo').hidden=base!==3;dirty=true
   return true
  }
@@ -290,7 +296,7 @@ const Dispatch=(()=>{
    if(!floorLevel(T.limits[i])||!T.spend(s,T.prices[i]))return flash('Check your level and balance')
    s.owned.push(i)
   }
-  if(!choose(i))return
+  if(!choose(i,false,s.car===i?edition:null))return
   online=false;offer=null;persist();close()
  }
  function sell(i){
@@ -303,15 +309,15 @@ const Dispatch=(()=>{
   const own=s.owned.includes(i)
   return row(name(i),money(s.cash))+stats([['Energy',round(fuel()*100)+'%'],['Condition',round((1-wear())*100)+'%']])+
    info(servicePoint()?'Energy '+money(s.free?0:energy)+' · Maintenance '+money(s.free?0:repair):p.name+' · '+miles(near(p)))+
-   actions(button(servicePoint()?'Fill & repair':'Route to fuel / EV',()=>{if(servicePoint())refill();else{navigate(p);close()}}),button('Customize',()=>{close();pause(true)}))+
+   actions(button(servicePoint()?'Fill & repair':'Route to fuel / EV',()=>{if(servicePoint())refill();else{navigate(p);close()}}),button('Customize',()=>{close();pause(true)}),button('Real cars',()=>{close();pause(true);$('pages').scrollTop=0},'sunButton'))+
    actions(...['Motor','Tires','Suspension','Brakes',...(models[vehicle].ev||i>=16?[]:['Exhaust'])].map(k=>button((s.upgrades[i]?.includes(k)?'✓ ':'')+k,()=>{
     const a=s.upgrades[i]??=[]
-    if(!a.includes(k)&&T.spend(s,450)){a.push(k);choose(i);persist();render()}
+    if(!a.includes(k)&&T.spend(s,450)){a.push(k);choose(i,false,edition);persist();render()}
    },'',s.upgrades[i]?.includes(k)||!!s.job)))+info('Upgrade kits · $450 each. Paint and rim options in Customize.')+
    fleetBoard()+Array.from({length:20},(_,j)=>j).sort((a,b)=>T.limits[a]-T.limits[b]).map(k=>{
     let mine=s.free||s.owned.includes(k),m=baseModels[k<16?k:configs[k-16][0]]
     const hire=({7:225,9:240,10:270,16:45,17:250,18:90,19:12})[k]
-    return card(row(name(k),mine?k===i?'Driving':'Owned':'Level '+T.limits[k])+info(k<16?round(m.power/745.7)+' hp · '+m.mass+' kg · '+(m.ev?'Electric':'Petrol'):['Parcel service','Tractor · T to hitch','36 seats · E doors','Resort vehicle'][k-16])+
+    return card(row(name(k),mine?k===i?'Driving':'Owned':'Level '+T.limits[k])+info(k<16?round((k===i?models[k]:m).power/745.7)+' hp · '+(k===i?models[k]:m).mass+' kg · '+(m.ev?'Electric':'Petrol'):['Parcel service','Tractor · T to hitch','36 seats · E doors','Resort vehicle'][k-16])+
     actions(button(s.leases?.[k]?'On duty':mine?'Drive':'Buy '+money(T.prices[k]),()=>buy(k),'sunButton',!floorLevel(T.limits[k])||!!s.job||!!trial||!!s.leases?.[k]),
      !s.free&&mine&&i!==k?button('Sell '+money(T.prices[k]*.67),()=>sell(k),'',!!s.job||!!trial||!!s.leases?.[k]):!mine?button('Test 60 s',()=>{trial={car:i,left:60};choose(k);close()},'',!!s.job||!!trial):'',
      !mine&&hire?button('Rent 1 trip · '+money(hire),()=>rent(k,hire),'',!!s.job||!!trial||!floorLevel(T.limits[k])):''))

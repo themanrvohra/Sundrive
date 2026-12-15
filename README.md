@@ -1,6 +1,6 @@
 # Sundrive • Coast to Coast
 
-Open dist/index.html directly for offline play in a desktop browser. It includes the WebAssembly engine, fonts, procedural assets and all game code. You can keep just that file. Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
+For a single offline file, run `STANDALONE=Sundrive-Real-Cars.html bash build.sh` and open the resulting HTML. For the hosted build serve the entire dist folder, including vehicles/. The three community models load when selected and are cached for offline use by the service worker. See [model credits, controls and images](docs/Real-Cars.md). Choose single-player Free Roam, New Career or Continue Career. Read the [transport guide and test notes](docs/Islands.md) for deliveries and flying. The airports are 39 statute miles apart.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
@@ -100,4 +100,4 @@ Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.p
 
 On desktop hardware supporting four samples, Auto tier 5 and manual Ultra or above use 4× MSAA up to 3.7 million pixels. Auto trades these extra samples for speed before lowering resolution. Compact rendering and larger targets keep the edge filter alone.
 
-Version 23 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets render at the device pixel ratio times the user’s scale setting. The software fallback has a separate pixel budget. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.
+Version 24 defaults to Auto on first use. Manual presets stay selected through slow frames and reloads. Only selecting Auto re-enables automatic detail changes. Manual WebGL presets render at the device pixel ratio times the user’s scale setting. The software fallback has a separate pixel budget. The HUD shows the active mode and build when the FPS counter is enabled. The Auto scale floor is 90% of the pixel budget after accounting for the resolution slider and device dimensions.

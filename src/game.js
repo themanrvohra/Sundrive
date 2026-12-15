@@ -17,12 +17,14 @@ await loadStage('CONNECTING THE ROADS',84)
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
-function loadVehicle(i){
+function loadVehicle(i,cabin=false){
+ editionCabin=cabin
  if(typeof Lands!=="undefined")Lands.invalidate()
  E.rewind(garageBase)
  buildID=i
  if(i>=4||upholstery||alloy){
-  if(i>=4)coachwork(i)
+  if(edition&&!cabin)buildEdition(edition)
+  else if(i>=4)coachwork(i)
   else if(i===0||i===3)carModel(i===3)
   else alternative(i===1)
   carRanges[i]=[garageBase,E.size()]
@@ -475,14 +477,19 @@ function raceMap(){
 
 $('traffic').onclick=()=>{traffic=!traffic;$('traffic').setAttribute('aria-pressed',traffic);dirty=true;clearSpawn()}
 $('people').onclick=()=>{walkers=!walkers;$('people').setAttribute('aria-pressed',walkers);dirty=true}
+collection.forEach((c,i)=>{
+ c.button=$('editions').children[i]
+ c.button.onclick=()=>selectEdition(c)
+})
 for(let v of models){
  let button=document.createElement('button');button.textContent=v.name;$('garage').append(button)
 }
 function describeCar(){
+ syncEdition()
  let v=models[vehicle],category=['Grand tourer','Sport utility','Open two-seater','Gas launch concept','Crew pickup','Rally hatch','Muscle coupe','Electric sedan','Track coupe','Off-road utility','Sport wagon','Drift coupe','Electric hypercar · AWD','V12 supercar · AWD','Track supercar · RWD','Electric supercar · AWD'][vehicle]
  $('previewName').textContent=Dispatch.state.car>=16?Transit.extra[Dispatch.state.car-16]:v.name
  showEngineMix()
- $('spec').textContent=category+'   /   '+round(v.power/745.7)+' hp   /   '+v.mass.toLocaleString('en-US')+' kg'
+ $('spec').textContent=edition?'':category+'   /   '+round(v.power/745.7)+' hp   /   '+v.mass.toLocaleString('en-US')+' kg'
 }
 const trackNames={motor:'Engine',weather:'Rain & thunder',road:'Tires & wind',traffic:'Traffic',ambient:'City & water',effects:'Horn & impacts'}
 const mixLevels={},mixNodes={}
@@ -995,6 +1002,7 @@ function draw(){
  let saved=[cam,orbit,tilt]
  if(paused&&!$('pausePane').hidden&&stage===0){cam=garageCam;orbit=garageAngle;tilt=garageTilt}
  else if(keys.q){cam=0;orbit=PI;tilt=0}
+ if(edition&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
  paintScene()
  ;[cam,orbit,tilt]=saved
 }
@@ -1045,12 +1053,13 @@ function paintScene(){
  let grade=(roadBase(z+1)-roadBase(z-1))*.5,gradeX=extra&&x>1250?(roadBase(z,x+1)-roadBase(z,x-1))*.5:0
  up+=hitTimer*.29*sin(clock*92);pitch-=grade*cos(a)+gradeX*sin(a)+roadFeel*(cam>=2?.56:.135)*(dive+curbPitch+punch*.32)
  let A=sin(a),B=cos(a),C=sin(pitch),D=cos(pitch)
- if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13}
+ if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13;if(edition){pitch+=.084;C=sin(pitch);D=cos(pitch)}}
  if(cam<2||cam===4){
   up+=sin(tilt)*d;d*=cos(tilt)
   for(let k=.52;k<d;k+=.25)if(collision(x-A*k,z-B*k,.04)){d=max(.1,k-.24);break}
  }
  f=min(h*.977,w*.86)*(1-.0021*abs(speed))/fovScale
+ if(edition&&paused&&!$('pausePane').hidden&&stage===0&&cam===0)f*=min(1.82,.69*w/h+.21)
  let isBraking=!!(pad.hand||keys[' ']||brakePressure>.08||shiftHold>0)
  if(extra&&!endless&&x>1540&&Lands.extension(x,z)){
   E.rewind(dynamicStart)
@@ -1073,7 +1082,7 @@ function paintScene(){
  E.incline(1,grade*sin(yaw)-gradeX*cos(yaw)-curbRoll,grade*cos(yaw)+gradeX*sin(yaw)+curbPitch)
  const carModelInfo=models[vehicle],liftAt=wheelRise,axle=carModelInfo.cab===1||vehicle===1
  for(let i=0;i<4;i++)E.tireRoll(i,sin(wheelRoll[i]),cos(wheelRoll[i]))
- E.suspensionPose(liftAt[0]-curb,liftAt[1]-curb,liftAt[2]-curb,liftAt[3]-curb,(carModelInfo.width||1.04)-.13,axle?.414:.363,curbRoll,curbPitch)
+ E.suspensionPose(liftAt[0]-curb,liftAt[1]-curb,liftAt[2]-curb,liftAt[3]-curb,carModelInfo.hub??((carModelInfo.width||1.04)-.13),carModelInfo.radius??(axle?.414:.363),curbRoll,curbPitch)
  let sunAngle=(islandHour-6)*PI/12
  E.conditionsNow(+!hardware,surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin(sunAngle),cos(sunAngle),+(speed<-.16),clock%.72<.36?turnSwitch:0)
  E.speedo(round(abs(speed)*2.237));E.elevation(hop+curb+roadBase(z));let turn=.81*Math.tanh(steering*4.8);E.helm(sin(turn),cos(turn))
@@ -1424,7 +1433,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v23':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):superUltra?'Super Ultra':ultra?'Ultra':low?'Performance':'High')+' · v24':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

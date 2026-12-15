@@ -15,7 +15,7 @@ from pathlib import Path
 import base64,re
 seen=set()
 data=Path('src/index.html').read_text()
-for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js','events.js','contacts.js','motors.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','lands.js','dispatch.js','game.js']:
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','actors.js','events.js','contacts.js','motors.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','lands.js','collection.js','dispatch.js','game.js']:
  src=Path('src/'+f).read_text()
  for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
   if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)
@@ -26,8 +26,13 @@ data=data.replace('@transport.css',Path('src/transport.css').read_text())
 for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg']:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 Path('dist/index.html').write_text(data)
+import json,os
+if os.environ.get('STANDALONE'):
+ assets={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/vehicles').glob('*.bin')}
+ Path(os.environ['STANDALONE']).write_text(data.replace('/*vehicle-data*/{}',json.dumps(assets)))
 PY
 node -e "new Function(require('fs').readFileSync('dist/index.html','utf8').split('<script>')[1].split('</script>')[0])"
 
 cp src/icon.svg dist/favicon.svg
 cp dist/index.html dist/*.png dist/favicon.ico dist/favicon.svg dist/manifest.webmanifest dist/sw.js .
+cp -r dist/vehicles .
