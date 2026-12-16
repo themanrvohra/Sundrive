@@ -377,8 +377,9 @@ function step(dt){
  }
  if(physicsMode<2)runningGear.initialized=false
  const v=models[vehicle],m=v.mass,L=v.wb,lf=L*(1-v.front),lr=L-lf,a=abs(speed)
- const gas=keys.w?1:pad.acc,pedal=keys.s?1:pad.dec
- const fwd=gas>.04,back=pedal>.04,hand=!!keys[' ']||pad.hand,input=keys.a||keys.d?(keys.d?1:0)-(keys.a?1:0):pad.axis
+ const auto=typeof roadPilot!=='undefined'&&roadPilot.active?roadPilot.command(dt,v):null
+ const gas=auto?auto.gas:keys.w?1:pad.acc,pedal=auto?auto.brake:keys.s?1:pad.dec
+ const fwd=gas>.04,back=pedal>.04,hand=!!keys[' ']||pad.hand,input=auto?auto.axis:keys.a||keys.d?(keys.d?1:0)-(keys.a?1:0):pad.axis
  const off=onHighway(x,z)?!paved(x,z):(z<=178||z>=509)&&min(abs(x-84*round(x/84)),abs((z>=509?z-516:z)-84*round((z>=509?z-516:z)/84)))>(z>=509?6.6:10)
  roughTires=off
  suspension(dt,v,a,off)
@@ -411,16 +412,19 @@ function step(dt){
  // Neutral dwell prevents overshooting a stop into reverse.
  if(back&&speed>.15)shiftHold=.47
  else shiftHold=back?(brakeHold?shiftHold:max(0,shiftHold-dt)):0
- const brake=fwd&&speed<-.15||back&&(speed>.15||shiftHold>0)||fwd&&back
+ const brake=!!auto&&back||fwd&&speed<-.15||back&&(speed>.15||shiftHold>0)||fwd&&back
  if(brake&&a<.16)speed=0
  const throttle=brake?0:fwd?gas:back?-pedal:0
  let transmission=1
- let ratio=manual?selectedGear:gearFor(a)
+ let ratio=manual&&!auto?selectedGear:gearFor(a)
+ // Hysteresis keeps low-power vehicles from hunting between gears when
+ // the interruption in torque causes a slight slowdown during an upshift.
+ if((!manual||auto)&&!v.ev&&lastGear===ratio+1&&a>gearLimit(ratio)*.9)ratio=lastGear
  if(lastGear&&lastGear!==ratio&&!v.ev&&throttle>0&&(handling===0||physicsMode>=2)&&speed>0)
   torqueCut=(v.style==='classic'?.23:v.style==='hyper'?.064:.119)*(1+runningGear.gearbox)
  lastGear=ratio
  torqueCut=max(0,torqueCut-dt)
- if(manual&&!v.ev&&throttle>0){
+ if(manual&&!auto&&!v.ev&&throttle>0){
   let rpm=a/gearLimit(selectedGear)
   transmission=clamp((1.035-rpm)*23,0,1)*clamp(.97-(selectedGear-1)*.165+rpm*.82,.23,1)
  }
@@ -437,11 +441,17 @@ function step(dt){
  const tune=engineTune===1?1.105:engineTune===2?1.216:1
  // Limit commanded torque, not an existing velocity after a downgrade or impact.
  const top=v.limit??(vehicle===3?115:78)
- const governor=throttle>0?clamp((top-speed)*.72,0,1):throttle<0?clamp((speed+12)*1.5,0,1):1
+ const governor=throttle>0?clamp((top-speed)*(v.launchGrip?8:.72),0,1):throttle<0?clamp((speed+12)*1.5,0,1):1
  const force=throttle*transmission*tune*governor*(1-.66*min(1,torqueCut*22))*min(v.drive,v.power/max(a,1))*(throttle<0?.56:1)
  brakePressure=smooth(brakePressure,brake?(back?pedal:gas):0,brake?34:44,dt)
  let loadF=clamp(v.front-longAcc*v.height/(9.81*L),.25,.8)
  let capF=muF*m*9.81*loadF,capR=muR*m*9.81*(1-loadF)
+ // Launch tire calibration changes forward traction only. It tapers away
+ // after 60 mph and never alters braking, cornering grip or four-wheel mode.
+ if(physicsMode<2&&throttle>0&&!hand&&v.launchGrip>1&&a<36){
+  const traction=1+(v.launchGrip-1)*clamp((36-a)/9,0,1)
+  capF*=traction;capR*=traction
+ }
  let driveF=axleDrive(v,loadF)
  let F=clamp(force*driveF,-capF,capF),R=clamp(force*(1-driveF),-capR,capR)
  let assist=clamp((a-6)/22,0,1),quick=handling!==0||physicsMode===0
@@ -516,7 +526,7 @@ function step(dt){
  // Fictional cold-gas launch. One boost per standing start.
  if(speed<-.15)armed=false
  if(a<.18&&!fwd&&!back)armed=true
- const coldGas=v.coldGas||vehicle===3
+ const coldGas=v.coldGas||vehicle===3&&v.name==='Tesla Roadster'
  if(coldGas&&(!v.coldGas||pressure>=.30)&&v.ev&&armed&&gas>.86&&!back&&!hand&&!off&&a<.19&&bump<.01){
   launch=.6;armed=false
   if(v.coldGas){pressure-=.30;boostDelay=1.8}

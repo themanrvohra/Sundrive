@@ -24,11 +24,72 @@ uniform vec3 shadowBox;
 out vec3 P,T,C;
 flat out int mat;
 vec3 turn(vec3 p){return vec3(dot(heading.yx,p.xz),p.y,heading.y*p.z-heading.x*p.x);}
+// Original-mesh aircraft. Static vertex attributes retain their local
+// precision. Only nine vec4 uniforms change when another instance moves.
+uniform vec4 airPose[9];
+mat2 airTurn(vec2 cs){return mat2(cs.x,-cs.y,cs.y,cs.x);}
+void rigAirframe(inout vec3 p,inout vec3 n){
+ vec4 anchor=airPose[0],aim=airPose[1],bankSize=airPose[2],landing=airPose[3];
+ vec4 fold=airPose[4],fan=airPose[5],hinge=airPose[6],wing=airPose[7],fin=airPose[8];
+ float len=bankSize.z,w=altitude*len/9.;
+ int role=int(pose.x);
+ // The game looks along +Z in a left-handed world, while glTF is
+ // right-handed. Reflect once to keep titles and registration readable.
+ p.x=-p.x;n.x=-n.x;
+ float side=p.x<0.?-1.:1.;
+ if(role==1){
+  if(p.z>.22*len){
+   mat2 steer=airTurn(fold.zw);
+   vec2 origin=vec2(0.,landing.w);
+   p.xz=origin+steer*(p.xz-origin);
+   n.xz=steer*n.xz;
+  }
+  p.y+=landing.y*max(0.,1.-p.y/landing.z);
+  if(landing.x<1.){
+   if(hinge.x>0.){
+    if(p.z>.15*len){
+     mat2 swing=airTurn(fold.xy);
+     vec2 origin=vec2(hinge.z,landing.w);
+     p.yz=origin+swing*(p.yz-origin);
+     n.yz=swing*n.yz;
+    }else{
+     mat2 swing=airTurn(vec2(fold.x,fold.y*side));
+     vec2 origin=vec2(hinge.x*side,hinge.y);
+     p.xy=origin+swing*(p.xy-origin);n.xy=swing*n.xy;
+    }
+   }else{
+    if(p.z>.15*len)p.z-=max(0.,landing.z-p.y)*(1.-landing.x);
+    else p.x*=.15+.85*landing.x;
+    p.y=mix(landing.z,p.y,landing.x);
+    if(landing.x<.03)p=vec3(0.,anchor.w,0.);
+   }
+  }
+ }else if(role==2){
+  vec2 pivot=hinge.w==6.&&abs(p.x)>20.?vec2(25.32,5.51):fan.xy;
+  pivot.x*=side;
+  mat2 rotor=airTurn(vec2(fan.z,-fan.w));
+  p.xy=pivot+rotor*(p.xy-pivot);n.xy=rotor*n.xy;
+ }else if(role>=3&&role<=5){
+  float t=abs(p.x)*bankSize.w;
+  p.y+=t*t*t*wing.x;
+  float lever=min(1.,w/(len*.015));
+  if(role==3){p.y-=w*wing.y;p.z-=w*wing.y*.22;n.z-=wing.y*n.y*lever;}
+  if(role==4){p.y+=side*w*wing.z;n.z+=side*wing.z*n.y*lever;}
+  if(fin.y>.5&&t>.21&&t<.65&&n.y>.4)p.y+=.008*len*min(1.,w/(len*.012));
+ }else if(role==6){p.y+=wing.w*w;n.z+=wing.w*n.y;}
+ else if(role==7)p.x-=fin.x*w;
+ p.y-=anchor.w;
+ mat2 roll=airTurn(bankSize.xy),pitch=airTurn(aim.zw),yaw=airTurn(aim.xy);
+ p.xy=roll*p.xy;p.yz=pitch*p.yz;p.xz=yaw*p.xz;
+ n.xy=roll*n.xy;n.yz=pitch*n.yz;n.xz=yaw*n.xz;
+ p+=anchor.xyz;
+}
 void main(){
  mat=int(code);C=color/255.;P=position;T=attr;
  if(mode==2){gl_Position=vec4(position.xy,1.,1.);return;}
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
- vec3 localPosition=position;
+ if(mode==5||mode==6)rigAirframe(P,T);
+ vec3 localPosition=P;
  if(mode==1&&rigidShell.z>.5){
   // Orthogonal chassis rotation about the roll centre. Vertical
   // displacement alone shears the doors and pillars when cornering.
@@ -40,7 +101,7 @@ void main(){
   if((mat&4096)!=0){T.xy=bank*T.xy;T.yz=dive*T.yz;}
  }
  if(mode==1){localPosition=turn(P);if((mat&4096)!=0)T=turn(T);}
- if(mode==1||mode==4)P=car+localPosition;
+ if(mode==1||mode==4||mode==6)P=car+localPosition;
  if(lightPass==2)P.y=-P.y;
  if(mode==3){
   P=vec3(pose.x+position.x*pose.w+position.z*pose.z,position.y*length(pose.zw)+altitude+14.*smoothstep(1120.,1420.,pose.y)-4.*smoothstep(1804.,1954.,pose.y)+2.8*smoothstep(2410.,2550.,pose.y)+33.*smoothstep(2910.,3370.,pose.y)-11.*smoothstep(3370.,3626.,pose.y),pose.y+position.z*pose.w-position.x*pose.z);
@@ -57,7 +118,7 @@ void main(){
   return;
  }
  vec3 p=P-eye;
- if(mode==1||mode==4)p.xz=localPosition.xz-localEye;
+ if(mode==1||mode==4||mode==6)p.xz=localPosition.xz-localEye;
  float z=dot(p.xz,view.xy);
  vec3 q=vec3(view.y*p.x-view.x*p.z,view.w*p.y+view.z*z,view.w*z-view.z*p.y);
  
@@ -90,7 +151,8 @@ uniform ivec2 signals;
 uniform sampler2DArray maps;
 uniform usampler2D shadows,coast;
 uniform highp usampler2DArray alpine;
-uniform sampler2D boxes,env;
+uniform sampler2D boxes,env,livery;
+uniform vec4 enamelBase;
 uniform highp sampler2D street,ocean,beams;
 uniform int seaPhase,mirrorOn,pavingID,flying;
 uniform vec2 bank;
@@ -578,7 +640,9 @@ vec3 room(vec3 c,vec3 d,int id){
  float warm=airport?.83+.38*power:(.39+.74*power);
  if(climate>=5&&!airport)warm=power<(business?.67:.43)?.12+.35*power:.67+.76*power;
  interior*=business?vec3(.89+.12*temp,.98,1.05-.1*temp):vec3(1.,.93+.07*temp,.77+.25*temp);
- return mix(interior*warm,c,.19+.42*(1.-h)*(1.-h)+.18*sat(dist*.006));
+ if(!airport)warm*=business?.83:.77;
+ float glassMix=(airport?.19:business?.28:.33)+.42*(1.-h)*(1.-h)+.18*sat(dist*.006);
+ return mix(interior*warm,c,min(.94,glassMix));
 }
 vec3 cityLight(vec3 c){
  float z=P.z;
@@ -699,16 +763,22 @@ vec3 renderSurface(float sunlit){
 #else
  if((mat&2048)!=0)return water(d);
 #endif
- if(mat==(4096|65536|512|64)){
+ if(mat==(4096|65536|512|64)||mode==5||mode==6){
+  vec3 lacquer=C;
+  if(mode==5||mode==6){
+   lacquer=enamelBase.xyz;
+   if(enamelBase.w>.5)lacquer*=texture(livery,C.xy*255.).rgb;
+   if(enamelBase.w<0.)lacquer=mix(vec3(.062,.14,.21),lacquer,.18);
+  }
   vec3 n=normalize(T+vec3(0.,1.e-6,0.)),r=reflect(d,n);
   float grazing=pow(1.-clamp(abs(dot(n,d)),0.,1.),2.35);
   float day=climate>=6?.245:climate==5?.62:climate>=2?.76:1.;
-  float metal=smoothstep(.23,.44,C.r)*(1.-smoothstep(.58,.83,C.r));
+  float metal=smoothstep(.23,.44,lacquer.r)*(1.-smoothstep(.58,.83,lacquer.r));
   float glint=climate>=2?0.:.00195/(.00195+max(0.,1.-dot(r,sun)));
-  float windowPane=C.r<.1&&C.b>.17&&C.b<.30?1.:0.;
+  float windowPane=(mat&8192)!=0||lacquer.r<.1&&lacquer.b>.17&&lacquer.b<.30?1.:0.;
   vec3 hemi=mix(vec3(.22,.25,.29),vec3(.72,.83,.92),clamp(.56+.5*r.y,0.,1.));
   vec3 sheen=mix(hemi,vec3(.97,.7,.49),max(0.,1.-abs(r.y)*3.6)*(climate==0?.4:.04));
-  vec3 enamel=C*(.54+.19*n.y+.285*max(0.,dot(n,sun)))*vec3(1.,.992,.982);
+  vec3 enamel=lacquer*(.54+.19*n.y+.285*max(0.,dot(n,sun)))*vec3(1.,.992,.982);
   return (enamel+sheen*(.039+.097*metal+.115*windowPane+.172*grazing)+vec3(.85,.75,.66)*glint)*day;
  }
  if(mat==(65536|524288)){
@@ -758,7 +828,7 @@ vec3 renderSurface(float sunlit){
   vec3 v=-d,hv=normalize(v+sun);
   float nl=sat(dot(n,sun)),nv=max(.02,sat(dot(n,v))),nh=sat(dot(n,hv));
   float rough=clamp(.255+.08*flake-film*.096,.14,.32);
-  int coatMode=mode==1&&(mat&(512|16384))==0?bodyFinish:0;
+  int coatMode=(mat&512)!=0?((mat&32)!=0?2:1):mode==1&&(mat&16384)==0?bodyFinish:0;
   if(coatMode==1)rough=.46-film*.1;
   if(coatMode==2)rough=.73-film*.13;
   float a2=rough*rough*rough*rough,k=(rough+1.)*(rough+1.)*.125;
@@ -1159,6 +1229,10 @@ void main(){
  }
  float alpha=1.;
  if(glass){float fr=1.-abs(dot(normalize(P-eye),normalize(T)));alpha=((mat&512)!=0?.24:glassShade==2?.82:glassShade==1?.327:.127)+.48*fr*fr;}
+ if(glass&&(mode==5||mode==6)){
+  float fresnel=1.-abs(dot(normalize(P-eye),normalize(T)));
+  alpha=min(.94,-enamelBase.w+.54*fresnel*fresnel);
+ }
  if(capturing==0&&exposure>0.){
   rgb*=exposure;
   vec3 hi=max(rgb-.824,vec3(0.));
@@ -1287,7 +1361,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip'.split(' ')
+ const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -1605,6 +1679,69 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   gl.uniform1i(u.mode,mode)
   gl.drawArrays(gl.TRIANGLES,3*(start-staticEnd),3*(end-start))
+  bind(dyn)
+ }
+ const hangarBuffers=new WeakMap()
+ const whiteSkin=textureUnit(14,gl.TEXTURE_2D,u.livery)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))
+ function skinBuffers(s){
+  if(hangarBuffers.has(s))return hangarBuffers.get(s)
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao)
+  const vertices=gl.createBuffer(),indices=gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER,vertices)
+  gl.bufferData(gl.ARRAY_BUFFER,s.vertices,gl.STATIC_DRAW)
+  // Float position and UV, signed normalized normal, hinge and weight.
+  const channel=(loc,n,format,normalized,stride,offset)=>{
+   gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,format,normalized,stride,offset)
+  }
+  channel(0,3,gl.FLOAT,false,24,0)
+  channel(2,2,gl.FLOAT,false,24,12)
+  channel(1,3,gl.BYTE,true,24,20)
+  channel(4,1,gl.UNSIGNED_BYTE,false,24,23)
+  channel(5,1,gl.UNSIGNED_SHORT,true,2,s.nv*24)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,s.order,gl.STATIC_DRAW)
+  const maps=s.images.map(image=>{
+   const map=gl.createTexture(),target=gl.TEXTURE_2D
+   gl.bindTexture(target,map);gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   if(ext)gl.texParameterf(target,ext.TEXTURE_MAX_ANISOTROPY_EXT,min(maxFiltering,8))
+   gl.generateMipmap(target)
+   image.close?.()
+   return map
+  })
+  // Keep one copy on the GPU. The selected flight model can include
+  // multiple 4K sheets, so release compressed bytes and decoded bitmaps.
+  s.vertices=s.order=null;s.images=[]
+  s.dispose=()=>{
+   for(const texture of maps)gl.deleteTexture(texture)
+   gl.deleteVertexArray(vao);gl.deleteBuffer(vertices);gl.deleteBuffer(indices)
+   hangarBuffers.delete(s)
+  }
+  const buffers={vao,maps};hangarBuffers.set(s,buffers)
+  return buffers
+ }
+ function drawAirframes(glazing=false){
+  if(!AirModels.submissions.length)return
+  gl.activeTexture(gl.TEXTURE14)
+  for(const {coat,rig,local,gear,rotor} of AirModels.submissions){
+   if(glazing&&!coat.glass)continue
+   const {vao,maps}=skinBuffers(coat)
+   gl.bindVertexArray(vao)
+   gl.vertexAttrib1f(3,33554432|(glazing?8192:0))
+   gl.uniform1i(u.mode,local?6:5)
+   gl.uniform4fv(u.airPose,rig)
+   let first=0
+   for(const [size,slot,r,g,b,alpha,variant] of coat.batches){
+    const offset=first*4;first+=size
+    if((alpha<1)!==glazing||variant&&variant!==gear&&variant!==rotor)continue
+    gl.bindTexture(gl.TEXTURE_2D,maps[slot]||whiteSkin)
+    gl.uniform4f(u.enamelBase,r,g,b,glazing?-alpha:+(slot>=0))
+    gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,offset)
+   }
+  }
+  gl.bindVertexArray(null)
   bind(dyn)
  }
  function drawCar(){
@@ -1951,12 +2088,14 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    drawMoving(staticEnd,Lands.localFirst)
    drawMoving(Lands.localFirst,E.size(),4)
   }else drawMoving(staticEnd,E.size())
+  drawAirframes()
   if(mode===2)batch(...carRanges[vehicle],1)
   else if(mode!==1)drawCar()
   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
   bind(dyn)
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   glazing=2;gl.uniform1i(u.glassPass,1)
+  drawAirframes(true)
   if(staticEnd>dynamicStart&&glassEnd>=staticEnd&&glassCount){
    bind(streamGlass);gl.uniform1i(u.mode,0)
    gl.drawArrays(gl.TRIANGLES,0,3*glassCount);bind(dyn)

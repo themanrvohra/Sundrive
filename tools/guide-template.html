@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SunDrive 30 • Garage and flight guide</title>
+<style>
+@font-face{font-family:I;src:url(data:font/ttf;base64,{{INTER}})}
+@font-face{font-family:S;src:url(data:font/ttf;base64,{{SPORT}})}
+*{box-sizing:border-box}body{margin:0;background:#0b121e;color:#f4f6fa;font:15px/1.58 I,Arial,sans-serif;color-scheme:dark}
+main,header{max-width:1250px;margin:auto;padding:0 5%}header{display:flex;align-items:center;gap:9px;height:72px}
+header svg{width:39px;height:39px;border-radius:10px}header b{font:italic 23px S;letter-spacing:1.4px}nav{margin-left:auto;display:flex;gap:24px}
+a{color:#ffd198;text-decoration-thickness:1px;text-underline-offset:4px}nav a{font-size:13px;color:white;text-decoration:none}
+h1,h2,h3,p,figure{margin:0}h1,h2{font:italic clamp(54px,6.2vw,88px)/.97 S;letter-spacing:-.015em;text-transform:uppercase}h2{font-size:clamp(46px,5.5vw,74px)}
+p{color:#b9c9d9}strong{color:#f8fafc}small,.label{font-size:11px;color:#ffbd6a;font-weight:750;text-transform:uppercase;letter-spacing:.17em}
+#deck{position:relative;overflow:hidden;background:#111b2a;border-radius:20px;isolation:isolate;aspect-ratio:2.15}
+#plane{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;z-index:-2}
+#deck:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#061424f5 0%,#0a1526c5 23%,transparent 52%),linear-gradient(transparent 64%,#031122c9)}
+#intro{position:absolute;left:4.4%;top:10%;width:31%}
+#intro p{font-size:clamp(13px,1.18vw,16px);line-height:1.57;color:#e2edf4;margin-top:18px}#intro h1{margin-top:10px}
+figcaption{display:flex;align-items:center;gap:10px;position:absolute;bottom:6%;right:4%}#name{font-weight:700;font-size:clamp(15px,1.7vw,22px);margin-right:7px}
+button,input,select{font:inherit;color:#fff;background:#172435;border:1px solid #3e5063;border-radius:9px;min-height:43px;padding:9px 14px}
+button,select,summary{cursor:pointer}button:hover,summary:hover,nav a:hover{color:#ffc470}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #ffc470;outline-offset:2px}
+figcaption button{font:22px Arial;line-height:1;padding:0;border-radius:50%;width:44px;height:44px;background:#071523be;border-color:#bbcbda7a}
+#thumbs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:12px 0 0}
+#thumbs button{overflow:hidden;padding:0;border:2px solid transparent;aspect-ratio:1.82;min-height:0;background:#101a28}#thumbs img{width:100%;height:100%;object-fit:cover;object-position:85% 42%;transform:scale(1.34) translate(-11%,5%);display:block}
+#thumbs button[aria-pressed=true]{border-color:#ffbc64}
+.changes{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;font-size:14px;margin:38px 0 48px}
+h3{font-weight:700;font-size:17px;margin-bottom:6px}kbd{font:600 .92em I,Arial;padding:1px 5px;background:#243249;border:1px solid #3c5169;color:white;border-radius:4px}
+#garage{border-top:1px solid #344253;padding-top:42px}h2{margin:8px 0 14px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 12px}.controls input{flex:1;min-width:160px}.controls select{max-width:100%}
+summary{list-style-position:inside}summary::marker{color:#ffbd6a}
+.explain{font-size:14px;margin-top:12px;max-width:850px}.explain p{margin:8px 0}
+#count{font-size:13px;padding:4px 0 14px}
+#table{border-top:1px solid #506074}
+.line{display:grid;grid-template-columns:110px 1fr 15% 14% 13% 25px;gap:10px;align-items:center;padding:12px 5px;list-style:none}
+.line::-webkit-details-marker{display:none}.line strong{font-weight:650}.line span,.line em{font-variant-numeric:tabular-nums;font-style:normal}
+.labels{color:#97adbf;font-size:11px;text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid #304051}
+#table details{border-bottom:1px solid #28384c}#table details[open]{background:#121f31}
+.line small{display:block;font-size:10px;letter-spacing:.08em;color:#9badc4}
+.line em{color:#91dec9;font-size:13px}.line em[data-t="Game tune"]{color:#ffc784}.line em[data-t="Est."]{color:#a6cfff}
+.more{margin:0 6px 14px 125px;font-size:14px;overflow-wrap:anywhere}.more a{margin-right:18px;display:inline-block}
+.sign{color:#ffbd6a;font-size:21px}details[open]>.line .sign{transform:rotate(45deg);transform-origin:31% 50%}
+.pic{background:url(data:image/webp;base64,{{CAR_SHEET}}) var(--x) var(--y)/900% 1700%;width:100%;aspect-ratio:2;border-radius:7px}
+.pic.d{background:#263449 url(data:image/webp;base64,{{DESIGN_SHEET}}) var(--x) var(--y)/400% 400%}
+footer{margin:36px 0 80px;color:#9eb4c9;overflow-wrap:anywhere;font-size:13px}footer details{margin:14px 0}footer p{margin:12px 0}pre{white-space:pre-wrap}
+@media(max-width:920px){#deck{aspect-ratio:1.88}#intro h1{font-size:6.7vw}#intro{width:32%}#intro p{font-size:12px}.line{grid-template-columns:80px 1fr 13% 14% 14% 20px}.more{margin-left:94px}.changes{gap:18px}}
+@media(max-width:700px){
+ body{font-size:14px}header{height:61px}nav{gap:12px}nav a{font-size:12px}header b{font-size:19px}
+ #deck{aspect-ratio:auto;display:flex;flex-direction:column;background:#132032;border-radius:12px}
+ #plane{position:relative;aspect-ratio:1.9;width:150%;height:auto;margin:-4% 0 -7% -48.5%;object-fit:cover;mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+ #intro{position:static;padding:18px 18px 0;width:auto}#intro h1{font-size:clamp(38px,9.9vw,64px);margin:8px 0}
+ #intro br{display:none}#intro p{font-size:13px;margin-top:10px}#deck:before{display:none}
+ figcaption{position:static;padding:0 15px 14px;gap:6px}#name{margin-right:auto;font-size:14px}figcaption button{width:39px;min-height:39px;height:39px;flex-shrink:0}
+ #thumbs{gap:4px;margin-top:8px}#thumbs button{aspect-ratio:1;border-radius:6px}#thumbs img{transform:none;object-position:84%}
+ .changes{grid-template-columns:1fr;margin:25px 0 32px}.changes h3{margin-bottom:4px;font-size:16px}
+ #garage{padding-top:28px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.controls input{grid-column:1/-1;font-size:16px}select{font-size:13px;width:100%;padding:7px 5px}
+ .line{grid-template-columns:58px 1fr 15% 14% 14px;gap:6px;padding:12px 0;font-size:12px}.line span:nth-child(3),.line span:nth-child(4){grid-row:1/3;text-align:right}.line span:nth-child(3){grid-column:3}.line span:nth-child(4){grid-column:4}
+ .line .pic{grid-column:1;grid-row:1/3}.line em{grid-column:2;font-size:11px;grid-row:2;line-height:1.05}.line strong{grid-column:2;line-height:1.27}.line small{font-size:9px;margin-top:3px}.line .sign{grid-row:1/3;grid-column:5}
+ .labels{font-size:10px;letter-spacing:0}.labels span:nth-child(5){display:none}.labels span:nth-child(1){display:none}.labels span:nth-child(2){grid-column:1/3;grid-row:1/3}
+ .more{margin:0 12px 13px;font-size:13px}
+}
+</style>
+<header>{{MARK}}<b>SUNDRIVE</b><nav><a href="#deck">Aircraft</a><a href="#garage">Garage</a><a href="#credits">Credits</a></nav></header>
+<main><figure id="deck">
+<div id="intro"><div class="label">Release 30 &nbsp; / &nbsp; Flight</div><h1>Back in <br>the hangar</h1>
+<p>All seven aircraft use their original meshes and paint maps up close in WebGL 2. Browse the hangar renders here, then choose <strong>Free Flight</strong> in the game.</p></div>
+<img id="plane" alt="">
+<figcaption><span id="name" aria-live="polite"></span><button id="prev" aria-label="Previous aircraft">←</button><button id="next" aria-label="Next aircraft">→</button></figcaption></figure>
+<div id="thumbs"></div>
+<section class="changes">
+<div><h3>Fly between islands</h3><p>Choose your aircraft, then press <kbd>T</kbd> for clearance, <kbd>B</kbd> for autopilot and <kbd>Space</kbd> to release the brake. On touch screens, use ATC, AP and Brake. Distant traffic and software mode use lighter models.</p></div>
+<div><h3>Let FSD follow the GPS</h3><p>Open Free Roam and press <kbd>G</kbd> or tap the map. Pick a destination and select <strong>Start FSD</strong>. Tap the status, press <kbd>Y</kbd>, steer or use a pedal to take over. Some traffic situations still need manual input.</p></div>
+<div><h3>Try the new driver view</h3><p>In Free Roam, pause and open <strong>Garage → Designer → Yangwang U9</strong>. Select Driver view to see the centered wheel. Try all five body colors in satin or matte. Use Repair &amp; reset to undo damage.</p></div>
+</section>
+<section id="garage"><small>152 standard &nbsp; / &nbsp; 16 Designer</small><h2>Garage data</h2><p>Compare stock targets, then open a row for the configuration and sources.</p>
+<details class="explain"><summary>How to read the figures</summary>
+<p><strong>Reference</strong> covers published figures, including manufacturer claims, road tests and editorial estimates. Tires, rollout, model year and trim can change the result.</p>
+<p><strong>Est.</strong> means the 0–60 time was approximated from a 0–100 km/h or 0–62 mph time by multiplying by 0.9656. <strong>Game tune</strong> marks a fictional build, a proxy vehicle or a figure without a verified benchmark.</p>
+<p>Both Roadsters have a fictional 0.6-second boost when charged. Their rows show the original concept targets. The Fiat 500 F tops out below 60 mph. The game uses Balanced physics and Street handling for dry, level-road calibration.</p></details>
+<div class="controls"><input id="q" type="search" placeholder="Search by make or model" aria-label="Search by make or model"><select id="group" aria-label="Filter cars"><option value="">All builds</option><option>Designer</option><option>Standard</option><option>Reference</option><option>Est.</option><option>Game tune</option></select><select id="sort" aria-label="Sort models"><option value="0">Make A–Z</option><option value="1">Quickest 0–60</option><option value="2">Top speed</option></select></div>
+<p id="count" aria-live="polite"></p><div id="table"><div class="line labels"><span></span><span>Vehicle</span><span>0–60 s</span><span>MPH</span><span>Basis</span></div><div id="cars"></div></div>
+</section>
+<footer id="credits"><p>SunDrive 30 · Pacifica and Aurelia. Aircraft previews rendered in Blender from the uploaded models. The scenery and lighting in the game vary with settings and time of day.</p><details>{{CREDITS}}
+<details><summary>Font licenses</summary><pre>{{LICENSES}}</pre></details></footer></main>
+<script>
+const cars={{CARS}},fleet={{NAMES}},images={{PLATES}},by=id=>document.getElementById(id)
+let active=1
+for(const [i,title] of fleet.entries()){
+ const b=document.createElement('button'),img=new Image()
+ b.title=title;b.setAttribute('aria-label',title);b.onclick=()=>show(i)
+ img.src='data:image/webp;base64,'+images[i];img.alt='';b.append(img);by('thumbs').append(b)
+}
+function show(i){
+ active=(i+7)%7;by('name').textContent=fleet[active];by('plane').alt=fleet[active]+' in the hangar'
+ by('plane').src=by('thumbs').children[active].firstChild.src
+ for(const [j,b] of [...by('thumbs').children].entries())b.setAttribute('aria-pressed',j===active)
+}
+by('next').onclick=()=>show(active+1);by('prev').onclick=()=>show(active-1);show(1)
+const fold=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
+function render(){
+ const group=by('group').value,q=fold(by('q').value),sort=by('sort').value
+ const list=cars.filter(r=>fold(r[0]).includes(q)&&(!group||r[3]===group||(r[6]?'Designer':'Standard')===group))
+ list.sort((a,b)=>(sort==='1'?(a[1]??999)-(b[1]??999):sort==='2'?b[2]-a[2]:0)||a[0].localeCompare(b[0]))
+ by('cars').replaceChildren();by('count').textContent=list.length?list.length+' of 168 builds':'No matches. Try another model or change the filter.'
+ for(const [title,t,v,kind,notes,urls,designer,i] of list){
+  const row=document.createElement('details'),summary=document.createElement('summary'),n=designer?4:9,rows=designer?4:17
+  const el=(tag,text,cls='')=>{let x=document.createElement(tag);x.textContent=text;x.className=cls;return x}
+  const pic=el('div','','pic'+(designer?' d':''));pic.style.setProperty('--x',100*(i%n)/(n-1)+'%');pic.style.setProperty('--y',100*Math.floor(i/n)/(rows-1)+'%')
+  const car=el('strong',title);car.append(el('small',designer?'Designer':'Standard'))
+  const basis=el('em',kind);basis.dataset.t=kind
+  summary.className='line';summary.append(pic,car,el('span',t??'N/A'),el('span',v),basis,el('span','+','sign'))
+  const info=el('div','','more');info.append(el('p',notes))
+  for(const [host,url] of urls){const link=el('a',host+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';info.append(link)}
+  if(!urls.length)info.append(el('p','No verified benchmark available.'))
+  row.append(summary,info);by('cars').append(row)
+ }
+}
+for(const id of ['q','group','sort'])by(id).oninput=render
+render()
+</script></html>

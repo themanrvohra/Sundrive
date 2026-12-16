@@ -1,7 +1,7 @@
 // Imported airframes, crew bridges and regional terminals. Source licenses,
 // tuning and the offline conversion recipe live in docs/Aircraft.md.
-// The small silhouettes are resident. Only the occupied aircraft requests
-// a detailed payload. A broken/stale download leaves the same airframe in view.
+// UV2 contains the original geometry, motion channels and livery maps.
+// The embedded meshes provide an immediate view while the files download.
 const AirModels=(()=>{
  const files=/*aircraft-data*/{}
  const nearAtlas='@src/air-lod.pack'
@@ -61,23 +61,160 @@ const AirModels=(()=>{
   if(Array.isArray(m))models[slot]=m=mesh(atlas.slice(...m),id)
   return m
  }
- async function load(id){
+ const submissions=[],coats=new Map(),inFlight=new Map(),retry=new Map()
+ const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
+ // Estimated resident MiB per UV2 pack, including full mip chains and buffers.
+ // This ceiling only defers traffic. The selected aircraft always gets its
+ // original mesh and every paint sheet at source resolution.
+ const residentMiB=[139,65,26,88,6,108,11]
+ let frameNumber=0,decodedBytes=0,selected=null
+ function evict(id,coat){
+  coat.dispose?.()
+  for(const image of coat.images)image.close?.()
+  decodedBytes-=coat.bytes
+  coats.delete(id)
+ }
+ function prioritize(id){
+  if(!compact||selected===id)return
+  selected=id
+  if(id===null)return
+  for(const [other,task] of inFlight)if(other!==id){
+   task.controller?.abort()
+   inFlight.delete(other)
+  }
+  for(const [other,coat] of coats)if(other!==id)evict(other,coat)
+ }
+ function begin(){
+  submissions.length=0
+  frameNumber++
+  // Cockpit and nose cameras hide the exterior. Keep the selected model
+  // warm for the next camera change even during an extended cockpit leg.
+  if(typeof Dispatch!=='undefined'){
+   const player=Dispatch.plane?.id??null
+   prioritize(player)
+   if(hardware&&player!==null)loadCoat(player)
+  }
+  // The Cessna cabin alone carries ten paint sheets. Keep only nearby
+  // airframes resident, while letting consecutive flybys reuse their maps.
+  for(const [id,coat] of coats){
+   const grace=compact?60:decodedBytes>200*1024*1024?30:900
+   if(frameNumber-coat.last>grace)evict(id,coat)
+  }
+ }
+ async function stream(key,ext,reload=false,signal){
+  if(files[key])return unpack(files[key])
+  const r=await fetch('aircraft/'+key+ext,{cache:reload?'reload':'default',signal})
+  if(!r.ok)throw Error('Aircraft '+r.status)
+  return r.arrayBuffer()
+ }
+ function coatHeader(data,id){
+  const end=new DataView(data).getUint32(0,true)
+  if(end>65536||end+4>data.byteLength)throw Error('Invalid aircraft header length')
+  const [nv,nf,batches,sizes,info]=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,end)))
+  if(info?.format!=='UV2'||info.id!==id||!nv||!nf)throw Error('Invalid aircraft header')
+  // Interleaved position, UV, normal and hinge selector. Aligned 16-bit
+  // hinge weights are followed by 32-bit indices, then original PNG/JPEGs.
+  const length=nv*24+Math.ceil(nv/2)*4
+  const total=4+end+length+nf*12+sizes.reduce((a,b)=>a+b,0)
+  if(!Number.isSafeInteger(total)||batches.reduce((s,b)=>s+b[0],0)!==nf*3)throw Error('Invalid aircraft payload')
+  return {end,nv,nf,batches,sizes,length,total}
+ }
+ async function coatData(id,signal){
+  const key='flight-'+id+'.uv',read=name=>stream(name,'',retry.has(id),signal)
+  if(id!==0||files[key])return read(key)
+  // The Cessna is one UV2 payload transported in three lossless parts.
+  // Allocate once from its own header and release each part before the next.
+  const size=8*1024*1024
+  let joined
+  for(let i=0;i<3;i++){
+   if(signal?.aborted)throw Error('Aircraft changed')
+   let chunk
+   try{
+    chunk=await read('flight-0-'+i+'.uv')
+    if(i===0){
+     const {total}=coatHeader(chunk,id)
+     if(total<=2*size||total>3*size)throw Error('Invalid aircraft size')
+     joined=new Uint8Array(total)
+    }
+   }catch(error){
+    // Older hosted and disk editions use a single Cessna file.
+    if(i===0&&!signal?.aborted)return read(key)
+    throw error
+   }
+   if(chunk.byteLength!==Math.min(size,joined.length-i*size))throw Error('Incomplete aircraft part')
+   joined.set(new Uint8Array(chunk),i*size)
+  }
+  return joined.buffer
+ }
+ async function getCoat(id,signal){
+  const data=await coatData(id,signal)
+  const {end,nv,nf,batches,sizes,length,total}=coatHeader(data,id)
+  if(total!==data.byteLength)throw Error('Incomplete aircraft payload')
+  const vertices=new Uint8Array(data,4+end,length)
+  const order=new Uint32Array(data,4+end+length,nf*3)
+  let cursor=4+end+length+nf*12
+  async function decode(n){
+   if(signal?.aborted)throw Error('Aircraft changed')
+   const bytes=new Uint8Array(data,cursor,n);cursor+=n
+   const blob=new Blob([bytes],{type:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp'})
+   if(typeof createImageBitmap==='function'){
+    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
+   }
+   const image=new Image(),url=URL.createObjectURL(blob)
+   try{image.src=url;await image.decode();return image}finally{URL.revokeObjectURL(url)}
+  }
+  // Avoid simultaneous large decoder scratch buffers on phones. An aborted
+  // fetch can still finish decoding an image already handed to the browser.
+  let images=[]
+  if(compact){
+   try{
+    for(const n of sizes)images.push(await decode(n))
+   }catch(error){
+    for(const image of images)image.close?.()
+    throw error
+   }
+  }else images=await Promise.all(sizes.map(decode))
+  const bytes=length+order.byteLength+images.reduce((sum,i)=>sum+i.width*i.height*16/3,0)
+  return {nv,nf,vertices,order,batches,images,last:frameNumber,bytes,glass:batches.some(b=>b[5]<1)}
+ }
+ function loadCoat(id){
+  if(coats.has(id)){coats.get(id).last=frameNumber;return}
+  if(inFlight.has(id))return inFlight.get(id).promise
+  if(clock<(retry.get(id)||0))return
+  if(compact&&id!==selected){
+   if(inFlight.size||selected!==null&&!coats.has(selected))return
+   if(decodedBytes+residentMiB[id]*1048576>176*1048576)return
+  }
+  const controller=compact&&typeof AbortController!=='undefined'?new AbortController():null
+  const task={controller}
+  task.promise=getCoat(id,controller?.signal).then(item=>{
+   if(inFlight.get(id)!==task){
+    for(const image of item.images)image.close?.()
+    return
+   }
+   coats.set(id,item);decodedBytes+=item.bytes;retry.delete(id);dirty=true
+  }).catch(()=>{
+   if(inFlight.get(id)===task)retry.set(id,clock+10)
+  }).finally(()=>{
+   if(inFlight.get(id)===task)inFlight.delete(id)
+  })
+  inFlight.set(id,task)
+  return task.promise
+ }
+ async function loadFallback(id){
   if(fine.has(id)||pending.has(id)||(failed.get(id)||0)>clock)return
   pending.add(id)
-  const key='flight-'+id
   try{
-   let data
-   if(files[key])data=unpack(files[key])
-   else{
-    const r=await fetch('aircraft/'+key+'.bin')
-    if(!r.ok)throw Error('Airframe '+r.status)
-    data=await r.arrayBuffer()
-   }
-   fine.set(id,mesh(data,id))
-   if(fine.size>4)fine.delete(fine.keys().next().value)
-   failed.delete(id)
+   fine.set(id,mesh(await stream('flight-'+id,'.bin',failed.has(id)),id))
+   dirty=true;failed.delete(id)
   }catch{failed.set(id,clock+25)}
   finally{pending.delete(id)}
+ }
+ async function load(id){
+  prioritize(id)
+  const textured=typeof hardware!=='undefined'&&hardware&&loadCoat(id)
+  await loadFallback(id)
+  if(textured)await textured
  }
  function emit(m,material){
   const ptr=E.appendDistrict(m.nf)
@@ -114,10 +251,19 @@ const AirModels=(()=>{
  function draw(s,ai){
   const id=s.id,t=Aviation.types[id],L=t.length,S=t.span
   const dist=ai?hypot(x-s.x,z-s.z):0,close=dist<L*4.4+35
-  if(!ai||close&&E.size()<1652000&&dist<105)load(id)
-  const full=close&&!s.coarse&&(!ai||dist<84&&E.size()<1620000)&&fine.get(id),m=full||basic(id)
-  if(ai&&E.size()+m.nf>1720000){if(m===basic(id)||E.size()+basic(id).nf>1720000)return;return draw({...s,coarse:true},true)}
-  const {nv,xyz,scratch:v,joint,tip,roof,hub,nose}=m
+  // Distant traffic must not download all seven original aircraft just
+  // because the airport entered view. Preload before reaching the gate.
+  const nearby=!ai||dist<(compact&&hardware?max(80,L*2+50):max(150,L*6+95))
+  const waiting=compact&&hardware&&ai&&selected!==null&&selected!==id&&!coats.has(selected)
+  if(nearby&&!waiting){
+   if(hardware)loadCoat(id)
+   if(!fine.has(id)&&!pending.has(id))loadFallback(id)
+  }
+  const coat=hardware&&nearby&&coats.get(id)
+  const detail=nearby&&fine.get(id)
+  const m=detail&&(!ai||coat||E.size()+detail.nf<1710000)?detail:basic(id)
+  if(!coat&&ai&&E.size()+m.nf>1750000)return
+  const {nv,xyz,joint,tip,roof,hub,nose,scratch:v}=m
   const sp=sin(s.pitch),cp=cos(s.pitch),sr=sin(s.roll),cr=cos(s.roll),a=sin(s.yaw),b=cos(s.yaw)
   const gear=s.gearDown??+s.gear,spin=s.fan??clock*57,ss=sin(spin),cc=cos(spin)
   const R=L*(id===0?.086:id===1?.074:.057),cy=R*2.1
@@ -130,53 +276,69 @@ const AirModels=(()=>{
   const c1=sin(rudder),c2=cos(rudder)
   const retract=1-gear,leg=legs[id]
   const fold=1.57*retract*retract*(3-2*retract),sf=sin(fold),cf=cos(fold)
-  for(let i=0,k=0,j=0;i<nv;i++,k+=6,j+=7){
-   let u=xyz[j],y=xyz[j+1],d=xyz[j+2],nx=xyz[j+3],ny=xyz[j+4],nz=xyz[j+5]
-   const role=joint[i],w=xyz[j+6],side=u<0?-1:1
-   if(role===1){
-    if(d>.22*L&&s.ground){
-     const x=leg?leg[2]:nose,h=d-x,tx=nx
-     d=x+c2*h-c1*u;u=c2*u+c1*h
-     nx=c2*nx+c1*nz;nz=c2*nz-c1*tx
-    }
-    y+=sink*max(0,1-y/hub)
-    if(retract>0&&leg){
-     if(gear<.02){u=0;y=cy;d=0}
-     else if(d>.15*L){
-      const z0=d-leg[2],h=y-leg[3],r=sf*leg[4],nz0=nz
-      d=leg[2]+z0*cf-h*r;y=leg[3]+z0*r+h*cf
-      nz=nz0*cf-ny*r;ny=nz0*r+ny*cf
-     }else{
-      const x0=u-side*leg[0],h=y-leg[1],r=sf*side,nx0=nx
-      u=leg[0]*side+x0*cf+h*r;y=leg[1]-x0*r+h*cf
-      nx=nx0*cf+ny*r;ny=ny*cf-nx0*r
+  if(coat){
+   // Geometry is uploaded once. A small per-instance transform animates
+   // the original mesh directly in the vertex shader, including 311,433
+   // triangles on the Cessna. The player retains a local-space origin.
+   const spinAxis=hubs[id]||[0,0],spool=s.spool??(spin===0?0:.15)
+   const rig=new Float32Array([
+    s.x,base,s.z,cy, b,a,cp,sp, cr,sr,L,2/S,
+    gear,sink,max(hub,.01),leg?leg[2]:nose,
+    cf,sf,s.ground?c2:1,s.ground?c1:0,
+    spinAxis[0],spinAxis[1],cc,ss,
+    leg?.[0]||0,leg?.[1]||0,leg?.[3]||0,id,
+    flex,flap,aileron,elevator, rudder,+!!s.spoilers,0,0
+   ])
+   submissions.push({coat,rig,local:!ai,gear:gear>.02?1:2,rotor:spool<.015?3:spool>.48&&id!==2?5:4})
+  }else{
+   for(let i=0,k=0,j=0;i<nv;i++,k+=6,j+=7){
+    let u=xyz[j],y=xyz[j+1],d=xyz[j+2],nx=xyz[j+3],ny=xyz[j+4],nz=xyz[j+5]
+    const role=joint[i],w=xyz[j+6],side=u<0?-1:1
+    if(role===1){
+     if(d>.22*L&&s.ground){
+      const x=leg?leg[2]:nose,h=d-x,tx=nx
+      d=x+c2*h-c1*u;u=c2*u+c1*h
+      nx=c2*nx+c1*nz;nz=c2*nz-c1*tx
      }
-    }else if(retract>0){
-     const r=max(0,1-y/hub)
-     if(d>.15*L)d-=r*hub*retract
-     else u*=1-retract*.85
-     y+=(hub-y)*retract
-     if(gear<.03){u=0;y=cy;d=0}
+     y+=sink*max(0,1-y/hub)
+     if(retract>0&&leg){
+      if(gear<.02){u=0;y=cy;d=0}
+      else if(d>.15*L){
+       const z0=d-leg[2],h=y-leg[3],r=sf*leg[4],nz0=nz
+       d=leg[2]+z0*cf-h*r;y=leg[3]+z0*r+h*cf
+       nz=nz0*cf-ny*r;ny=nz0*r+ny*cf
+      }else{
+       const x0=u-side*leg[0],h=y-leg[1],r=sf*side,nx0=nx
+       u=leg[0]*side+x0*cf+h*r;y=leg[1]-x0*r+h*cf
+       nx=nx0*cf+ny*r;ny=ny*cf-nx0*r
+      }
+     }else if(retract>0){
+      const r=max(0,1-y/hub)
+      if(d>.15*L)d-=r*hub*retract
+      else u*=1-retract*.85
+      y+=(hub-y)*retract
+      if(gear<.03){u=0;y=cy;d=0}
+     }
+    }else if(role===2&&hubs[id]){
+     const outer=id===6&&abs(u)>20,r=side*(outer?25.32:hubs[id][0]),h=outer?5.51:hubs[id][1],qx=u-r,qy=y-h,tx=nx
+     u=r+qx*cc-qy*ss;y=h+qy*cc+qx*ss;nx=tx*cc-ny*ss;ny=ny*cc+tx*ss
+    }else if(role>=3&&role<=5){
+     const t=abs(u)*2/S
+     y+=t*t*t*flex
+     if(role===3){y-=w*flap;d-=w*flap*.22;nz-=flap*ny*min(1,w/(L*.015))}
+     if(role===4){y+=side*w*aileron;nz+=side*aileron*ny*min(1,w/(L*.015))}
+     if(s.spoilers&&t>.21&&t<.65&&ny>.4)y+=.008*L*min(1,w/(L*.012))
+    }else if(role===6){y+=elevator*w;nz+=elevator*ny}
+    else if(role===7)u-=rudder*w
+    const h=(y-cy)*cr-u*sr,r=u*cr+(y-cy)*sr,f=d*cp-h*sp
+    v[k]=s.x+b*r+a*f;v[k+1]=base+h*cp+d*sp;v[k+2]=s.z-a*r+b*f
+    if(!ai||close){
+     const hn=ny*cr-nx*sr,rn=nx*cr+ny*sr,fn=nz*cp-hn*sp
+     v[k+3]=b*rn+a*fn;v[k+4]=hn*cp+nz*sp;v[k+5]=b*fn-a*rn
     }
-   }else if(role===2&&hubs[id]){
-    const outer=id===6&&abs(u)>20,r=side*(outer?25.32:hubs[id][0]),h=outer?5.51:hubs[id][1],qx=u-r,qy=y-h,tx=nx
-    u=r+qx*cc-qy*ss;y=h+qy*cc+qx*ss;nx=tx*cc-ny*ss;ny=ny*cc+tx*ss
-   }else if(role>=3&&role<=5){
-    const t=abs(u)*2/S
-    y+=t*t*t*flex
-    if(role===3){y-=w*flap;d-=w*flap*.22;nz-=flap*ny*min(1,w/(L*.015))}
-    if(role===4){y+=side*w*aileron;nz+=side*aileron*ny*min(1,w/(L*.015))}
-    if(s.spoilers&&t>.21&&t<.65&&ny>.4)y+=.008*L*min(1,w/(L*.012))
-   }else if(role===6){y+=elevator*w;nz+=elevator*ny}
-   else if(role===7)u-=rudder*w
-   const h=(y-cy)*cr-u*sr,r=u*cr+(y-cy)*sr,f=d*cp-h*sp
-   v[k]=s.x+b*r+a*f;v[k+1]=base+h*cp+d*sp;v[k+2]=s.z-a*r+b*f
-   if(!ai||close){
-    const hn=ny*cr-nx*sr,rn=nx*cr+ny*sr,fn=nz*cp-hn*sp
-    v[k+3]=b*rn+a*fn;v[k+4]=hn*cp+nz*sp;v[k+5]=b*fn-a*rn
    }
+   if(!emit(m,ai&&!close?0:4096|65536|512|64))return
   }
-  if(!emit(m,ai&&!close?0:4096|65536|512|64))return
   function pt(u,y,d){
    const h=(y-cy)*cr-u*sr,r=u*cr+(y-cy)*sr,f=d*cp-h*sp
    return [s.x+b*r+a*f,base+h*cp+d*sp,s.z-a*r+b*f]
@@ -216,5 +378,11 @@ const AirModels=(()=>{
   }
   if(s.lights&&clock%1.47<.1&&dist<1500)oval(...pt(0,xyz[roof+1]+.03,xyz[roof+2]),R*.056,R*.06,R*.056,0xff3627,7,3,solid)
  }
- return {load,basic,structure,draw,ready:id=>fine.has(id)}
+ function detail(id){
+  if(typeof hardware==='undefined'||!hardware)return 'software'
+  if(coats.has(id))return 'ready'
+  if(!inFlight.has(id)&&retry.has(id))return 'failed'
+  return 'loading'
+ }
+ return {load,begin,submissions,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
 })()

@@ -694,7 +694,7 @@ function startTrail(mode,offset=0){
  refreshTrail()
  movers=Array.from({length:24},(_,i)=>{
   let limit=[0,18,14,25][endless]+(i*13%7)
-  let b={trail:true,p:z-1187+i*100,v:limit,limit,color:i%8,dir:i%2?1:-1,offset:i%3?5.99:2.24,ox:0,oz:0,oa:0,stun:0,vx:0,vz:0,spin:0}
+  let b={trail:true,serial:i,p:z-1187+i*100,v:limit,limit,color:i%8,dir:i%2?1:-1,offset:i%3?5.99:2.24,ox:0,oz:0,oa:0,stun:0,vx:0,vz:0,spin:0}
   trailCar(b);return b
  })
 }
@@ -705,8 +705,14 @@ function trailCar(b,dt=0){
  let target=inLane?min(limit,sqrt(max(0,gap-(rain?9:6))*(rain?7:9))):limit
  b.braking=b.v>target+.8;b.v+=clamp(target-b.v,-7*dt,3*dt)
  b.p+=dt*b.dir*b.v
- if(abs(b.p-z)>1200)b.p+=b.p>z?-2400:2400
+ if(abs(b.p-z)>1200){
+  const dir=b.p>z?-1:1
+  b.p+=dir*2400
+  b.serial+=24*dir
+  b.donor=b.spec=b.crush=null
+ }
  b.z=b.p;b.x=trailX(b.z)+b.dir*b.offset;b.a=Math.atan2(trailX(b.z+1)-trailX(b.z-1),2)+(b.dir<0?PI:0)
+ if(!b.donor)streetVehicle(b,false)
 }
 
 // South Beach boardwalk sits outside the street grid. The wheel is built

@@ -104,29 +104,24 @@ async function check(){
   $('backdrop').children[0].click();assert(!$('testLighting').hidden)
   $('lightCheck').children[0].click()
   console.log('Front and rear lamp previews passed')
-  $('colors').children[16].click()
   const screens=new Set()
-  for(let i=0;i<9;i++){
-   $('finish').children[i].click()
-   capture('finish'+i,0)
+  assert.equal($('colors').children.length,5)
+  assert.equal($('finish').children.length,2)
+  for(let i=0;i<5;i++)for(let j=0;j<2;j++){
+   $('colors').children[i].click();$('finish').children[j].click()
+   capture('finish'+i+'-'+j,0)
    screens.add(require('crypto').createHash('sha256').update($('screen').tile.toBuffer('image/png')).digest('hex'))
   }
-  assert.equal(screens.size,9)
-  $('finish').children[4].click()
-  await sim.collection[1].button.onclick()
-  await car.button.onclick()
-  assert.equal($('finish').children[4].getAttribute('aria-pressed'),'true')
-  assert.equal($('colors').children[16].className,'active')
-  $('rgbBody').value='#25364a';$('rgbBody').oninput()
+  assert.equal(screens.size,10)
   for(const id of ['duo','trim','clamps']){
-   $(id+'Picker').value='#aa9977';$(id+'Picker').onchange()
+   $(id+'Picker').value=String(0x999fa7);$(id+'Picker').onchange()
   }
-  $('finish').children[5].click();capture('specialPaint',0)
   await sim.collection[1].button.onclick()
   await car.button.onclick()
-  assert.equal($('rgbBody').value,'#25364a')
-  for(const id of ['duo','trim','clamps'])assert.equal($(id+'Picker').value,'#aa9977')
-  console.log('Nine distinct finishes, RGB, two tone, trim, calipers and paint restoration passed')
+  assert.equal($('finish').children[1].getAttribute('aria-pressed'),'true')
+  assert.equal($('colors').children[4].className,'active')
+  for(const id of ['duo','trim','clamps'])assert.equal($(id+'Picker').value,String(0x999fa7))
+  console.log('Five colours, two finishes and individual trim settings passed')
   return
  }
  for(const car of sim.collection.slice(Number(process.env.FROM??0),Number(process.env.TO??sim.collection.length))){

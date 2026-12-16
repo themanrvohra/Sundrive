@@ -15,7 +15,7 @@ from pathlib import Path
 import base64,re
 seen=set()
 data=Path('src/index.html').read_text()
-for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','collection.js','dispatch.js','links-cart.js','peninsula.js','game.js']:
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','specs.js','collection.js','dispatch.js','links-cart.js','peninsula.js','pilot.js','game.js']:
  src=Path('src/'+f).read_text()
  for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
   if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)
@@ -36,7 +36,7 @@ if os.environ.get('STANDALONE'):
  for token,name in [('sdc-driver','driver.js')]:
   if not Path('dist/coach',name).is_file():continue
   data=data.replace('/*'+token+"*/''",json.dumps(base64.b64encode(Path('dist/coach',name).read_bytes()).decode()))
- air={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/aircraft').glob('*.bin')}
+ air={p.name if p.suffix=='.uv' else p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/aircraft').glob('flight-*')}
  data=data.replace('/*aircraft-data*/{}',json.dumps(air))
  audio={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/audio').glob('*.sfx')}
  data=data.replace('/*audio-data*/{}',json.dumps(audio))

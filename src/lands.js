@@ -4,6 +4,15 @@ const Lands=(()=>{
  const near=(u,v,r)=>abs(x-u)<r&&abs(z-v)<r
  const gold=0xffbe41,cream=0xffefce,navy=0x26384c,teal=0x15718a,brick=0xa75a45
  const sites=[],trafficBoxes=[],aircraft=[],dealers=Transit.locations.filter(p=>p.type==="Fleet")
+ // Cars on streamed streets normally follow an analytic path. Once hit,
+ // retain their physical pose separately so tile rebuilds cannot repair
+ // them or draw a second copy continuing along the original route.
+ const incidents=new Map()
+ function trafficAhead(){
+  const level=elevated(x,z)
+  return trafficBoxes.filter(b=>!incidents.has(b.key)).concat([...incidents.values()])
+   .filter(b=>(traffic||b.park)&&abs(level-b.deck)<2.2)
+ }
  let board=0,margin=0
  const tags=['PACIFICA','AURELIA','FLIGHT SCHOOL','AIR CARGO','T1  DOMESTIC','T2  ARRIVALS','T3  INTERNATIONAL','T4  DEPARTURES','T5  CHARTER','FUEL  +  EV','OCEAN LINKS','SOLSTICE','09','27','SUNRIDE','METRO','PARKING','HANGARS','RENTALS','✧  THE MERIDIAN  •  HOTEL','HUDSON','SERVICE','CUSTOMS','AIRTRAIN','BRAVO','HOLD','BAGGAGE  •  ARRIVALS','↑   CHECK-IN  •  DEPARTURES']
  const inks=[0xa6332a,0x1c5053,0x422f2d,0x142533,0xca6429,0x653345,0x317558,0x322830,0x171f34,0x277799,0xa45229,0x264636,0x925338]
@@ -135,10 +144,27 @@ const Lands=(()=>{
   if(u>4809&&v< -2569&&v> -3191)return u>5920&&u<5971&&abs(v+2830)<84||Transit.onCourse(u,v)
   return u>=2300&&u<=6130&&abs(v)<=3250&&(abs(u-round(u/160)*160)<10||abs(v-round(v/160)*160)<10)
  }
- function barriers(solve){
+ function barriers(solve,dt=0){
   if(x<1200)return
   for(let o of sites)solve(o,false)
-  for(let o of trafficBoxes)solve(o,false)
+  for(const [key,b] of incidents){
+   if(!near(b.x+b.ox,b.z+b.oz,190)){incidents.delete(key);continue}
+   if(!b.park&&!traffic)continue
+   recoverTraffic(b,dt)
+   if(abs(elevated(x,z)-b.deck)<2.2)solve(b,true)
+  }
+  for(const b of trafficBoxes){
+   if(incidents.has(b.key)||!b.park&&!traffic)continue
+   // Keep the body moving between rendered frames at the physics rate.
+   b.x+=sin(b.a)*b.v*dt;b.z+=cos(b.a)*b.v*dt
+   if(abs(elevated(x,z)-b.deck)>=2.2)continue
+   solve(b,true)
+   if(b.stun>0){
+    b.stranded=true;b.braking=true
+    incidents.set(b.key,b)
+    if(b.park)invalidate()
+   }
+  }
   if(x<1480)return
   const wall=(X,V,w,d)=>solve({x:X,z:V,w,d},false)
   if(x<P-2350){wall(1625,4091,125,.8);wall(1625,4069,125,.8)}
@@ -170,15 +196,26 @@ const Lands=(()=>{
    tri([X,H+.067,V],edge(a),edge(b),0x857450,bark,.5,.5,.5+.5*cos(a),.5+.5*sin(a),.5+.5*cos(b),.5+.5*sin(b))
   }
  }
- function carAt(X,V,a,color=0,travel=0,braking=false,raised=false){
-  if(!near(X,V,145)||E.size()>margin)return
-  const k=E.size(),car={a,oa:0,x:X,z:V,ox:0,oz:0,modelSeed:travel?color*11:round(X+V*7),color:color%8,braking}
-  const model=streetVehicle(car,false),phase=travel/model.radius
+ function roadBody(car){
+  const k=E.size(),a=car.a+car.oa
+  showTraffic(car,16,car.park)
+  if(E.size()===k)return false
+  E.pose(k,0,H+.075+car.deck,0,0,1)
+  E.beam(car.x+car.ox,car.z+car.oz,sin(a),cos(a),car.deck>.001?3:car.park?0:1,+car.braking,+(climate>=2),car.spec.len)
+  return true
+ }
+ function carAt(X,V,a,color=0,travel=0,braking=false,raised=false,serial,v=0,key=serial){
+  if(!near(X,V,145)||E.size()>margin)return false
+  const park=serial===undefined
+  if(park)key='stall:'+X+','+V
+  if(incidents.has(key))return false
+  const car={a,x:X,z:V,v,serial,key,park,deck:raised?elevated(X,V):0,
+   oa:0,ox:0,oz:0,vx:0,vz:0,spin:0,stun:0,modelSeed:streetHash(round(X*7+V*109)),color:color%8,braking}
+  const model=streetVehicle(car,park),phase=travel/model.radius
   car.rolls=[phase,phase,phase,phase]
-  showTraffic(car,16,false)
-  E.pose(k,0,H+.075+(raised?elevated(X,V):0),0,0,1)
-  E.beam(X,V,sin(a),cos(a),raised&&elevated(X,V)>.001?3:travel?1:0,+braking,+(climate>=2),2.34)
-  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:model.spec.width,d:model.spec.len})
+  if(!roadBody(car))return false
+  if(near(X,V,90))trafficBoxes.push(car)
+  return true
  }
  function roadLine(X,V,w,d,y=H){
   rect(X,V,w,d,y+.035,0xbfc1c6,road|asphalt,max(1,w/9),max(1,d/9))
@@ -2024,6 +2061,7 @@ const Lands=(()=>{
  // Keeping position independent of tile residency avoids jumps at seams.
  function trafficFlow(){
   const I=round((x-U)/160),J=round((z-Z)/160)
+  const nearby=[]
   if(traffic)for(let axis=0;axis<2;axis++){
    const cycle=(clock+12*axis)/24,n=floor(cycle),t=(cycle-n)*24
    const v=160/11
@@ -2035,9 +2073,15 @@ const Lands=(()=>{
     if(u<2390||u>6090||abs(w)>3208||u>4790&&w<-2390||!near(U+u,Z+w,142))continue
     let id=abs((block-dir*n)*19+road*37+dir*7+axis*61)
     if(u>3510&&id%3)continue
-    carAt(U+u,Z+w,axis?dir*PI/2:dir>0?0:PI,id%8,travel,braking)
+    const serial=10000+(block-dir*n)*37+road*139+dir*7+axis*61
+    const velocity=v*clamp(min(t,14-t)/3,0,1)
+    nearby.push([U+u,Z+w,axis?dir*PI/2:dir>0?0:PI,id%8,travel,braking,false,serial,velocity,
+     'street:'+axis+','+road+','+dir+','+(block-dir*n)])
    }
   }
+  const range=p=>(p[0]-x)**2+(p[1]-z)**2
+  nearby.sort((a,b)=>range(a)-range(b))
+  for(const car of nearby)carAt(...car)
   if(!walkers||!people.length||I<15||I>22)return
   const base=E.size(),maxPeople=base+(low?5500:18000)
   for(let i=I-1;i<=I+1;i++)for(let j=J-1;j<=J;j++)for(let side of [-1,1]){
@@ -2306,8 +2350,8 @@ const Lands=(()=>{
  let cache=null,epoch=0,localFirst=0
  const invalidate=()=>{cache=null;E.clearStream()}
  function scene(s,plane){
-  aircraft.length=0
-  if(endless){invalidate();sites.length=trafficBoxes.length=0;return}
+  AirModels.begin();aircraft.length=0
+  if(endless){invalidate();incidents.clear();sites.length=trafficBoxes.length=0;return}
   const canReuse=E.size()===dynamicStart&&!race&&(plane||x>1540&&extension(x,z))
   const radius=plane?(plane.alt>140?225:50):23
   const mask=(plane?4+16*plane.lane:0)|(low?1:ultra?2:0)|(plane?.alt>160?8:0)
@@ -2329,6 +2373,10 @@ const Lands=(()=>{
    }
   }
   if(plane||x>1400)glideLights(plane)
+  for(const [key,b] of incidents){
+   if(!near(b.x+b.ox,b.z+b.oz,190)){incidents.delete(key);continue}
+   if((traffic||b.park)&&near(b.x+b.ox,b.z+b.oz,145))roadBody(b)
+  }
   for(let i=0;i<2;i++)if(near(field(i),Z,plane?3550:low?2760:3260)){margin=min(1720000,E.size()+(low?15000:23500));airside(i)}
   if(!plane&&!streetPending&&traffic&&!paused)closeTraffic()
   if(!plane&&x>U+2100){margin=min(1730000,E.size()+(low?18000:26000));trafficFlow()}
@@ -2343,6 +2391,6 @@ const Lands=(()=>{
    if(plane.camera!==0&&plane.camera!==4)airframe({...plane,x:0,z:0})
   }
  }
- return {init,scene,get localFirst(){return localFirst},cabEye,invalidate,get cache(){return cache},barriers,height,extension,surface,airframe,air,aircraft}
+ return {init,scene,get localFirst(){return localFirst},cabEye,invalidate,get cache(){return cache},barriers,trafficAhead,height,extension,surface,airframe,air,aircraft}
 })()
 

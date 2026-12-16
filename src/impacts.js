@@ -23,16 +23,49 @@ function prepareWalls(){
    }
  }
  for(let b of parkedCars){b.park=true;b.a=b.s===1?0:PI}
- for(let b of [...parkedCars,...movers]){
+ let serial=0
+ for(let b of [...movers,...parkedCars]){
+  b.serial=serial++;b.crush=null
   b.ox=0;b.oz=0;b.oa=0;b.vx=0;b.vz=0;b.spin=0;b.stun=0
   if(typeof streetVehicle==='function')streetVehicle(b,!!b.park)
  }
 }
+// Maintain separate contact patches for the front, rear and sides. A
+// later light scrape must never straighten a panel on the opposite end.
+function markTraffic(b,u,v,nx,nz,power,span){
+ const marks=b.crush??=[]
+ const prior=marks.find(d=>hypot(d[0]-u,d[1]-v)<.41&&d[2]*nx+d[3]*nz>.8)
+ if(prior){
+  prior[4]=max(prior[4],power)
+  prior[5]=max(prior[5],span)
+ }else marks.push([u,v,nx,nz,power,span])
+ marks.sort((a,b)=>b[4]-a[4])
+ if(marks.length>4)marks.length=4
+}
 function recoverTraffic(b,dt){
+ const stalled=b.stun>0
  b.stun=max(0,b.stun-dt)
- let k=b.stun>0?0:3.3
- b.vx+=(-b.ox*k-b.vx*2.09)*dt;b.vz+=(-b.oz*k-b.vz*2.09)*dt;b.spin+=(-b.oa*k-b.spin*2.16)*dt
- b.ox=clamp(b.ox+b.vx*dt,-8,8);b.oz=clamp(b.oz+b.vz*dt,-8,8);b.oa=clamp(b.oa+b.spin*dt,-2.78,2.78)
+ // Dissipate the impulse through tire friction. Keep stopped wrecks
+ // in place while visible and steer recoverable vehicles back gradually.
+ const nearby=abs(b.x+b.ox-x)<460&&abs(b.z+b.oz-z)<460
+ const stay=nearby&&!b.rival&&(b.park||b.stranded||b.crush?.[0]?.[4]>.63)
+ if(stay&&!b.park)b.stun=max(b.stun,.04)
+ const sliding=b.stun>0||stay, k=sliding?0:2.1
+ if(stalled&&!sliding&&nearby&&!b.rival&&!b.park&&typeof resumeTraffic==='function')resumeTraffic(b)
+ const velocity=hypot(b.vx,b.vz)
+ const loss=sliding?min(1,dt*((rain?3.7:6.1)/max(.001,velocity)+.58)):min(1,dt*3)
+ b.vx=b.vx*(1-loss)-b.ox*k*dt;b.vz=b.vz*(1-loss)-b.oz*k*dt
+ b.spin+=(-b.oa*k-b.spin*(sliding?2.3:3.1))*dt
+ if(b.rolls&&sliding&&velocity>.05){
+  const a=b.a+b.oa,r=b.donor?.radius||.338,d=(b.vx*sin(a)+b.vz*cos(a))*dt
+  for(let i=0;i<4;i++)b.rolls[i]+=(d-(i%2?1:-1)*b.spin*dt*(b.donor?.hub||.85))/r
+ }
+ b.ox=clamp(b.ox+b.vx*dt,-12,12);b.oz=clamp(b.oz+b.vz*dt,-12,12)
+ if(abs(b.ox)===12&&b.vx*b.ox>0)b.vx=0
+ if(abs(b.oz)===12&&b.vz*b.oz>0)b.vz=0
+ b.oa+=b.spin*dt
+ if(abs(b.oa)>PI)b.oa=Math.atan2(sin(b.oa),cos(b.oa))
+ if(!nearby&&!sliding&&!b.rival)b.crush=null
 }
 function crashSound(force){
  if(!ac||mute)return
@@ -320,9 +353,9 @@ function onImpact(a,b,nx,nz,strength,work,span,lateral,scrape=0,tangentSpeed=0){
  if(!frontal&&strength>8&&gap(side*width,.46)<.5)h.mirrors|=side<0?1:2
  if(!hitTimer||strength>h.impact*1.15)crashSound(clamp(strength/22,.033,1),work)
  hitTimer=.038+.112*rattle;bump=max(bump,rattle);h.impact=strength;h.absorbed=work;h.scrape=scrape
- shockV=clamp(shockV+dx*rattle*3.07,-3.5,3.5)
- punchV=clamp(punchV+dz*rattle*1.69,-2,2)
- hopV=max(hopV,max(0,rattle-.38)*1.78)
+ shockV=clamp(shockV+dx*rattle*2.47,-3.5,3.5)
+ punchV=clamp(punchV+dz*rattle*1.37,-2,2)
+ hopV=max(hopV,max(0,rattle-.53)*1.13)
  const radius=(frontal?.68+.46*power:.52+.24*power)*(.85+.17*reach+.11*support)
  // Sliding carries a scratch along the face. Never let this extra paint
  // damage enlarge the patch used for suspension or headlight breakage.
@@ -461,7 +494,9 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   // pressure would imply pulling on an edge, so drop that endpoint.
   const K=(i,j)=>im+inv+ii*i*j+rot*(i+offset)*(j+offset)
   const k0=K(l,l),k1=K(r,r),k2=K(l,r),det=k0*k1-k2*k2
-  const e=approach<1?.015:clamp((mobile?.325:.28)-.009*approach,.067,.265)
+  // Bumpers spring back from a tap. Crushing sheet metal at higher
+  // closing speeds absorbs considerably more of the normal impulse.
+  const e=approach<1?.015:clamp((mobile?.31:.255)/(1+(approach/10)**1.55),.038,.25)
   let jl=0,jr=0
   if(r>l&&det>1e-19){
    jl=(k1*jA-k2*jB)*(1+e)/det
@@ -501,12 +536,22 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   // Position the visible patch at its geometric centre. Its centre of
   // pressure (t) can be the very edge of a wide contact during a spin.
   const mid=(l+r)*.5,anchor=me.normal(mid)
+  if(mobile){
+   const dv=sqrt(max(0,(jl*jA+jr*jB)*(1-e)*(1-share)*inv))
+   const compression=clamp((dv-.95)/23,0,1)
+   const rub=clamp(.035*sqrt(scrape*(1-share)*inv/share),0,.151)
+   if(max(compression,rub)>.001){
+    const X=tx*mid+nx*anchor+dx,Z=tz*mid+nz*anchor+dz
+    markTraffic(b,clamp(X*C-Z*S,-bw,bw),clamp(X*S+Z*C,-bd,bd),
+     -nx*C+nz*S,-nx*S-nz*C,max(compression,rub),(r-l)*.5)
+   }
+  }
   const localX=(tx*mid+nx*anchor)*c-(tz*mid+nz*anchor)*s
   const localZ=(tx*mid+nx*anchor)*s+(tz*mid+nz*anchor)*c
   onImpact(localX,localZ,nx,nz,sqrt(max(0,2*work*im)),work,(r-l)*.5,(ix*c-iz*s)*im,scrape,slipNow)
   if(remain){x+=vx*remain;z+=vz*remain}
  }
- if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve)
+ if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve,dt)
  if(endless)trailContacts(solve)
  else for(let b of cells.get(cellID(floor(x/24),floor(z/24)))||[])solve(b,false)
  if(traffic){for(let b of parkedCars)solve(b,true);for(let b of localTraffic)solve(b,true)}

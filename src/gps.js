@@ -67,6 +67,7 @@ function navigation(force=false,nearestBay=false){
  if(!force&&!nearestBay&&navFix&&navFix.dst===destination&&navFix.paused===paused&&
     abs(navFix.x-x)+abs(navFix.z-z)<.15&&abs(navFix.yaw-yaw)<.006)return
  navFix={x,z,yaw,dst:destination,paused}
+ if(!nearestBay&&typeof roadPilot!=='undefined'&&roadPilot.guide())return
  if(endless){
   if(!destination)return
   let dz=destination[1]-z,n=max(1,min(600,ceil(abs(dz)/12)))
@@ -75,7 +76,7 @@ function navigation(force=false,nearestBay=false){
    let t=z+j*dz/n,p=[trailX(t),t]
    routeLength+=metric(route[j-1],p);route.push(p)
   }
-  if(routeLength<15){destination=null;route=[];$('directions').hidden=true;return}
+  if(routeLength<15&&!(typeof roadPilot!=='undefined'&&roadPilot.active)){destination=null;route=[];$('directions').hidden=true;return}
   $('direction').textContent=cos(yaw)*dz<0?'Turn around':'Continue ahead'
   $('remaining').textContent=routeLength>=1000?(routeLength/1000).toFixed(1)+' km':round(routeLength)+' m'
   $('directions').hidden=false;return
@@ -110,7 +111,7 @@ function navigation(force=false,nearestBay=false){
  route.unshift(src)
  if(dst.ends.every(a=>src.ends.includes(a)))route=[src,dst]
  routeLength=route.reduce((sum,p,i)=>sum+(i?metric(p,route[i-1]):0),0)
- if(routeLength<7&&metric([x,z],dst)<15&&!paused){clearNav();flash('Destination reached');return}
+ if(routeLength<7&&!(typeof roadPilot!=='undefined'&&roadPilot.active)&&metric([x,z],dst)<15&&!paused){clearNav();flash('Destination reached');return}
  let dir='Continue',dist=0
  for(let i=1;i<route.length;i++){
   let a=route[i-1],b=route[i],c=route[i+1],length=metric(a,b)
@@ -322,7 +323,7 @@ function drawAtlas(){
  $('drive').textContent=destination?'Drive • '+$('remaining').textContent:'Back to driving'
  $('cancelRoute').disabled=!destination
 }
-function clearNav(){$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
+function clearNav(){if(typeof roadPilot!=='undefined')roadPilot.stop();$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
 function gps(open){
  if(open&&Dispatch.plane)return Dispatch.open("World")
  cancelAtlas()

@@ -1,11 +1,11 @@
-"""Make AIR1 packs from the seven supplied glTF exports.
-Bake their livery into the adaptive face palette and keep articulated groups.
+"""Pack the seven supplied glTF exports for hardware and software flight.
+UV2 stores every triangle, original texture, UV and articulated group.
+AIR1 is the color-sampled software and distance fallback.
 """
-import numpy as np, struct,io
+import numpy as np, struct,io,json,os
 from urllib.parse import unquote
 from PIL import Image
 from scipy.spatial import cKDTree
-import meshoptimizer as mesh
 from pathlib import Path
 
 names=['c172','atr','erj','eagle','a318','a350','a380']
@@ -29,14 +29,82 @@ def aircraft(key,archive,asset,parts,L,folder):
    im.thumbnail((4096,4096),Image.Resampling.LANCZOS)
    images[i]=np.array(im)
   return images[i],c
- # Keep the visible cabin and the exterior. Hidden instrument details of
- # the Cessna would otherwise account for over 90% of the geometry.
- def emit(coarse):
-  xyz=[];normal=[];uv=[];mat=[];joint=[];faces=[];at=0
+ def save_original(v,n,t,r,F,mat,states):
+  # UV2: u32 byte count + aligned JSON, tightly packed 24-byte vertices,
+  # unsigned short motion weights, aligned u32 indices, original image bytes.
+  # Float positions avoid quantization of fine cockpit details. Preserve UV
+  # seams and material assignments exactly as exported, even on the C172.
+  assert len(v)==sum(len(part[2]) for part in parts)
+  assert len(F)==sum(len(part[-1]) for part in parts)
+  assert np.isfinite(v).all() and np.isfinite(t).all() and np.isfinite(n).all()
+  assert F.min()>=0 and F.max()<len(v)
+  weights=hinges(v,r)
+  records=np.empty(len(v),dtype=[('position','<3f4'),('uv','<2f4'),('normal','3i1'),('role','u1')])
+  records['position']=v
+  records['uv']=t
+  records['normal']=np.rint(n*127).clip(-127,127)
+  records['role']=r
+  assert records.itemsize==24
+  weights=np.rint(weights*9*65535).clip(0,65535).astype('<u2').tobytes()
+  weights+=b'\0'*(-len(weights)%4)
+  batches=[];media=[];index={};draw=[]
+  for m in np.unique(mat):
+   material=asset['materials'][m]
+   pbr=material.get('pbrMetallicRoughness',{})
+   rgba=pbr.get('baseColorFactor',[1,1,1,1])
+   factor=np.array(rgba[:3])**.4545
+   opacity=rgba[3] if material.get('alphaMode')=='BLEND' else 1
+   slot=-1
+   if 'baseColorTexture' in pbr:
+    src=asset['textures'][pbr['baseColorTexture']['index']]['source']
+    if src not in index:
+     index[src]=len(media)
+     media.append(archive.read(unquote(asset['images'][src]['uri'])))
+    slot=index[src]
+   for state in np.unique(states[mat==m]):
+    selected=F[(mat==m)&(states==state)]
+    draw.append(selected)
+    batches.append([int(selected.size),slot,*map(float,factor),opacity,int(state)])
+  assert sum(b[0] for b in batches)==len(F)*3
+  info={'format':'UV2','id':id}
+  manifest=json.dumps([len(v),len(F),batches,list(map(len,media)),info],separators=(',',':')).encode()
+  manifest+=b' '*(-len(manifest)%4)
+  payload=b''.join([struct.pack('<I',len(manifest)),manifest,records.tobytes(),weights,np.vstack(draw).astype('<u4').tobytes(),*media])
+  assert len(payload)<24*1024*1024
+  if id==0:
+   # Preserve the entire Cessna, including every original cabin texture.
+   size=8*1024*1024
+   assert 2*size<len(payload)<=3*size
+   for i in range(3):
+    (folder/f'flight-0-{i}.uv').write_bytes(payload[i*size:(i+1)*size])
+  else:
+   (folder/f'flight-{id}.uv').write_bytes(payload)
+  print(key,'UV2',len(v),'vertices',len(F),'triangles',len(media),'original textures',len(payload),'bytes')
+ def hinges(v,r):
+  weights=np.where(r==6,np.clip(-v[:,2]/L-.401,0,.036),np.where((r==4)|(r==3),.025,np.where(r==7,.017,0.)))
+  # Infer hinges from the local trailing edge, including swept wings.
+  # The movement tapers towards the hinge to avoid tearing a shared face.
+  if key!='c172':
+   u,y,d=v.T;out=np.abs(u)*2/S
+   wing=(r==5)&(out>.28)&(out<.976)
+   bins=np.clip(np.rint(out*45).astype(int),0,45)
+   edge=np.full(46,L)
+   np.minimum.at(edge,bins[wing],d[wing])
+   motion=np.clip(.033-(d-edge[bins])/L,0,.033)
+   controls=wing&(motion>0)
+   r[controls]=np.where(out[controls]<.69,3,4)
+   weights[controls]=motion[controls]
+   if key=='eagle':
+    fins=(d<-.28*L)&(y>.21*L)&(out<.45)
+    r[fins]=7;weights[fins]=np.clip(-d[fins]/L-.3,0,.029)
+  return weights
+
+ def emit(coarse=False,full=False):
+  states=[];xyz=[];normal=[];uv=[];mat=[];joint=[];faces=[];at=0
   for j,(name,m,p,n,tex,rgba,f) in enumerate(parts):
-   if key=='c172' and j<23 and (coarse or j not in [5,6,7,10]):continue
-   if key=='eagle' and j==5:continue
-   if key=='atr' and j in (19,20):continue
+   if not full and key=='c172' and j<23 and (coarse or j not in [5,6,7,10]):continue
+   if not full and key=='eagle' and j==5:continue
+   if not full and key=='atr' and j in (19,20):continue
    v=(p@R.T-offset)*size;N=unit((n@R.T)/size)
    # The regional and short-body exports have their wheels stowed.
    # Clearance here matches the deployed gear added by AirModels.draw.
@@ -51,11 +119,29 @@ def aircraft(key,archive,asset,parts,L,folder):
    if key=='c172' and j in [38,39,40,41]:role[:]=4 if j<40 else 3
    role[(role==0)&(z<-.384*L)&(ab>.038*S)]=6
    role[(role==0)&(z<-.41*L)&(ab<.038*S)&(y>.15*L)]=7
+   # Alternate gear covers and engine rotors occupy the same space.
+   # Keep all variants in the GPU file and choose one at draw time.
+   state=0
+   if key=='eagle' and j==5:state=2
+   if key=='eagle' and j in (6,7):state=1
+   if key=='a350' and j<3:
+    state=1
+    if full:role[:]=1
+   if key in ['a318','a380','erj'] and 'prop' in name:
+    if 'still' in name:state=3
+    elif 'slow' in name:state=4
+    elif 'blurred' in name:state=4 if key=='erj' and 'prop0' in name else 5
+   states.extend([state]*len(f))
    xyz.append(v);normal.append(N);uv.append(tex);mat.extend([m]*len(f));joint.append(role)
    faces.append(f.astype(int)+at);at+=len(p)
   v,n,t,r,F=np.vstack(xyz),np.vstack(normal),np.vstack(uv),np.concatenate(joint),np.vstack(faces)
   mat=np.array(mat)
+  if full:
+   save_original(v,n,t,r,F,mat,np.array(states))
+   return
+  # Only software and distant aircraft use the AIR1 palette path below.
   if coarse:
+   import meshoptimizer as mesh
    q,mask=np.unique(v.astype('f4').round(4),axis=0,return_inverse=True)
    indices=np.ascontiguousarray(mask.ravel()[F],dtype='u4').ravel()
    dst=np.empty_like(indices);target=1250
@@ -101,26 +187,13 @@ def aircraft(key,archive,asset,parts,L,folder):
   tint=np.asarray(im).ravel()
   palette=np.array(im.getpalette(),dtype='u4').reshape(-1,3)[:int(tint.max())+1]@np.array([65536,256,1],dtype='u4')
   scale=min(3000,int(32760/np.abs(v).max()))
-  weights=np.where(r==6,np.clip(-v[:,2]/L-.401,0,.036),np.where((r==4)|(r==3),.025,np.where(r==7,.017,0.)))
-  # Infer hinges from the local trailing edge, including swept wings.
-  # The movement tapers towards the hinge to avoid tearing a shared face.
-  if key!='c172':
-   u,y,d=v.T;out=np.abs(u)*2/S
-   wing=(r==5)&(out>.28)&(out<.976)
-   bins=np.clip(np.rint(out*45).astype(int),0,45)
-   edge=np.full(46,L)
-   np.minimum.at(edge,bins[wing],d[wing])
-   motion=np.clip(.033-(d-edge[bins])/L,0,.033)
-   controls=wing&(motion>0)
-   r[controls]=np.where(out[controls]<.69,3,4)
-   weights[controls]=motion[controls]
-   if key=='eagle':
-    fins=(d<-.28*L)&(y>.21*L)&(out<.45)
-    r[fins]=7;weights[fins]=np.clip(-d[fins]/L-.3,0,.029)
+  weights=hinges(v,r)
   print(key,len(v),len(F),len(palette),np.bincount(r))
   assert 0<len(v)<65536 and 0<len(F)<65536
   return b''.join([struct.pack('<4sHHHH',b'AIR1',len(v),len(F),len(palette),scale),palette.astype('<u4').tobytes(),(v*scale).round().astype('<i2').tobytes(),F.astype('<u2').tobytes(),np.rint(n*127).astype('i1').tobytes(),r.astype('u1').tobytes(),np.rint(weights*9*255).astype('u1').tobytes(),tint.tobytes()])
  folder.mkdir(exist_ok=True,parents=True)
+ emit(full=True)
+ if os.environ.get('UV_ONLY'):return
  (folder/f'flight-{id}.bin').write_bytes(emit(False))
  (folder/f'small-{id}').write_bytes(emit(True))
 
@@ -134,6 +207,8 @@ if __name__=='__main__':
  blocks=[(folder/f'small-{i}').read_bytes() for i in range(7)]+old[7:10] if len(old)==10 else [(folder/f'small-{i}').read_bytes() for i in range(7)]+old[14:17]
  atlas.write_bytes(b''.join(struct.pack('<I',len(a))+a for a in blocks))
  for i in range(7):Path(f'dist/aircraft/flight-{i}.bin').write_bytes((folder/f'flight-{i}.bin').read_bytes())
+ parts=[f'flight-0-{i}.uv' for i in range(3)]+[f'flight-{i}.uv' for i in range(1,7)]
+ for name in parts:Path('dist/aircraft',name).write_bytes((folder/name).read_bytes())
  for path in [Path('dist/aircraft'),Path('aircraft')]:
   for f in path.glob('flight-*.bin'):
    if int(f.stem.split('-')[1])>=7:f.unlink()

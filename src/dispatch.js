@@ -109,7 +109,7 @@ const Dispatch=(()=>{
   if(i===19)Object.assign(models[base],{ev:true,radius:.23,hub:.47})
   if(i>=16){
    const [,mass,wb,limit,width,len]=configs[i-16]
-   Object.assign(models[base],{mass,wb,limit,width,len,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
+   Object.assign(models[base],{mass,wb,limit,width,len,launchGrip:0,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
   }
   let mods=s.upgrades[i]||[]
   if(mods.includes('Motor'))models[base].power*=1.18
@@ -117,7 +117,7 @@ const Dispatch=(()=>{
   if(mods.includes('Suspension'))models[base].height*=.85
   loadVehicle(base);speed=0;clearDynamics();damageLast=0;doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
-  describeCar();$('launchInfo').hidden=base!==3&&!models[base].coldGas;dirty=true
+  describeCar();$('launchInfo').hidden=!models[base].coldGas;dirty=true
   return true
  }
  function startMenu(){
@@ -126,7 +126,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia</div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V30</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -170,7 +170,7 @@ const Dispatch=(()=>{
   if(v.job||v.rental){begin(v);flash('Finish your current trip or rental before flying');return}
   const departure=T.terminals[v.island]
   v.position=[departure.x,departure.z,Math.PI/2]
-  begin(v)
+  begin(v,true)
   longTaxi=false;cold=false;contract=1;airway=0
   board(id)
   if(plane){
@@ -179,19 +179,20 @@ const Dispatch=(()=>{
    plane.camera=7;plane.showcase=true;plane.onRunway=true;look=2.07
   }
  }
- function begin(v){
+ function begin(v,departing=false){
   lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
-  clearNav();paint=s.paint;choose(s.car,true);reset(...s.position,0,0,true)
+  clearNav();paint=legalShade(s.paint);choose(s.car,true);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
   if(s.job)navigate(active())
-  close();persist();flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Open SunDash to take a job')
+  close();persist();if(!departing)flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Open SunDash to take a job')
  }
  function close(){
   if(overlay.querySelector('.body'))overlay.querySelector('.body').scrollTop=0
   capture='';overlay.hidden=true;page='';document.body.classList.remove('hub');resetInput();paused=false;last=performance.now();dirty=true;document.activeElement?.blur()
  }
  function open(tab='Work'){
+  if(typeof roadPilot!=='undefined')roadPilot.stop()
   if(!started||tab==='start'){startMenu();return}
   if(!$('gpsPane').hidden)gps(false)
   if(!$('pausePane').hidden)pause(false)
@@ -978,9 +979,42 @@ const Dispatch=(()=>{
   rod(hand(0,0,.48),hand(0,0,.403),.028,.024,0x101923,14)
  }
  const airCanvas=$('flightHUD')
- function navDisplay(p,m,ctx){
+ const dock=document.createElement('div'),advisory=document.createElement('div')
+ let readouts,headline,detail
+ function flightControls(){
+  dock.id='flightDock';advisory.id='flightAdvisory'
+  dock.innerHTML='<div id="flightData">'+['IAS KT','AGL FT','HDG','V/S FPM','POWER','FUEL KG','FLAPS','GEAR','GPS MI','MODE'].map(label=>'<span>'+label+'<b>–</b></span>').join('')+'</div>'
+  readouts=[...dock.querySelectorAll('b')]
+  headline=document.createElement('strong');detail=document.createElement('span')
+  advisory.append(headline,detail)
+  dock.append($('airKeys'),$('airStrip'))
+  document.body.append(dock,advisory)
+ }
+ // The cockpit mesh, instrument overlay and touch hit targets use the
+ // same live bounds after rotation, resizing or a safe-area change.
+ function flightLayout(){
+  const box=dock.getBoundingClientRect?.()
+  const compact=box?.height>0
+  const scale=compact?min(w/870,box.top*h/innerHeight/410):min(w/970,h/600)
+  const stripTop=compact?0:$('airStrip').getBoundingClientRect?.().top
+  const floor=min(innerHeight-(innerHeight<540?44:76),stripTop>0?stripTop-10:innerHeight)
+  const base=compact?(box.top-4)*h/innerHeight-33*scale:floor*h/innerHeight
+  return {compact,base,scale,mid:w*.5,clear:compact?box.top*h/innerHeight:h}
+ }
+ function showReadings(p,kn,ft,hdg,msg,textureHint){
+  const mode=p.stall?'STALL':p.overspeed?'FAST':p.brake?'BRAKE':p.reverse?'REV':p.ap?p.nav?'AP GPS':'AP HDG':'HAND'
+  const items=[kn,ft,String(hdg).padStart(3,'0')+'°',round(p.vy*197),round(p.throttle*100)+'%',round(p.fuel),p.flaps,p.gearDown>.975?'DN':p.gearDown<.025?'UP':'MOV',(abs(p.remaining)/T.mile).toFixed(2),mode]
+  for(let i=0;i<items.length;i++){
+   const value=String(items[i])
+   if(readouts[i].textContent!==value)readouts[i].textContent=value
+  }
+  if(headline.textContent!==msg)headline.textContent=msg
+  if(detail.textContent!==textureHint)detail.textContent=textureHint
+  advisory.classList.toggle('alert',!!(p.stall||p.overspeed))
+ }
+ function navDisplay(p,m,ctx,compact){
   const dim=min(154,innerWidth*.162,innerHeight*.22),s=w/innerWidth*dim/150
-  if(dim<68||p.camera===0||innerWidth<=600)return
+  if(dim<68||p.camera===0||innerWidth<=600||compact&&innerHeight<565)return
   ctx.save();ctx.translate(s*112,min(h-s*160,h*.58));ctx.scale(s,s)
   ctx.beginPath();ctx.arc(0,0,75,0,tau);ctx.fillStyle='#071725dd';ctx.fill();ctx.clip()
   const X=T.field(p.remaining<T.gap/2?1-p.from:p.from),off=X-x
@@ -1016,6 +1050,7 @@ const Dispatch=(()=>{
   const p=plane,m=Aviation.types[p.id],L=m.length
   let a=p.yaw,d=L*1.18+6,up=.38*L+3.5,tilt=.187-p.pitch*.58
   if(p.camera===0){d=-L*.29;up=L*.19;tilt=-p.pitch+.143}
+  const layout=flightLayout(),{compact,mid,scale,base}=layout
   const R=L*(p.id===0?.087:.062),ax=sin(a),az=cos(a)
   let X=x-ax*d,V=z-az*d,Y=p.y+up
   // Body-fixed cameras follow the same local axes as the wing and fuselage.
@@ -1044,9 +1079,22 @@ const Dispatch=(()=>{
    X=x-sin(a)*d;V=z-cos(a)*d;Y=p.y+.227*L
    tilt=Math.atan2(Y-p.y-L*.127,d)+.088-p.pitch*cos(look)*.43
   }
-  const A=sin(a),B=cos(a),C=sin(tilt),D=cos(tilt)
   f=min(w*.74,h*.84)
-  const scale=min(w/970,h/600),mid=w*.5,base=h-(innerWidth<=585?90:innerHeight<540?44:76)*h/innerHeight
+  // Compose over the clear view, not the centre of the entire screen.
+  if(compact&&(p.camera===7||p.camera===1||p.camera===0)){
+   // Reserve two lines even when a notice expires to keep the horizon steady.
+   const top=(advisory.getBoundingClientRect().top+(innerWidth>innerHeight?44:56))*h/innerHeight
+   const bottom=p.camera===0?base-190*scale:layout.clear
+   const aim=top+(bottom-top)*.52
+   const pitch=Math.atan2(h*.5-aim,f)
+   if(p.camera===0)tilt=pitch-p.pitch
+   else{
+    d=max(d,f*max(m.span,L)*.34/max(1,bottom-top),f*m.span*1.09/w)
+    X=x-sin(a)*d;V=z-cos(a)*d
+    tilt=Math.atan2(Y-p.y-L*.13,d)+pitch-p.pitch*(p.camera===1?.58:cos(look)*.43)
+   }
+  }
+  const A=sin(a),B=cos(a),C=sin(tilt),D=cos(tilt)
   E.rewind(dynamicStart);Lands.scene(s,p);glassEnd=dynamicStart
   if(p.camera===0)deck(p,X-x,Y,V-z,A,B,C,D,scale,base)
   E.conditionsNow(+!hardware,surfaceFilm,skyShow,skyNext,dayMode?skyBlend:-1,sin((islandHour-6)*PI/12),cos((islandHour-6)*PI/12),0,0)
@@ -1073,7 +1121,7 @@ const Dispatch=(()=>{
    panel.setTransform(W1/w,0,0,H1/h,0,0)
    panel.clearRect(0,0,w,h)
   }
-  instrumentsAir(panel||ctx,p,m,mid,base,scale)
+  instrumentsAir(panel||ctx,p,m,mid,base,scale,compact)
  }
  function avionics(ctx,p,m,rect,text,line,kn,ft,hdg,ink,mint,amber){
   const cyan='#73cdf4',pink='#fb9bea',ref='#ffdc50'
@@ -1221,7 +1269,7 @@ const Dispatch=(()=>{
   text(A.runwayName(p.lane,p.from),-332,-144,amber,15)
   if(!p.lights&&climate>=5)rect(-255,-151,514,144,'#050e1654')
  }
- function instrumentsAir(ctx,p,m,mid,base,scale){
+ function instrumentsAir(ctx,p,m,mid,base,scale,compact){
   if(p.camera===2){
    ctx.save()
    // Rounded inner window reveal leaves the overlay at native density.
@@ -1237,7 +1285,7 @@ const Dispatch=(()=>{
    }
    ctx.restore()
   }
-  navDisplay(p,m,ctx)
+  navDisplay(p,m,ctx,compact)
   ctx.save();ctx.translate(mid,base);ctx.scale(scale,scale)
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
   const ink='#dbeffb',mint='#69f2d8',amber='#ffc56c'
@@ -1246,15 +1294,21 @@ const Dispatch=(()=>{
   const hdg=(round(p.yaw*180/PI)+360)%360,ft=round(p.alt*3.28084),kn=round(p.ias*1.944)
   if(p.camera===0)avionics(ctx,p,m,rect,text,line,kn,ft,hdg,ink,mint,amber)
   const y0=p.camera===0?-132:-4
-  if(p.camera!==0){
+  if(!compact&&p.camera!==0){
   rect(-437,y0-55,874,65,'#061526df')
   ;[['IAS',kn+' KT'],['ALT AGL',ft+' FT'],['HDG',hdg+'°'],['V/S',round(p.vy*197)],['THR',round(p.throttle*100)+'%'],['FUEL',round(p.fuel)+' KG'],['FLAPS',p.flaps],['GEAR',p.gearDown>.975?'DN':p.gearDown<.025?'UP':'MOV'],['GPS',miles(abs(p.remaining))]].forEach(([label,value],j)=>{
    text(label,-382+95*j,y0-34,'#9bb6ca',12);text(value,-382+95*j,y0-8,mint,16)
   })
   }
   const warn=p.stall?'STALL':p.overspeed?'OVERSPEED':p.brake?'BRAKE':p.reverse?'REV':p.ap?'AP '+(p.nav?'GPS':'HDG'):'HAND FLY'
-  const msg=callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
-  rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)
+  const texture=AirModels.detail(p.id)
+  const textureHint=p.showcase&&p.brake&&p.ground&&(compact||callTimer<=0)&&(
+   texture==='loading'?'Loading original aircraft and textures…':
+   texture==='failed'?'Using backup aircraft · Retrying textures…':
+   texture==='software'&&p.elapsed<12?'Software display · Textures need WebGL 2':'')
+  const msg=textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
+  if(compact)showReadings(p,kn,ft,hdg,msg,textureHint||'')
+  else{rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)}
   ctx.restore()
  }
  function keyDown(e){
@@ -1289,8 +1343,9 @@ const Dispatch=(()=>{
   $('phoneOpen').onclick=()=>open()
   $('globe').onclick=()=>open('World')
   work.onclick=()=>{if(s.job?.kind===3&&s.job.stage&&!trailer)hitch();else if(s.job||servicePoint()||near(here())<60)interact();else open()}
-  $('airStrip').innerHTML=[['menu','Flight · P'],['electric','Battery'],['start','Engine'],['radio','ATC'],['autopilot','AP · B'],['brake','Brake'],['flaps','Flaps'],['gear','Gear'],['camera','View'],['map','Map']].map(([k,n])=>`<button data-air="${k}">${n}</button>`).join('')
-  $('airStrip').onclick=e=>{let k=e.target.dataset.air;if(k==='menu'||k==='map')open(k==='map'?'World':'Flight');else if(k)command(k)}
+  flightControls()
+  $('airStrip').innerHTML=[['menu','Flight<span> · P</span>'],['electric','Battery'],['start','Engine'],['radio','ATC'],['autopilot','AP<span> · B</span>'],['brake','Brake'],['flaps','Flaps'],['gear','Gear'],['camera','View'],['map','Map']].map(([k,n])=>`<button data-air="${k}">${n}</button>`).join('')
+  $('airStrip').onclick=e=>{let k=e.target.closest('[data-air]')?.dataset.air;if(k==='menu'||k==='map')open(k==='map'?'World':'Flight');else if(k)command(k)}
   $('airKeys').innerHTML=[['left','right','up','down'],['thrust','idle','rudderL','rudderR']].map(a=>'<div>'+a.map(k=>`<button data-input="${k}">${({left:'◀',right:'▶',up:'Pitch +',down:'Pitch −',thrust:'Power +',idle:'Power −',rudderL:'Yaw L',rudderR:'Yaw R'})[k]}</button>`).join('')+'</div>').join('')
   for(let b of $('airKeys').querySelectorAll('button')){
    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);inputs[b.dataset.input]=true}
@@ -1298,7 +1353,7 @@ const Dispatch=(()=>{
   }
   canvas.addEventListener('pointerdown',e=>{if(plane){
    if(plane.camera===0){
-    const s=min(w/970,h/600),mid=w*.5,base=h-(innerWidth<=585?90:innerHeight<540?44:76)*h/innerHeight
+    const {scale:s,mid,base}=flightLayout()
     const u=(e.clientX*w/innerWidth-mid)/s,v=(e.clientY*h/innerHeight-base)/s,j=round((u+219)/73)
     if(u>=273&&u<368&&v>=-124&&v<12){
      if(plane.ap&&plane.autoSpeed){plane.autoSpeed=false;say('Manual throttle')}

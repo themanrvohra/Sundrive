@@ -1,16 +1,22 @@
-# Sundrive • Coast to Coast
+# SunDrive 30 • Coast to Coast
 
 Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
 ![F40 at Bay Bridge, captured from the game](src/pacifica.webp)
 
-[Version 29 and Designer credits](docs/Designer.md) · [Pilot and career guide](docs/Islands.md) · [Raceway and golf](docs/Meridian.md) · [Car credits](docs/Real-Cars.md) · [Vehicle dynamics](docs/Dynamics.md) · [Audio](docs/Sound.md) · [Aircraft](docs/Aircraft.md) · [Landscape](docs/Landscape.md)
+[Performance data for all 168 builds](docs/Performance.md) · [Designer credits](docs/Designer.md) · [Pilot and career guide](docs/Islands.md) · [Raceway and golf](docs/Meridian.md) · [Car credits](docs/Real-Cars.md) · [Vehicle dynamics](docs/Dynamics.md) · [Audio](docs/Sound.md) · [Aircraft](docs/Aircraft.md) · [Landscape](docs/Landscape.md)
+
+**FSD** follows a route in Free Roam. Press **G** or tap the map, choose a destination on your island and select **Start FSD**. Press **Y**, tap its status, steer or use a pedal to take over. Blocked lanes and unusual junctions can need manual input.
+
+**Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
+
+On phones, look for **V30** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
 Choose **Free Roam → Esc or Pause → Garage → Designer** to choose an imported car. Try **Driver view** and drag to see the cabin. WebGL 2 is required. Press C to change views.
 
-Use `bash build.sh` to assemble the hosted edition. Serve the entire `dist` folder, including its vehicle, aircraft, audio and coach directories. To play from disk, run `python3 tools/offline.py /path/to/empty-folder`, then open `SunDrive.html` in that folder. Keep all the folders beside the HTML. The on-demand loader avoids expanding the entire collection on startup.
+The GitHub checkout includes a complete web build. Run `bash build.sh` to rebuild it after editing the source. Serve the entire `dist` folder, including its vehicle, aircraft, audio and coach directories. To play from disk, run `python3 tools/offline.py /path/to/empty-folder`, then open `SunDrive.html` in that folder. Keep all the folders beside the HTML. The on-demand loader avoids expanding the entire collection on startup.
 
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
@@ -75,7 +81,7 @@ Auto adapts to sustained frame times. Manual quality choices stay fixed, subject
 Start **Free Roam** and open **Pause → Garage** for the full collection. Career uses the vehicles you own. The Club, Circuit and R builds share a source mesh with their road versions and have different tuning. Each build has its own synthesized sound profile. The cabins use custom instruments, steering badges and trim. These are artistic interpretations of the cars and their sounds.
 
 - **Cars** shows each build in the studio. Filter by make to compare models.
-- **Customize** stores color and finish on this device for each build. Try Satin, Matte, Vanta or tinted Carbon alongside Gloss.
+- **Customize** stores color and finish on this device for each build. Choose Satin or Matte in black, dark blue, white, silver or red. Traffic uses the same palette, with one supercar slot in each group of 50 spawns.
 - **Inspect** lets you drag to rotate, check the cabin or zoom in with Detail. Select Day, Beams, Brake, Turn or Reverse to see the fitted lamps. Choose Street to see how the car looks in the current weather.
 
 ![F40 in the studio](docs/Sundrive-Studio.webp)
@@ -85,9 +91,11 @@ See [model artists and adaptation licenses](docs/Real-Cars.md) for the underlyin
 
 ## Build and test
 
-Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with the wasm32 target and LLD 19 or set ZIG to a Zig executable. The prebuilt dist folder is ready to use without these tools. The build optionally looks for a local LLVM toolchain in /tmp/toolchain and also searches PATH. Without either compiler, the build uses the included vendor/engine.wasm. Install the compiler and linker when changing src/engine.cpp.
+Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with the wasm32 target and LLD 19 or set ZIG to a Zig executable. The existing dist folder is ready to serve without these tools. The build optionally looks for a local LLVM toolchain in /tmp/toolchain and also searches PATH. Without either compiler, the build uses the included vendor/engine.wasm. Install the compiler and linker when changing src/engine.cpp.
 
     bash build.sh
+    node tests/performance.js
+    FULL_PILOT=1 node tests/pilot.js
     node tests/handling.js
     node tests/weather.js
     node tests/day.js

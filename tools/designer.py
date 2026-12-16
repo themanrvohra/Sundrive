@@ -122,7 +122,7 @@ seats={
  'tesla':(-.35,.671,-.451,.245),'audi':(-.37,.735,-.524,.27),'may':(-.385,.91,-.625,.30),
  'urus':(-.403,.986,-.524,.275),'rtr':(-.37,.866,-.445,.265),'u9':(-.37,.731,-.44,.22),'jesko':(-.34,.69,-.253,.21)
 }
-seats.update(jesko=(-.34,.741,-.492,.267),may=(-.386,.956,-.602,.37),urus=(-.404,1.076,-.416,.399),u9=(-.39,.869,-.286,.369),rtr=(-.397,.882,-.232,.376))
+seats.update(jesko=(-.34,.741,-.492,.267),may=(-.386,.956,-.602,.37),urus=(-.404,1.076,-.416,.399),u9=(-.358,.846,-.285,.341),rtr=(-.397,.882,-.232,.376))
 *xyz,theta=seats[key]
 pivot=np.array(xyz);axis=np.array([0,math.sin(theta),math.cos(theta)])
 eye=pivot+[0,.285 if length<5 else .32,.505 if length<5 else .545]
@@ -131,6 +131,15 @@ if key=='tesla':eye=np.array([-.35,.923,.105])
 if key=='audi':eye=np.array([-.377,1.001,.135])
 if key in ['rtr','urus','u9','jesko','may']:
  eye=np.array([pivot[0],min(allp[:,1].max()-.165,pivot[1]+.287),pivot[2]+.54])
+# Locate the shaft from the concentric rings around the centre emblem.
+# On these asymmetric wheels the centre of the rim bounds is off-axis.
+shaft=dict(u9=(-.00025,-.0028),jesko=(.0072,-.0353),rtr=(.0319,-.0231),
+           may=(-.0035,-.0158),urus=(.009,-.024))
+if key in shaft:
+ dx,dy=shaft[key]
+ pivot+=np.array([dx,dy*math.cos(theta),-dy*math.sin(theta)])
+ eye[0]=pivot[0]
+if key=='u9':eye=np.array([pivot[0],1.056,.103])
 paint=dict(rtr=[17],jesko=[22],urus=[21],u9=[3],p1=[23],ghost=[17],raptor=[19],chiron=[4],cent=[18],may=[12],audi=[1],tesla=[6],lucid=[23,24],lin=[20],scania=[4,47])[key]
 winds=dict(cent=[31],audi=[4],chiron=[12],tesla=[8],lin=[38,42],ghost=[21,52],lucid=[26],scania=[16,57,62,79],p1=[9,10],raptor=[2],urus=[18],u9=[6],rtr=[15],jesko=[16],may=[10,11])[key]
 for i,m in enumerate(mats):
@@ -141,6 +150,13 @@ for i,m in enumerate(mats):
   r.update(baseColorFactor=[.055,.096,.145,.155],metallicFactor=.28,roughnessFactor=.125)
   r.pop('baseColorTexture',None)
   m.update(alphaMode='BLEND',doubleSided=False)
+ # Keep the Maybach interior in the opaque pass. Otherwise Three sorts
+ # the dashboard over the steering wheel because they share one atlas.
+ if key=='may' and i==21:
+  m.update(alphaMode='OPAQUE')
+  r.update(metallicFactor=.2,roughnessFactor=.57,baseColorFactor=[.69,.63,.58,1])
+ if key=='lucid' and i==83:
+  r.update(baseColorFactor=[.006,.007,.009,1])
  if key=='raptor' and i in (15,16):
   r.update(baseColorFactor=[.015,.016,.018,1],roughnessFactor=.71,metallicFactor=.12)
   r.pop('baseColorTexture',None)
@@ -156,6 +172,8 @@ for i,m in enumerate(mats):
  if key=='tesla' and i==6:r['baseColorFactor']=[.65,.014,.023,1]
  if key=='tesla' and i==9:r['baseColorFactor']=[.014,.017,.025,1]
  if key=='tesla' and i==10:r['baseColorFactor']=[.42,.39,.33,1]
+ if key=='u9' and i==11:
+  r.update(metallicFactor=.047,roughnessFactor=.72,baseColorFactor=[.41,.43,.45,1])
  if key=='p1' and i==23:r['baseColorFactor']=[.99,.245,.012,1]
  if key=='raptor' and i==19:r['baseColorFactor']=[.032,.104,.22,1]
  if key=='audi' and i==2:r['roughnessFactor']=.22
@@ -163,6 +181,7 @@ for i,m in enumerate(mats):
 groups=defaultdict(list)
 wheelMat={'rtr':[18,19],'jesko':[20,21],'urus':[19,20],'u9':[0,1,2,16],'ghost':[0,14,64],'raptor':[15,16,17,18],'scania':[15,84],'may':[6,7,8,24,25,26],'lucid':[16,17,18],'tesla':[0,4,5],'audi':[12]}
 steerRx=re.compile('steeringwheel_(?!bottom)|steering-wheel|_steer/|movsteer_|geo_steer|steeringwheelspindle|steeringwheel_lp',re.I)
+integrated=dict(u9=(20,21),rtr=(0,2,10),jesko=(4,6,14),may=(34,),urus=(0,2,10,14))
 for idx,(name,m,pos,n,uv,c,faces) in enumerate(parts):
  if key=='tesla' and idx==16:continue
  if key=='scania' and idx==59:continue
@@ -177,7 +196,7 @@ for idx,(name,m,pos,n,uv,c,faces) in enumerate(parts):
   straighten=np.array([[C,0,-S],[0,1,0],[S,0,C]])
   p=(p-x0)@straighten+x0;n=n@straighten
   centers[0 if x0[0]<0 else 1]=x0
- keepUV='baseColorTexture' in mats[m]['pbrMetallicRoughness']
+ keepUV='baseColorTexture' in mats[m]['pbrMetallicRoughness'] or 'emissiveTexture' in mats[m]
  if not keepUV:uv=None
  if c is not None:
   c=c.astype(float)
@@ -192,15 +211,30 @@ for idx,(name,m,pos,n,uv,c,faces) in enumerate(parts):
   groups[part,m,2 if uv is not None else 0,0 if c is None else c.shape[1]].append((local,n[take],None if uv is None else uv[take],None if c is None else c[take],ind.reshape(-1,3)))
  if steerRx.search(name) or (key=='lin' and 68<=idx<=73):
   add(len(centers)+1,faces);continue
- if key in ['rtr','urus','u9','may','jesko']:
-  # These exports have an integrated steering wheel. Work in the local
-  # column plane so rim, stitching and spokes rotate together.
-  center=p[faces].mean(1)-pivot
-  depth=center@axis
-  radial=np.linalg.norm(center-depth[:,None]*axis,axis=1)
-  limit=.179 if key in ['jesko','u9'] else .201
-  helmed=(depth>-.073)&(depth<.046)&(radial<limit)
-  if np.any(helmed):add(5,faces[helmed]);faces=faces[~helmed]
+ # The rim, switches and instrument panel can share one primitive. Join
+ # positions across UV seams before classifying complete connected parts.
+ # Cutting a wheel at a radius leaves pieces of it suspended in mid-air.
+ if idx in integrated.get(key,()):
+  from scipy.sparse import coo_matrix
+  from scipy.sparse.csgraph import connected_components
+  coords,ix=np.unique(p.round(5),axis=0,return_inverse=True)
+  a,b,d=ix.ravel()[faces].T
+  links=coo_matrix((np.ones(len(a)*2),(np.r_[a,b],np.r_[b,d])),shape=(len(coords),len(coords)))
+  nc,labels=connected_components(links,directed=False)
+  component=labels[a]
+  # Keep indicator stalks, clocks and the mounting column on the dash.
+  if key=='u9':
+   moving=np.isin(component,[12,16,19,20,21,23,25,27,28,29] if idx==21 else [41,44])
+   assert moving.sum()==(2462 if idx==21 else 16), 'The U9 wheel topology changed'
+  else:
+   limits=np.full((nc,2,3),np.inf)
+   np.minimum.at(limits[:,0],labels,coords)
+   np.minimum.at(limits[:,1],labels,-coords)
+   center=(limits[:,0]-limits[:,1])*.5-pivot
+   depth=center@axis
+   radial=np.linalg.norm(center-depth[:,None]*axis,axis=1)
+   moving=((depth>-.066)&(depth<.046)&(radial<.209))[component]
+  if np.any(moving):add(5,faces[moving]);faces=faces[~moving]
   if not len(faces):continue
  mid=(p.min(0)+p.max(0))*.5
  near=np.argmin(np.linalg.norm(centers-mid,axis=1))
@@ -229,10 +263,8 @@ def put(data):
  off=len(blob);blob.extend(data);blob.extend(bytes(-len(blob)%4))
  return [off,len(data)]
 textures=[];reindex={}
-for m in mats:
- r=m['pbrMetallicRoughness']
- if 'baseColorTexture' not in r:continue
- source=asset['textures'][r['baseColorTexture']['index']]['source']
+def package_texture(slot):
+ source=asset['textures'][slot['index']]['source']
  if source not in reindex:
   img=Image.open(io.BytesIO(archive.read(unquote(asset['images'][source]['uri']))))
   limit=1024 if len(asset['images'])<45 else 768
@@ -240,7 +272,16 @@ for m in mats:
   out=io.BytesIO();img.save(out,'WEBP',quality=89,method=3)
   reindex[source]=len(textures)
   textures.append(put(out.getvalue()))
- r['baseColorTexture']['index']=reindex[source]
+ return reindex[source]
+for m in mats:
+ r=m['pbrMetallicRoughness']
+ if 'baseColorTexture' in r:r['baseColorTexture']['index']=package_texture(r['baseColorTexture'])
+ # Emission is gated by texture on the factory displays. Never apply a
+ # full-strength white multiplier to an unmapped control panel.
+ glow=m.get('emissiveTexture')
+ if glow is not None and not glow.get('texCoord',0):
+  m['glowMap']=package_texture(glow)
+
 entries=[];counts=[0]*(2+len(centers))
 mesh=len(blob)
 unit=4000 if key=='scania' else 10000

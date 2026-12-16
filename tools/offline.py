@@ -13,9 +13,12 @@ const roadPack=(function(){
  window.SunDriveData=(path,body)=>{
   const request=pending.get(path)
   if(!request)return
-  const src=atob(body),b=new Uint8Array(src.length)
-  for(let i=0;i<b.length;i++)b[i]=src.charCodeAt(i)
-  request.resolve(b)
+  try{
+   if(typeof Uint8Array.fromBase64==='function')return request.resolve(Uint8Array.fromBase64(body))
+   const src=atob(body),b=new Uint8Array(src.length)
+   for(let i=0;i<b.length;i++)b[i]=src.charCodeAt(i)
+   request.resolve(b)
+  }catch{request.reject()}
  }
  return async path=>{
   if(!pending.has(path)){
@@ -37,14 +40,14 @@ const roadPack=(function(){
  }
 })()
 """
-assert index.count('await fetch(')==5
+assert all("await fetch('" + folder + '/' in index for folder in ('audio','coach','aircraft','vehicles')), 'Unexpected asset loader'
 index=index.replace('await fetch(','await roadPack(').replace('<script>','<script>'+shim+';\n',1)
 index=index.replace("if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})",'')
 for f in sorted(dist.rglob('*')):
  if not f.is_file() or f.name in ['index.html','sw.js','_headers','_redirects']:continue
  target=out/f.relative_to(dist)
  target.parent.mkdir(parents=True,exist_ok=True)
- if f.suffix in ['.sdc','.sfx','.bin']:
+ if f.suffix in ['.sdc','.sfx','.bin','.uv']:
   b=base64.b64encode(f.read_bytes()).decode()
   target.with_suffix(f.suffix+'.js').write_text('SunDriveData('+json.dumps(f.relative_to(dist).as_posix())+',"'+b+'");')
  else:shutil.copy(f,target)

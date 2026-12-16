@@ -19,6 +19,21 @@ const designerList=[
  ['raptor','Ford','F-150 Raptor',4,2620,336,51,.43,['EcoBoost V6',6,712,6250,358,.71,.84,1.04,.46]],
  ['scania','Scania','Touring',4,16120,368,31,.0,['Coach diesel I6',6,548,2180,139,.33,.72,1.34,.0]]
 ].map(([key,make,name,base,mass,kw,limit,awd,sound])=>({key,make,name,base,mass,kw,limit,awd,sound}))
+// Eye offset in metres, downward gaze in radians and focal multiplier.
+// Each export supplies the driving position relative to the steering column.
+// Adjust the rig only on first load. The seat controls stay relative to it.
+function calibrateCockpit(rig){
+ const [dy,dz,angle=.134,focal=.76]=({
+  u9:[.011,-.003,.106,.806],cent:[-.065,-.129,.115,.872],
+  jesko:[-.058,-.103,.125,.837],chiron:[-.034,-.055],
+  rtr:[-.032,-.081],lin:[-.063,-.084],lucid:[-.026,-.049],
+  urus:[-.024,-.056],raptor:[-.028,-.045],p1:[-.035,-.05],
+  tesla:[0,0,.158],audi:[0,0,.158],scania:[-.126,-.016,.165,.678],
+  x7:[0,0,.144,.738],ghost:[0,0,.151,.73]
+ })[rig.key]||[0,0]
+ rig.eye.y+=dy;rig.eye.z+=dz
+ rig.gaze=angle;rig.focal=focal
+}
 const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},idle:null,request:0}
 const seatFields=['seatX','seatY','seatZ']
 const originalStatus=$('originalStatus')
@@ -76,34 +91,34 @@ function originalCar(rig,m){
  const hub=(wheels[1].center.x-wheels[0].center.x)/2
  const baseSpec=designerBases[m.base]
  const tall=m.base===1||m.base===4
- return {original:true,key:m.key,base:m.base,id:'designer-'+m.key,name:m.make+' '+m.name,make:m.make,group:'Designer',info:m.sound[0]+(m.awd?' · AWD':' · RWD'),beam:hub,coldGas,
+ const car={original:true,key:m.key,base:m.base,id:'designer-'+m.key,name:m.make+' '+m.name,make:m.make,group:'Designer',info:m.sound[0]+(m.awd?' · AWD':' · RWD'),beam:hub,coldGas,
   sound:m.sound,spec:{...baseSpec,wb,radius,hub,len:rig.length*.5,width:bus?1.23:hub+.15,mass:m.mass,power:m.kw*1000,limit:m.limit,
    drive:bus?46800:coldGas?27600:clamp(m.kw*22+7130,9800,m.mass*14),awd:m.awd,ev:!m.sound[1],coldGas,
    mu:bus?.84:m.key==='urus'?1.13:m.key==='lucid'?1.19:baseSpec.mu,
    height:bus?1.04:tall?Math.min(.85,rig.height*.385):Math.max(.34,rig.height*.32),
    ...(bus?{front:.39,rate:15,lock:.65,drag:2.74}:null)},bounds:{roof:rig.height}}
+ return typeof fitPerformance==='function'?fitPerformance(car):car
 }
 function paintDesigner(color,matte,save=true){
  const rig=localDriver.rig
  if(!rig)return
  window.OriginalDriver.paint(rig,color,matte)
  localDriver.color=color;localDriver.matte=matte
- $('designRGB').value=color||'#b5c3d3'
- $('designMatte').setAttribute('aria-pressed',String(!!matte&&!!color))
- $('designOriginal').setAttribute('aria-pressed',String(!color))
+ $('designMatte').setAttribute('aria-pressed',String(matte))
+ $('designSatin').setAttribute('aria-pressed',String(!matte))
  for(const b of $('designSwatches').children)b.setAttribute('aria-pressed',String(color===b.dataset.shade))
  if(save)try{localStorage.setItem('sundrive.finish.'+rig.key,JSON.stringify([color,matte]))}catch{}
  dirty=true
 }
-for(const [name,val] of Object.entries({Obsidian:'#14171c',Pearl:'#ebedee',Steel:'#7d8792',Pacific:'#205aba',Lagoon:'#068d86',Carmine:'#c61027',Saffron:'#ff8f1b',Violet:'#68448e'})){
- const b=document.createElement('button')
+const designerPaint={x7:2,tesla:4,lucid:1,u9:3,jesko:2,p1:3,cent:0,chiron:1,rtr:4,audi:3,may:0,ghost:2,lin:1,urus:0,raptor:3,scania:2}
+for(const [name,shade] of Object.entries(roadPaints)){
+ const b=document.createElement('button'),val=rgbLabel(shade)
  b.title=name;b.setAttribute('aria-label',name);b.dataset.shade=val;b.style.setProperty('--shade',val)
  b.onclick=()=>paintDesigner(val,localDriver.matte)
  $('designSwatches').append(b)
 }
-$('designRGB').oninput=e=>paintDesigner(e.target.value,localDriver.matte)
-$('designOriginal').onclick=()=>paintDesigner(null,false)
-$('designMatte').onclick=()=>paintDesigner(localDriver.color||$('designRGB').value,!localDriver.matte)
+$('designSatin').onclick=()=>paintDesigner(localDriver.color,false)
+$('designMatte').onclick=()=>paintDesigner(localDriver.color,true)
 for(const [i,m] of designerList.entries()){
  const b=document.createElement('button')
  b.dataset.model=m.key
@@ -149,6 +164,7 @@ async function loadCabin(m,b){
    if(!live())return
    api=data[0]
    rig=await api.load(data[1])
+   calibrateCockpit(rig)
    if(!live()||!allowLocal())return
    if(!localDriver.renderer){
     try{localDriver.renderer=api.create()}catch{throw Error('Designer cars need WebGL 2 and graphics acceleration.')}
@@ -163,7 +179,8 @@ async function loadCabin(m,b){
    adjustSeat(false)
    let finish
    try{finish=JSON.parse(localStorage.getItem('sundrive.finish.'+m.key))}catch{}
-   paintDesigner(/^#[0-9a-f]{6}$/i.test(finish?.[0])?finish[0]:null,!!finish?.[1],false)
+   const shade=/^#[0-9a-f]{6}$/i.test(finish?.[0])?legalShade(parseInt(finish[0].slice(1),16)):bodyPalette[designerPaint[m.key]]
+   paintDesigner(rgbLabel(shade),!!finish?.[1],false)
   }
   localSelection();selectView(0);selectAngle(4)
   garageAngle=2.44;garageTilt=.084

@@ -357,7 +357,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    if(!near(p.x,p.z,138))continue
    const u=way.sample(d-2),b=way.sample(d+2)
    const turn=Math.atan2(dir*(b.x-u.x),dir*(b.z-u.z))
-   carAt(p.x,p.z,turn,k%8,clock*v,false,true)
+   carAt(p.x,p.z,turn,k%8,clock*v,false,true,500+i*50+k,v)
   }
  }
  function parkway(X,i){
@@ -953,8 +953,8 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    const d=n%2?1:-1,travel=(n*3769+clock*(d===1?11:10.7))%3560
    const u=X+d*(travel-1780),v=Z+465-d*5.9
    if(E.size()>=cap||!near(u,v,141))continue
-   carAt(u,v,d*PI/2,n%8,travel)
-   if(n%4===1)box(u,H+1.58,v,.67,.23,.42,0xffc531,solid)
+   const visible=carAt(u,v,d*PI/2,n%8,travel,false,false,800+i*50+n,d===1?11:10.7)
+   if(visible&&n%4===1)box(u,H+1.58,v,.67,.23,.42,0xffc531,solid)
   }
   const local=round((x-X)/480)
   const school=X+(i?2010:-2010)

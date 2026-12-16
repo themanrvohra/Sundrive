@@ -401,6 +401,7 @@ for(const [source,id,base,suffix,paint,wing] of [
   spec:{...c.spec,power:Math.round(c.spec.power*1.16),drive:c.spec.drive*1.12,mass:c.spec.mass-65,mu:1.28,limit:c.spec.limit+6}})
 }
 for(const car of collection){
+ if(typeof fitPerformance==='function')fitPerformance(car)
  car.mounts=modelFittings[car.source||car.id]
  car.beam=car.mounts[6]
  car.group=bodyCategory(car)
@@ -458,39 +459,41 @@ if(typeof garageVoices!=='undefined')Object.assign(garageVoices,{
 })
 const defaults='nine11 urus-2019 elva-2021 lanzador-2023 m5 m2 f430 lanzador-r f40 urus-2025 estoque-2008 m4 revuelto aventador huracan taycan'.split(' ').map(id=>collection.find(c=>c.id===id))
 for(const [i,c] of defaults.entries())Object.assign(models[i],c.spec,{name:c.name})
-let finishMode=0,secondaryPaint=-1,exteriorTrim=-1,ceramicPaint=-1,restyling=false
+let finishMode=1,secondaryPaint=-1,exteriorTrim=-1,ceramicPaint=-1,restyling=false
 function coatSetup(){
  const roof=edition?.bounds?.roof||1.35
  const edge=secondaryPaint<0||!edition?100:roof*.674
  return [(secondaryPaint>>16&255)/255,(secondaryPaint>>8&255)/255,(secondaryPaint&255)/255,edge]
 }
 function setCoat(){
- E.setFinish(edition?finishMode:0)
+ E.setFinish(finishMode)
  E.accent(...coatSetup())
 }
+// Pre-v30 catalog and bookmark indices keep their closest available shade.
+const oldSwatch=[4,4,1,3,2,0,1,3,4,3,0,3,0,0,4,0,1,3,3,3,1,1,2,3]
 const rgbLabel=c=>'#'+c.toString(16).padStart(6,'0')
 function chooseFinish(i){
- finishMode=i;dirty=true
- for(const [j,b] of [...$('finish').children].entries())b.setAttribute('aria-pressed',String(i===j))
- $('colors').style.opacity=i===3?'.4':'1'
- $('shadeName').textContent=i===3?'Vanta black':([...$('colors').children].find(v=>v.rgb===paint)?.title||rgbLabel(paint).toUpperCase())
- $('rgbBody').value=rgbLabel(paint)
+ finishMode=i===2||i===3?2:1;dirty=true
+ for(const [j,b] of [...$('finish').children].entries())b.setAttribute('aria-pressed',String(finishMode===j+1))
+ $('shadeName').textContent=[...$('colors').children].find(v=>v.rgb===paint)?.title||'Silver'
  rememberPaint()
 }
 function rememberPaint(){
- if(!edition||restyling)return
+ if(!edition||edition.original||restyling)return
  try{localStorage.setItem('sundrive.style.'+edition.id,JSON.stringify([paint,finishMode,secondaryPaint,exteriorTrim,ceramicPaint,alloy,upholstery,glassShade]))}catch{}
 }
 function paintChoice(n){
- paint=n
- for(const b of $('colors').children)b.classList.toggle('active',b.rgb===n)
+ paint=legalShade(n)
+ for(const b of $('colors').children){
+  b.classList.toggle('active',b.rgb===paint)
+  b.setAttribute('aria-pressed',String(b.rgb===paint))
+ }
  chooseFinish(finishMode===3?2:finishMode)
 }
 function showExtras(){
  for(const [i,id] of ['duo','trim','clamps'].entries()){
   const value=[secondaryPaint,exteriorTrim,ceramicPaint][i]
-  $(id+'Picker').value=rgbLabel(value<0?[0x151921,0x43464d,0xd33224][i]:value)
-  $(id+'Flag').checked=value>=0
+  $(id+'Picker').value=String(value)
  }
 }
 function applyStyle(c){
@@ -500,11 +503,12 @@ function applyStyle(c){
  const v=(i,def,m=0xffffff)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=m?saved[i]:def
  restyling=true
  try{
-  secondaryPaint=v(2,-1);exteriorTrim=v(3,-1);ceramicPaint=v(4,-1)
+  const accent=i=>v(i,-1)<0?-1:legalShade(v(i,0))
+  secondaryPaint=accent(2);exteriorTrim=accent(3);ceramicPaint=accent(4)
   selectAlloy(v(5,0,3));selectLeather(v(6,0,4));selectTint(v(7,1,2))
   showExtras()
-  paintChoice(v(0,$('colors').children[c.paint]?.rgb??0xb5b8bc))
-  chooseFinish(v(1,c.wing?4:0,8))
+  paintChoice(v(0,bodyPalette[oldSwatch[c.paint]??3]))
+  chooseFinish(v(1,c.wing?2:1,8))
  }finally{restyling=false}
  rememberPaint()
 }
@@ -596,6 +600,12 @@ function syncEdition(){
  const status=$('editionStatus')
  for(const c of collection)c.button?.setAttribute('aria-pressed',String(c===edition))
  status.textContent=edition?edition.name+'   /   '+edition.info+'   /   '+Math.round(models[vehicle].power/745.7)+' hp   /   '+models[vehicle].mass+' kg':Dispatch.state.edition?'Loading '+models[vehicle].name+'…':'Select a model to load it.'
+ if(edition?.performance){
+  const line=document.createElement('span')
+  line.style.cssText='display:block;color:#ffd38a;font-variant-numeric:tabular-nums'
+  line.textContent=garageNumbers(edition)
+  status.append(line)
+ }
 }
 async function selectEdition(c,restore=false){
  const id=++editionRequest,s=Dispatch.state

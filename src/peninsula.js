@@ -1072,7 +1072,7 @@ const Peninsula=(()=>{
   while(k<config.count-1&&q>c.pole/skill(k,config.count)/wetFactor())k++
   return k+1
  }
- const teamPaint=[0xd13b27,0x2355af,0x00a89a,0xf5a91d,0xefeddd,0x53255e,0xc4d741,0x202846,0xb5c4cd,0x4a9b4e]
+ const teamPaint=[4,1,3,0,2,4,2,1,3,0].map(i=>bodyPalette[i])
  function launch(kind){
   const D=Dispatch
   if(D.busy||D.onIsland)return flash('Finish current trips and return to Pacifica')

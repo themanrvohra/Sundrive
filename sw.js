@@ -1,5 +1,5 @@
 // A network-first shell. Never cache authentication redirects or outside pages.
-const cacheName='sundrive-designer-v29'
+const cacheName='sundrive-flight-v30.1'
 const root=new URL('./',self.location.href)
 const assets=['','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','favicon.ico','favicon.svg'].map(p=>new URL(p,root).href)
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
@@ -17,20 +17,38 @@ async function valid(r){
  }
  if(r.url.endsWith('.sdc')){const bytes=new Uint8Array(await r.clone().arrayBuffer());return bytes.length>100000&&bytes[0]===31&&bytes[1]===139}
  if(r.url.endsWith('/coach/driver.js'))return (r.headers.get('Content-Type')||'').includes('javascript')
+ if(r.url.endsWith('.uv')){
+  // Stream the texture pack into Cache Storage without allocating a second
+  // full-size ArrayBuffer. The aircraft decoder checks the header and lengths.
+  return r.status===200&&!(r.headers.get('Content-Type')||'').includes('html')
+ }
  if(r.url.endsWith('.bin'))return (await r.clone().arrayBuffer()).byteLength>20000&&!(r.headers.get('Content-Type')||'').includes('html')
  if(!assets.slice(0,2).includes(r.url))return /image|json|manifest/.test(r.headers.get('Content-Type')||'')
  return (await r.clone().text()).includes('<title>Sundrive — Coast to Coast</title>')
 }
 self.addEventListener('fetch',e=>{
- const model=e.request.url.startsWith(new URL('coach/',root).href)||['vehicles/','aircraft/'].some(path=>e.request.url.startsWith(new URL(path,root).href))&&e.request.url.endsWith('.bin')||
+ const model=e.request.url.startsWith(new URL('coach/',root).href)||['vehicles/','aircraft/'].some(path=>e.request.url.startsWith(new URL(path,root).href))&&/\.(bin|uv|webp)$/.test(e.request.url)||
   e.request.url.startsWith(new URL('audio/',root).href)&&e.request.url.endsWith('.sfx')
  if(e.request.method!=='GET'||(!model&&!assets.includes(e.request.url)))return
- e.respondWith((async()=>{
+ const download=(async()=>{
+  const refresh=e.request.cache==='reload'||e.request.cache==='no-store'
+  let cache
+  try{cache=await caches.open(cacheName)}catch{}
+  if(model&&!refresh&&cache){
+   const hit=await cache.match(e.request).catch(()=>null)
+   if(hit)return {response:hit}
+  }
   try{
-   if(model){const hit=await caches.match(e.request);if(hit)return hit}
-   const r=await fetch(e.request)
-   if(await valid(r))try{await (await caches.open(cacheName)).put(e.request,r.clone())}catch{}
-   return r
-  }catch{return await caches.match(e.request)||Response.error()}
- })())
+   const request=model?e.request:new Request(e.request,{cache:'no-cache'})
+   const response=await fetch(request)
+   const save=cache&&await valid(response)&&e.request.cache!=='no-store'
+   const write=save?cache.put(e.request,response.clone()).catch(()=>{}):null
+   return {response,write}
+  }catch{
+   const fallback=!refresh&&cache&&await cache.match(e.request).catch(()=>null)
+   return {response:fallback||Response.error()}
+  }
+ })()
+ e.respondWith(download.then(result=>result.response))
+ e.waitUntil(download.then(result=>result.write))
 })

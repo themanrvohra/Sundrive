@@ -181,12 +181,12 @@ inline V cross3(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x
 // A smooth pressure field in the frame of the clipped contact patch. The
 // shared vertex position determines displacement on paint, trim, lights
 // and window seals alike. This makes seams independent of tessellation.
-inline Vertex crush(Vertex v,int mat,bool backing){
+inline Vertex crush(Vertex v,int mat,bool backing,const Dent *field=dents,int size=nDent){
  if(mat&4194304)return v;
  V p=v.p,delta={},A={},B={},C={};
  float sum=0;V scaleGrad={};
- for(int j=0;j<nDent;j++){
-  const auto &d=dents[j];
+ for(int j=0;j<size;j++){
+  const auto &d=field[j];
   const float u=p.x-d.a,z=p.z-d.b;
   const float deep=(u*d.x+z*d.z)*d.reach;
   const float tang=u*d.z-z*d.x;
@@ -278,8 +278,17 @@ extern "C" void pose(int first,float x,float y,float z,float s,float c){
 // the garage models in the fixed triangle arena at the same time.
 static unsigned char streetData[160000];
 static Vertex streetVertices[10000];
+// Reuse a scratch field per vehicle. The player's deformation and light
+// masks are independent, even if the two cars share a garage model.
+static Dent streetDents[4];
+extern "C" void motorDent(int index,float hx,float hz,float dx,float dz,float power,float patch){
+ if(index<0||index>=4)return;
+ streetDents[index]={hx,hz,dx,dz,power,1.f/(.63f+.48f*power),absf(dz)<.65f?.18f:.45f,1.f/(.42f+.68f*power),patch};
+}
 extern "C" unsigned char *streetSlot(){return streetData;}
-extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce){
+extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce,
+ int matte,int hitCount){
+ if(hitCount<0||hitCount>4)return;
  auto word=[](int k){return int(streetData[k])+(int(streetData[k+1])<<8);};
  int n=word(0),f=word(2),ix=4+9*n,material=ix+6*f;
  if(n>10000||4+9*n+7*f!=bytes||bytes>160000||count+f>=2010000)return;
@@ -289,15 +298,17 @@ extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB
   int k=4+i*6,l=4+6*n+3*i;
   float u=short(word(k))*.00025f,v=short(word(k+2))*.00025f,d=short(word(k+4))*.00025f;
   const auto *normal=(const signed char*)(streetData+l);
-  streetVertices[i]={{x+c*u+s*d,v+bounce,z+c*d-s*u},
-   {(c*normal[0]+s*normal[2])/126.f,normal[1]/126.f,(c*normal[2]-s*normal[0])/126.f}};
+  Vertex pt={{u,v,d},{normal[0]/126.f,normal[1]/126.f,normal[2]/126.f}};
+  if(hitCount)pt=crush(pt,4096,false,streetDents,hitCount);
+  const V &p=pt.p,&r=pt.t;
+  streetVertices[i]={{x+c*p.x+s*p.z,p.y+bounce,z+c*p.z-s*p.x},{c*r.x+s*r.z,r.y,c*r.z-s*r.x}};
  }
  for(int i=0;i<f;i++,ix+=6){
   int a=word(ix),b=word(ix+2),d=word(ix+4),m=streetData[material+i];
   if(a>=n||b>=n||d>=n)continue;
   Tri &t=tris[count++];t.a=streetVertices[a];t.b=streetVertices[b];t.c=streetVertices[d];
   if(m<10){
-   t.mat=m==0?(4096|512):m==1?(4096|8192|512):(4096|65536);
+   t.mat=m==0?(4096|512|(matte?32:0)):m==1?(4096|8192|512):(4096|65536);
    t.tint=tone[m<6?m:2];
   }else{
    bool flash=short(word(4+a*6))*indicator>0;
@@ -811,7 +822,8 @@ inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
  interior.y*=business?.98f:.93f+.07f*temp;
  interior.z*=business?1.05f-.1f*temp:.77f+.25f*temp;
  if(absf(u-.5f)<.009f||absf(v-.218f)<.009f)interior={19,24,31};
- float reflection=.19f+.42f*sq(1-h)+.18f*sat(depth*.006f);
+ if(!airport)warm*=business?.83f:.77f;
+ float reflection=lo(.94f,(airport?.19f:business?.28f:.33f)+.42f*sq(1-h)+.18f*sat(depth*.006f));
  return mix(interior*warm,c,reflection);
 }
 // Local light texture shared by both renderers. One texel per 33 cm.
@@ -960,25 +972,26 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   V coat=V{.17f,.18f,.21f}+base*.00175f;
   float glint=sat((refl.x+refl.y+refl.z-309.f)*.002f);
   V finish=base*hi(.11f,strength)+refl*coat*(.77f+fr)+refl*(.24f*glint+.27f*fr+waterLoad*.09f*sat(n.y))+spec;
-  if(bodyFinish && !(mat&(512|16384))){
+  const int coatMode=(mat&512)?((mat&32)?2:1):((mat&16384)?0:bodyFinish);
+  if(coatMode){
    float wetCoat=waterLoad*.1f*sat(n.y);
-   if(bodyFinish==3)finish=V{2,3,4}*(.66f+lit)+refl*(.012f+.049f*fr+wetCoat);
-   else if(bodyFinish==4){
+   if(coatMode==3)finish=V{2,3,4}*(.66f+lit)+refl*(.012f+.049f*fr+wetCoat);
+   else if(coatMode==4){
     float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
     float u=(x+z)*76,v=(1.4f*(p.y-car.y-bodyRoll*x-bodyPitch*z)+x-z)*76;
     int parity=int(__builtin_floorf(u)+__builtin_floorf(v))&3;
     float thread=parity<2?u:v;
     float fiber=(.5f-absf(thread-__builtin_floorf(thread)-.5f))*sat(1.35f-.023f*ray.dot(ray));
     finish=(V{14,16,19}+base*.048f)*(.87f+fiber*1.42f+lit*.31f)+refl*(.126f+.41f*fr+wetCoat)+spec*.34f;
-   }else if(bodyFinish==5)finish=finish*.94f+refl*.125f+spec*.22f;
-   else if(bodyFinish==6)finish=finish+mix(V{35,20,5},V{10,35,62},__builtin_sqrtf(fr))*(.46f+.54f*lit);
-   else if(bodyFinish==7){
+   }else if(coatMode==5)finish=finish*.94f+refl*.125f+spec*.22f;
+   else if(coatMode==6)finish=finish+mix(V{35,20,5},V{10,35,62},__builtin_sqrtf(fr))*(.46f+.54f*lit);
+   else if(coatMode==7){
     float x=(p.x-car.x)*ca-(p.z-car.z)*sa,z=(p.x-car.x)*sa+(p.z-car.z)*ca;
     float h=__builtin_floorf((x+.38f*(p.y-car.y))*241.f)*.3387f+__builtin_floorf((z-.63f*(p.y-car.y))*97.f)*.719f,chip=h-__builtin_floorf(h);
     finish=V{22,24,30}*(.49f+chip*chip+lit*.8f)+refl*(.103f+.37f*fr+.097f*chip)+spec*.6f;
-   }else if(bodyFinish==8)finish=refl*(.91f+.16f*fr)+base*.058f+spec*.86f;
+   }else if(coatMode==8)finish=refl*(.91f+.16f*fr)+base*.058f+spec*.86f;
    else{
-    float sheen=bodyFinish==1?.23f:.052f;
+    float sheen=coatMode==1?.23f:.052f;
     finish=base*hi(.12f,strength*1.12f)+refl*(sheen*(.43f+fr)+wetCoat)+V{9,9,9}*fr+spec*sheen;
    }
   }

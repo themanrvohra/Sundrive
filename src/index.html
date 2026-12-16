@@ -363,7 +363,14 @@ body.analog #stick~button{display:none}
 #atlas{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;min-width:0;margin:0;touch-action:none;-webkit-touch-callout:none}
 #mapScale{position:absolute;bottom:9px;left:11px;text-align:center;font:600 11px Inter,sans-serif;border:solid #fff;border-width:0 1.5px 2px;padding:0 0 3px;pointer-events:none;text-shadow:0 1px 3px #000}
 #mapNorth{position:absolute;top:10px;right:10px;border-radius:50%;background:#101925ce;width:32px;height:32px;display:grid;place-items:center;font-size:12px;font-weight:bold;pointer-events:none}
-#mapActions{grid-area:actions;display:grid;grid-template-columns:1fr 1fr 1.35fr}
+#mapActions{grid-area:actions;display:grid;grid-template-columns:repeat(4,1fr)}
+#gpsPane #autoDrive,#pilotState{background:#8be5d5;color:#062938;font-weight:750;border:1px solid #cafbf9}
+#pilotState{position:absolute;z-index:3;left:50%;top:calc(var(--pad) + 58px);transform:translateX(-50%);border-radius:22px;padding:10px 16px;font-size:13px;white-space:nowrap;cursor:pointer}
+body:is(.hub,.inspect,.pilot,.clean) #pilotState{display:none}
+#pilotState:not([hidden])~#flash{top:max(16%,calc(var(--pad) + 106px),calc(env(safe-area-inset-top) + 106px));width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+@media(max-width:490px){#gpsPane #mapActions{grid-template-columns:1fr 1fr}}
+@media(max-width:360px){#pilotState:not([hidden])~#directions{gap:7px;padding:7px;font-size:11px}}
+@media(max-width:705px){#pilotState{left:auto;right:12px;transform:none;top:calc(max(9px,env(safe-area-inset-top)) + 54px);padding:9px 12px;min-height:42px;font-size:12px}}
 #gpsPane #drive{background:#ffb64b;color:#1d1820;font-weight:bold;border-color:#ffcb78}
 #gpsPane .wide button:disabled{opacity:.45}
 @media(pointer:coarse),(max-width:705px),(max-height:550px){
@@ -379,7 +386,7 @@ body.analog #stick~button{display:none}
  #gpsPane .wide button{font-size:12px}
  #gpsPane #zoom{grid-template-columns:1fr 1fr 46px 46px}
  #gpsPane #zoom button{height:44px}
- #mapActions{grid-template-columns:1fr 1fr 1.23fr}
+ #mapActions{grid-template-columns:repeat(4,1fr)}
  #pausePane .panel{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
  #pages{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  .brand{top:max(9px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));pointer-events:none}
@@ -433,7 +440,7 @@ body.analog #stick~button{display:none}
  #mapHelp{font-size:12px}
  #gpsPane #zoom{grid-template-columns:1fr 1fr 41px 41px;gap:4px}
  #mapActions{grid-template-columns:1fr 1fr}
- #mapActions #drive{grid-column:1/-1}
+ #mapActions #drive{grid-column:auto}
  #gpsPane .wide button{padding:0 2px}
  #area{display:none}
  .brand strong{display:none}
@@ -483,11 +490,11 @@ body.analog #stick~button{display:none}
 #pausePane #originalDrive,#pausePane #originalTools button[aria-pressed=true]{background:#ffbf66;color:#1a202c}
 #pausePane #designSwatches button{min-width:0;width:100%;height:29px;border-radius:7px;border:1px solid #ffffff3d;background:var(--shade)}
 #pausePane #designSwatches button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
-#designSwatches {flex:1;display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+#designSwatches {flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .designPaint {display:flex;gap:9px;align-items:center;margin:14px 0}
 #pausePane #designSwatches button[aria-pressed=true]{background:var(--shade)}
 #designerCars[hidden],body:is(.clean,.inspect) #cabControls{display:none!important}
-#pausePane #localSuv #designRGB {flex:0 0 35px;min-width:0;max-width:35px;height:32px;width:35px;border:none;border-radius:6px;padding:0;background:#344356;cursor:pointer}
+#originalTools :is(#designSatin,#designMatte)[aria-pressed=true]{color:#101820;background:#ffbd67}
 #pausePane #bayTabs {display:grid;grid-template-columns:.8fr 1.22fr 1.31fr .91fr}
 #pausePane #bayTabs button {min-width:0;padding:0 2px;font-size:12px}
 #pausePane #bayTabs #designerTab:not(.active){color:#ffcf8a}
@@ -534,8 +541,8 @@ body.inspect #workBar{visibility:hidden}
  body.inspect.showroom #tabs button{height:34px}
  body.inspect.showroom #editions{max-height:188px}
 }
-#pages #colors{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}
-#pages #colors button{width:100%;height:auto;aspect-ratio:1;border-radius:50%}
+#pages #colors{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#pages #colors button{width:100%;height:37px;aspect-ratio:auto;border-radius:9px;border:1px solid #ffffff36;padding:0}
 #pages #finish button,#pages #makes button{padding:6px;font-size:12px;min-height:34px;height:auto}
 #pages #makes{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 #pages #makes button[aria-pressed=true],#pages #finish button[aria-pressed=true]{color:#191c23;background:#ffbd67}
@@ -563,7 +570,28 @@ body.localModel #backdrop,body.localModel #testLighting{display:none!important}
 body.localModel.driver #gear {display:none}
 body.localModel.driver #instruments {width:98px;height:40px}
 body.localModel.driver :is(#workBar,#service) {bottom:calc(58px + env(safe-area-inset-bottom));font-size:12px}
-@media(max-width:500px){body.localModel.driver #workBar{bottom:calc(31% + 45px)}}
+/* Keep the service prompt off the steering hub and clear of the pedals. */
+body.localModel.driver.working #service{display:none}
+body.localModel.driver.clean #workBar{visibility:hidden}
+@media(min-width:750px){
+ body.localModel.driver :is(#workBar,#service){left:auto;right:calc(var(--pad)*.83 + 109px);bottom:calc(var(--pad)*.64);transform:none;max-width:calc(50vw - 235px)}
+}
+@media(pointer:coarse) and (min-width:750px),(min-width:750px) and (max-height:550px){
+ body.localModel.driver :is(#workBar,#service){left:calc(max(17px,env(safe-area-inset-left)) + 166px);right:auto;bottom:max(18px,env(safe-area-inset-bottom));max-width:calc(50vw - 250px - max(17px,env(safe-area-inset-left)));padding:8px 10px}
+}
+@media(min-width:750px){
+ body.localModel.manualPad.driver :is(#workBar,#service){left:calc(max(17px,env(safe-area-inset-left)) + 166px);right:auto;bottom:max(18px,env(safe-area-inset-bottom));max-width:calc(50vw - 250px - max(17px,env(safe-area-inset-left)));padding:8px 10px}
+}
+@media(max-width:749px) and (min-height:551px){
+ body.localModel.driver #cabControls{bottom:31%}
+ body.localModel.driver :is(#workBar,#service){bottom:calc(31% + 45px)}
+}
+@media(max-width:365px) and (min-height:551px){
+ body.localModel.driver #cabControls{left:auto;right:14px;transform:none}
+}
+@media(min-width:750px) and (min-height:601px){
+ body.localModel.manualPad.driver #cabControls,body.localModel.analog.driver #cabControls{bottom:calc(121px + env(safe-area-inset-bottom))}
+}
 @media(max-width:490px){#localSuv .x7top{flex-wrap:wrap}#localSuv small{letter-spacing:.08em}}
 
 #modelNotes{color:#cad6dd;font-size:12px;line-height:1.6;margin:6px 0 16px}
@@ -606,10 +634,10 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
  body.showroom #pages :is(#leather,#finish,#alloy,#tint) button{padding:0;font-size:11px}
  body.showroom #pages .wide{gap:4px}
 }
-#pausePane #pages #finish,#extras{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-#extras{grid-template-columns:1fr 1fr;margin-top:14px}
-#extras label{display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:11px;font-size:12px;font-weight:650;color:#ececf2;background:#ffffff0c}
-#extras input[type=color]{background:none;border:0;width:38px;height:30px;padding:0;margin-left:auto;cursor:pointer}
+#pausePane #pages #finish,#extras{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#extras{grid-template-columns:1fr;margin-top:14px}
+#extras label{display:flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9px;font-size:12px;font-weight:650;color:#e3e8ef;background:#ffffff0b}
+#extras select{width:49%;margin-left:auto;font-size:13px;padding:7px 10px;background:#141e2d;border:1px solid #ffffff24;border-radius:7px;color:#f0f3fa}
 #extras input[type=checkbox]{accent-color:#ffbd67;margin:0}
 </style></head>
 <body>
@@ -638,10 +666,11 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div id="touch"><button data-control="b" id="touchBoost" hidden>Boost</button><button id="slide" aria-label="Handbrake" data-control=" ">Drift</button><div class="pad">
 <div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
 <div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
+<button id="pilotState" aria-label="Stop FSD and take control" title="Take manual control (Y)" hidden>FSD</button>
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
 <div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="globe">World ↗</button><button id="exitGPS" aria-label="Close GPS">✕</button></div>
 <div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
-<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="drive">Drive</button></div></section></div>
+<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="autoDrive" title="Follow GPS route (Y)">Start FSD</button><button id="drive">Drive</button></div></section></div>
 <div id="cabControls" hidden><button id="faceRear">Look back</button><button id="faceFront">Center</button></div>
 <div id="hubLabel"><small id="previewType">SUNDRIVE &nbsp; / &nbsp; GARAGE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
 <div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">
@@ -656,8 +685,8 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
  <p id="originalStatus" role="status"></p>
  <div id="originalTools" hidden>
   <div class="row wide"><button id="originalDrive">Drive</button><button id="originalOpen" hidden>Driver view</button></div>
-  <div class="designPaint"><div id="designSwatches"></div><input type="color" id="designRGB" aria-label="Custom Designer paint"></div>
-  <div class="row wide"><button id="designOriginal">Factory paint</button><button id="designMatte" aria-pressed="false">Matte</button></div>
+  <div class="designPaint"><div id="designSwatches"></div></div>
+  <div class="row wide"><button id="designSatin" aria-pressed="true">Satin</button><button id="designMatte" aria-pressed="false">Matte</button></div>
   <details id="eyePanel"><summary>Seat position</summary>
     <label>Left / right <input id="seatX" type="range" min="-40" max="40" value="0"></label>
     <label>Height <input id="seatY" type="range" min="-23" max="23" value="0"></label>
@@ -861,18 +890,17 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div class="row wide" id="garage" style="display:none"></div><p id="spec"></p>
 <p id="launchInfo" hidden>Gas boost · Hold accelerate from rest for a 0–60 mph launch in 0.6 s.</p>
 <div id="styleTools" hidden>
-<h2>Body finish</h2><div class="row wide" id="finish"><button aria-pressed="true">Gloss</button><button>Satin</button><button>Matte</button><button>Vanta</button><button>Carbon</button><button>Metallic</button><button>Pearl</button><button>Forged</button><button>Chrome</button></div>
+<h2>Body finish</h2><div class="row wide" id="finish"><button aria-pressed="true">Satin</button><button>Matte</button></div>
 <h2>Paint · <span id="shadeName"></span></h2><div class="row" id="colors"></div>
 <div id="extras">
-<label>Custom RGB<input type="color" id="rgbBody" aria-label="Custom body color" value="#357fc0"></label>
-<label><input type="checkbox" id="duoFlag">Two-tone<input type="color" id="duoPicker" aria-label="Upper body color"></label>
-<label><input type="checkbox" id="trimFlag">Trim<input type="color" id="trimPicker" aria-label="Exterior trim color"></label>
-<label><input type="checkbox" id="clampsFlag">Calipers<input type="color" id="clampsPicker" aria-label="Brake caliper color"></label>
+<label>Upper body<select id="duoPicker" aria-label="Upper body color"></select></label>
+<label>Trim<select id="trimPicker" aria-label="Exterior trim color"></select></label>
+<label>Calipers<select id="clampsPicker" aria-label="Brake caliper color"></select></label>
 </div>
 <h2>Window tint</h2><div class="row wide" id="tint"><button>Clear glass</button><button>Smoke</button><button>Privacy</button></div>
 
 <h2>Upholstery</h2><div class="row wide" id="leather"><button>Stock</button><button>Onyx</button><button>Wine</button><button>Ivory</button><button>Tan</button></div>
-<h2>Wheel finish</h2><div class="row wide" id="alloy"><button>Silver</button><button>Black</button><button>Bronze</button><button>Chrome</button></div>
+<h2>Wheel finish</h2><div class="row wide" id="alloy"><button>Silver</button><button>Black</button><button>Dark blue</button><button>White</button></div>
 </div>
 </section>
 <section hidden><h2>Driving physics</h2>
@@ -949,7 +977,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button><button style="grid-column:1/-1">Tracking</button></div>
 <label class="setting">Field of view <output id="fovPct"></output></label><input aria-label="Field of view" id="fovAmt" type="range" min="80" max="125" step="5" value="100">
 <h2>Display</h2><div class="row wide" id="measure"><button>MPH</button><button>KM/H</button></div>
-<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
+<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Start or stop FSD<b>Y</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
 
 <details><summary>Controller</summary><p>Steer with the left stick. RT accelerates and LT brakes. A pulls the handbrake, B activates manual brake assist, Y changes camera and X repairs. Use the bumpers to shift. Press the menu button to pause.</p></details>
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
@@ -1060,12 +1088,14 @@ await loadStage('FINISHING MATERIALS',12)
 @approach.js
 @aircraft.js
 @lands.js
+@specs.js
 @collection.js
 @dispatch.js
 @links-cart.js
 @peninsula.js
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
+@pilot.js
 @game.js
 })().catch(err=>{document.getElementById('load').hidden=false;document.getElementById('phase').textContent=err.message
 const retry=document.getElementById('safeStart')

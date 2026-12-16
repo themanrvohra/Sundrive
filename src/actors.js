@@ -1,6 +1,17 @@
 let clock=0,rain=false,traffic=true,walkers=true,movers=[],people=[],fleet=[],localTraffic=[]
 const lights=axis=>{let t=(clock+axis*12)%24;return t<8.8?0:t<10.6?1:2}
-const carColors=[0x414955,0x993734,0x43819d,0xccc6bd,0xe6a323,0x29323d,0xc9cdcc,0x194244]
+// All playable cars and ambient traffic share these sRGB body paints.
+const roadPaints={'Black':0x16181d,'Dark blue':0x172f52,'White':0xebedee,'Silver':0x999fa7,'Red':0xae1924}
+const bodyPalette=Object.values(roadPaints)
+const carColors=[0,1,2,3,4,0,2,3].map(i=>bodyPalette[i])
+function legalShade(rgb){
+ if(bodyPalette.includes(rgb))return rgb
+ const r=rgb>>16&255,g=rgb>>8&255,b=rgb&255
+ if(r>g*1.48&&r>b*1.42&&r>70)return bodyPalette[4]
+ if(b>r*1.27&&b>g*1.10&&b>45)return bodyPalette[1]
+ const l=r*.24+g*.64+b*.12
+ return bodyPalette[l<78?0:l>203?2:3]
+}
 function makeTraffic(){
  trafficHardware()
  bakeRoadFleet()
@@ -45,6 +56,20 @@ function locate(b){
  b.x=b.axis?along:b.base+side;b.z=b.axis?b.base-side:along
  b.a=b.axis*PI*.5+(s<0?PI:0)-bend;b.dir=s;b.straight=u<b.length
 }
+// Resume driving at the point reached during a slide. Keep only the
+// lateral error for lane recovery so rear impacts cannot pull cars
+// backwards to the spot where the contact occurred.
+function resumeTraffic(b){
+ if(!Number.isFinite(b.p)||!b.trail&&!b.total)return
+ const X=b.x+b.ox,Z=b.z+b.oz,a=b.a+b.oa
+ const along=b.ox*sin(b.a)+b.oz*cos(b.a)
+ if(b.trail){b.p+=along*b.dir;trailCar(b)}
+ else{b.p=(b.p+along+b.total)%b.total;locate(b)}
+ b.ox=X-b.x;b.oz=Z-b.z;b.oa=Math.atan2(sin(a-b.a),cos(a-b.a))
+ const s=sin(b.a),c=cos(b.a)
+ b.v=max(0,b.vx*s+b.vz*c)
+ b.vx-=b.v*s;b.vz-=b.v*c
+}
 // Reuse a coarse grid. Only cars in adjacent cells can affect braking.
 const carsByCell=new Map()
 function clearSpawn(){
@@ -75,7 +100,7 @@ function passLane(b,dt,neighbors){
   for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++){
    for(let o=carsByCell.get(neighbors+i+j);o;o=o.behind){
     if(o===b||o.path!==b.path||o.dir!==b.dir)continue
-    check(o.x,o.z,o.v)
+    check(o.x+o.ox,o.z+o.oz,o.v)
     if(o.changing&&abs(o.p-b.p)<26)blocked=true
    }
   }
@@ -112,13 +137,13 @@ function animateTraffic(dt){
   id++
   if(!o.trail&&!o.stun&&(abs(o.x-x)>460||abs(o.z-z)>460))o.offShift=(id*137%347)>=share*347
   if(o.offShift){o.rolls??=[0,0,0,0];continue}
-  let k=128*floor(o.x/98)+floor(o.z/98)
+  let k=128*floor((o.x+o.ox)/98)+floor((o.z+o.oz)/98)
   o.behind=carsByCell.get(k);carsByCell.set(k,o)
  }
- for(let b of parkedCars)if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
+ for(let b of parkedCars)if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
  for(let b of movers){
   if(b.offShift)continue
-  if(b.stun||abs(b.ox)+abs(b.oz)>.0001)recoverTraffic(b,dt)
+  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
   if(b.stun>0){b.braking=true;continue}
   let prevX=b.x,prevZ=b.z,prevA=b.a
   if(b.trail){trailCar(b,dt);rollTraffic(b,prevX,prevZ,prevA,dt);continue}
@@ -157,7 +182,7 @@ function animateTraffic(dt){
   let base=128*floor(b.x/98)+floor(b.z/98)
   passLane(b,dt,base)
   for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++)for(let o=carsByCell.get(base+i+j);o;o=o.behind)if(o!==b){
-   if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,nose+(o.spec?.len??2.27)+1.16)
+   if(o.stun||cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x+o.ox,o.z+o.oz,nose+(o.spec?.len??2.27)+1.16)
   }
   b.braking=target+1<b.v||b.v<.4
   b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
@@ -644,34 +669,50 @@ async function closeTraffic(){
   fleet.forEach((car,j)=>car.fine=list[j])
  }catch{ /* The same donor and wheel rig remain available offline. */ }
 }
+// Keep exotics out of ordinary pools. Slides between LODs, advancing
+// a traffic light and turning the camera must never change a car's model.
 const streetMix=[
- [0,1,2,3,4,5,6,7,7,0,5,2,4,13,15,15,16,17,19,21,22,24,25,31,35,35,27],
+ [0,1,2,3,4,5,6,7,7,0,5,2,4,13,15,15,16,17,19,21,21,24,25,31,35,35,27],
  [2,3,6,7,8,2,1,3,5,6,0,2,15,17,18,21,23,26,27,28,29,30,31,35],
- [10,4,11,1,12,8,10,4,1,11,16,19,20,21,22,23,28,32,33,34],
+ [4,1,4,1,8,14,2,15,16,19,20,21,23,24,25,28,29],
  [3,8,9,5,6,9,8,2,9,14,13,2,17,18,26,27,29,30,30,35],
  [5,4,2,3,5,7,5,1,2,3,4,15,19,21,23,28,31],
- [11,12,13,14,0,1,16,22,24,25,32,33,34]
+ [11,12,13,14,0,1,16,22,24,25,32,33,34,10]
 ]
-
+const exoticIds=['huracan','f488','p1','chiron']
+// Keep the i8, 911, Urus and GT-R on the race grid. None of those cars
+// should consume the one supercar slot in a group of 50 commuters.
+const raceOnly=new Set([...exoticIds,'i8','nine11','urus-2019','gtr'])
+const regularPools=streetMix.slice(0,5).map(pool=>pool.filter(i=>!raceOnly.has(Object.keys(npcBodies)[i])))
+function streetHash(n){
+ let a=Math.imul(n^(n>>>16),0x45d9f3b)
+ a=Math.imul(a^(a>>>16),0x45d9f3b)
+ return (a^(a>>>16))>>>0
+}
 function streetVehicle(b,parked){
  if(b.donor)return b.donor
- const X=b.x,Z=b.z,seed=b.modelSeed??(parked?Math.round(241*X+17*Z):b.p!=null?Math.round(b.p*53)+17*b.color:b.color)
- const offset=typeof Transit==="undefined"?X-12146.72:X-Transit.U,east=offset>2100
- const district=b.rival||b.d!=null&&!parked?5:X>1680&&!east?4:east?(offset>4880?2:offset>3460?1:0):
+ const X=b.x,Z=b.z
+ const serial=b.serial??b.modelSeed??(parked?round(241*X+17*Z):b.p!=null?round(b.p*53)+17*b.color:b.color||0)
+ const hash=streetHash(serial+307)
+ const off=typeof Transit==='undefined'?X-12146.72:X-Transit.U
+ const district=X>1680&&off<=2100?4:off>2100?(off>4880?2:off>3460?1:0):
    Z>1150?3:Z>509&&abs(X)>550?2:Z>509?1:0
- const pool=streetMix[district]
- // Race entrants can carry an explicit spec. Ordinary traffic uses the
- // selected car's actual collision envelope, wheelbase and inertia.
- const rank=typeof b.rival==='number'?b.rival:0
- const model=b.donor=fleet[pool[abs(rank||seed||0)%pool.length]]
+ const pool=regularPools[district]
+ // A fixed slot in each consecutive fifty, independent of the frame
+ // rate, traffic density, or camera. Race opponents have their own grid.
+ const rare=((serial%50)+50)%50===17
+ const model=b.donor=b.rival?fleet[streetMix[5][Number(b.rival)%streetMix[5].length]]:
+   rare?fleet.find(m=>m.id===exoticIds[((floor(serial/50)%exoticIds.length)+exoticIds.length)%exoticIds.length]):fleet[pool[hash%pool.length]]
  b.spec??=model.spec
+ b.matte=(hash>>>11)%4===0
+ b.bodyColor=carColors[(hash>>>17)%carColors.length]
  return model
 }
 function showTraffic(b,far,parked){
  const a=b.a+(b.oa||0),A=sin(a),B=cos(a),X=b.x+(b.ox||0),Z=b.z+(b.oz||0)
  const car=streetVehicle(b,parked),range=(X-x)**2+(Z-z)**2
  const close=range<(low?23:ultra?63:46)**2&&E.size()<1705000
- const tint=b.rivalPaint??(parked?b.c:carColors[b.color%8])??0xcbcbd3
+ const tint=b.rivalPaint??b.bodyColor??carColors[b.color%8]??bodyPalette[3]
  const tick=b.indicator&&clock%.72<.36?b.indicator:0
  const dir=+!!(climate>=2||rain||interiorZone(X,Z))
  const fine=car.fine&&close&&range<(low?11:ultra?37:24)**2&&E.size()<1664000
@@ -680,7 +721,9 @@ function showTraffic(b,far,parked){
  if(E.size()+count+1400>1765000)return
  const bob=parked?0:clamp((b.v||0)*.00046,0,.012)*sin((X+Z)*.37)
  streetBytes.set(packet)
- E.motorBody(packet.length,X,Z,A,B,tint,+!!b.braking,tick,dir,bob)
+ const hits=b.crush?.length||0
+ for(let j=0;j<hits;j++)E.motorDent(j,...b.crush[j])
+ E.motorBody(packet.length,X,Z,A,B,tint,+!!b.braking,tick,dir,bob,+!!b.matte,hits)
  const rim=rollingRims[car.rim][close?0:1]
  const scale=car.radius/.338
  for(let i=0;i<4;i++){

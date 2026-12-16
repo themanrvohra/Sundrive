@@ -101,7 +101,9 @@ export async function load(compressed){
    depthWrite:def.alphaMode!=='BLEND',alphaTest:def.alphaMode==='MASK'?(def.alphaCutoff??.5):0,
    metalness:pbr.metallicFactor??1,roughness:pbr.roughnessFactor??1,
    emissive:new T.Color().fromArray(def.emissiveFactor||[0,0,0]),
-   emissiveIntensity:def.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1,
+   emissiveMap:uv&&def.glowMap!=null?textures[def.glowMap]:null,
+   emissiveIntensity:def.emissiveTexture&&(!uv||def.glowMap==null)?0:
+    Math.min(def.glowMap!=null?1.3:10,def.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1),
    map:pbr.baseColorTexture?textures[pbr.baseColorTexture.index]:null
   })
   if(part===0&&(meta.paint||[12]).includes(m)){
@@ -177,8 +179,9 @@ function dashboard(rig){
  const b=lcd.getContext('2d'),map=new T.CanvasTexture(lcd)
  map.colorSpace=T.SRGBColorSpace;map.minFilter=T.LinearFilter;map.generateMipmaps=false
  const tablet=new T.Group()
- tablet.position.set(.321,.031,z+.151);tablet.rotation.y=-.188
- tablet.scale.setScalar(.81);carrier.add(tablet)
+ tablet.position.set(tesla?.321:.352,tesla?.031:.073,z+(tesla?.151:.112))
+ tablet.rotation.y=-.188
+ tablet.scale.setScalar(tesla?.81:.56);carrier.add(tablet)
  pad(tablet,0,0,0,.244,.316,.011,.017,brushed)
  pad(tablet,0,0,.003,.241,.313,.011,.016,black)
  mesh(tablet,new T.PlaneGeometry(.229,.301),new T.MeshBasicMaterial({map}),0,0,.006)
@@ -215,6 +218,7 @@ export function release(node){
   m.geometry?.dispose()
   if(m.userData.factory)maps.add(m.userData.factory)
   if(m.material?.map)maps.add(m.material.map)
+  if(m.material?.emissiveMap)maps.add(m.material.emissiveMap)
   m.material?.dispose()
  })
  for(const t of maps)t.dispose()
@@ -222,7 +226,7 @@ export function release(node){
 export function paint(rig,color,matte=false){
  for(const {mat,col,map,rough,metal,vc} of rig.finish){
   if(color){
-   mat.color.set(color);mat.map=null;mat.roughness=matte?.63:.205;mat.metalness=matte?.19:.53;mat.vertexColors=false
+   mat.color.set(color);mat.map=null;mat.roughness=matte?.76:.43;mat.metalness=matte?.12:.31;mat.vertexColors=false
   }else{
    mat.color.copy(col);mat.map=map;mat.roughness=rough;mat.metalness=metal;mat.vertexColors=vc
   }
