@@ -156,4 +156,4 @@
 Additional source archive [supercar3d](https://github.com/supercar3d/supercar_3D_asssets/tree/5948d1307f673e98aedae591c0d78c834f184713/basic). Each adapted binary is distributed under the same license as its source, including ShareAlike for BY-SA assets.
 
 
-The separate [BMW X7 M60i](https://sketchfab.com/3d-models/bmw-x7-m60i-5664218111d345c6b79c64ae48c6dd8b) by KOElkast1007 is a player-supplied model. See [version 28](Coast-28.md) for setup.
+The separate [BMW X7 M60i](https://sketchfab.com/3d-models/bmw-x7-m60i-5664218111d345c6b79c64ae48c6dd8b) by KOElkast1007 is a converted game asset under the Sketchfab Standard license. See [version 28](Coast-28.md) for setup.

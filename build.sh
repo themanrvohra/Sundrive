@@ -27,8 +27,7 @@ data=data.replace('@audio-credits.html',Path('src/audio-credits.html').read_text
 data=data.replace('@transport.css',Path('src/transport.css').read_text())
 for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp','src/jet12.webp','src/jet14.webp']:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
-if not Path('dist/coach/x7.sdc').is_file():
- data=data.replace('/*local-file*/false','true')
+assert Path('dist/coach/x7.sdc').is_file(), 'Missing BMW X7 game asset'
 Path('dist/index.html').write_text(data)
 import json,os
 if os.environ.get('STANDALONE'):

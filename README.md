@@ -8,7 +8,7 @@ Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** betwee
 
 Select **Fly United** to line up in a 737 MAX 9, 787-9 or DC-10-10. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
-Choose **Free Roam → Esc or Pause → Garage → BMW X7 M60i** to use the original cabin. The public edition shows **Load ZIP** for an authorized local Sketchfab glTF archive. A personal build with the converted model shows **Drive**. The ZIP stays on the device. This vehicle requires WebGL 2.
+Choose **Free Roam → Esc or Pause → Garage → BMW X7 M60i → Drive**. The game loads the original cabin automatically. WebGL 2 is required. Press C to change views.
 
 Use `bash build.sh` to assemble the hosted edition. Serve the entire `dist` folder, including its vehicle, aircraft, audio and coach directories. To play from disk, run `python3 tools/offline.py /path/to/empty-folder`, then open `SunDrive.html` in that folder. Keep all the folders beside the HTML. The on-demand loader avoids expanding the entire collection on startup.
 
