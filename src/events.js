@@ -46,7 +46,7 @@ function raceGrid(c,mode=0){
  if(mode)return r
  for(let i=0;i<3;i++){
   let lane=(i%2?-1:1)*(c===courses[0]?3.45:2.55),d=i<2?9:0,[x,z,a]=racePoint(r,d,lane)
-  r.bots.push({rival:true,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
+  r.bots.push({rival:i+1,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
  }
  return r
 }

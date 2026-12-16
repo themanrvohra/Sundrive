@@ -23,7 +23,10 @@ function prepareWalls(){
    }
  }
  for(let b of parkedCars){b.park=true;b.a=b.s===1?0:PI}
- for(let b of [...parkedCars,...movers]){b.ox=0;b.oz=0;b.oa=0;b.vx=0;b.vz=0;b.spin=0;b.stun=0}
+ for(let b of [...parkedCars,...movers]){
+  b.ox=0;b.oz=0;b.oa=0;b.vx=0;b.vz=0;b.spin=0;b.stun=0
+  if(typeof streetVehicle==='function')streetVehicle(b,!!b.park)
+ }
 }
 function recoverTraffic(b,dt){
  b.stun=max(0,b.stun-dt)

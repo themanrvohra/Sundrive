@@ -172,11 +172,13 @@ const Lands=(()=>{
  }
  function carAt(X,V,a,color=0,travel=0,braking=false,raised=false){
   if(!near(X,V,145)||E.size()>margin)return
-  const k=E.size(),phase=travel/.338
-  showTraffic({a,oa:0,x:X,z:V,ox:0,oz:0,modelSeed:travel?color*11:round(X+V*7),color:color%8,braking,rolls:[phase,phase,phase,phase]},16,false)
+  const k=E.size(),car={a,oa:0,x:X,z:V,ox:0,oz:0,modelSeed:travel?color*11:round(X+V*7),color:color%8,braking}
+  const model=streetVehicle(car,false),phase=travel/model.radius
+  car.rolls=[phase,phase,phase,phase]
+  showTraffic(car,16,false)
   E.pose(k,0,H+.075+(raised?elevated(X,V):0),0,0,1)
   E.beam(X,V,sin(a),cos(a),raised&&elevated(X,V)>.001?3:travel?1:0,+braking,+(climate>=2),2.34)
-  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:1,d:2.3})
+  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:model.spec.width,d:model.spec.len})
  }
  function roadLine(X,V,w,d,y=H){
   rect(X,V,w,d,y+.035,0xbfc1c6,road|asphalt,max(1,w/9),max(1,d/9))

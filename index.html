@@ -5291,7 +5291,10 @@ function prepareWalls(){
    }
  }
  for(let b of parkedCars){b.park=true;b.a=b.s===1?0:PI}
- for(let b of [...parkedCars,...movers]){b.ox=0;b.oz=0;b.oa=0;b.vx=0;b.vz=0;b.spin=0;b.stun=0}
+ for(let b of [...parkedCars,...movers]){
+  b.ox=0;b.oz=0;b.oa=0;b.vx=0;b.vz=0;b.spin=0;b.stun=0
+  if(typeof streetVehicle==='function')streetVehicle(b,!!b.park)
+ }
 }
 function recoverTraffic(b,dt){
  b.stun=max(0,b.stun-dt)
@@ -6222,11 +6225,12 @@ function animateTraffic(dt){
    let dx=xx-b.x,dz=zz-b.z,q=dx*A+dz*B
    if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist-(slick?b.v*.32:0))*(slick?7.4:9)))
   }
-  yieldTo(x,z,6)
+  const nose=b.spec?.len??2.27
+  yieldTo(x,z,nose+(models[vehicle].len??2.27)+1.46)
   let base=128*floor(b.x/98)+floor(b.z/98)
   passLane(b,dt,base)
   for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++)for(let o=carsByCell.get(base+i+j);o;o=o.behind)if(o!==b){
-   if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,5.7)
+   if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,nose+(o.spec?.len??2.27)+1.16)
   }
   b.braking=target+1<b.v||b.v<.4
   b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
@@ -6669,10 +6673,10 @@ function rollTraffic(b,prevX,prevZ,prevA,dt){
  b.turn=(b.turn||0)+(clamp(curve,-.27,.27)-(b.turn||0))*(1-Math.exp(-dt*19))
  // Inner tires take the shorter path. Integrate travel so braking freezes the rim.
  const rolls=b.rolls||(b.rolls=[0,0,0,0])
- const track=b.donor?.hub??.864,wb=b.donor?.wb??2.886
+ const track=b.donor?.hub??.864,wb=b.donor?.wb??2.886,radius=b.donor?.radius??.338
  for(let i=0;i<4;i++){
   let k=i%2?1:-1
-  rolls[i]=(rolls[i]+hypot(d-k*track*delta,i>=2?wb*delta:0)/.338)%tau
+  rolls[i]=(rolls[i]+hypot(d-k*track*delta,i>=2?wb*delta:0)/radius)%tau
  }
 }
 function trafficWheel(b,i){
@@ -6691,7 +6695,7 @@ function bakeRoadFleet(){
   const rim=/^(raptor|bronco|defender|f150)$/.test(id)?2:/^(model3|cyber|taycan)$/.test(id)?3:
    /^(beetle|sprinter|volvo|micra)$/.test(id)?4:/^(r34|gtr|grsupra|mx5|camaro|mustang)$/.test(id)?5:
    /^(a8|m5|sclass|ghost|escalade|navigator|cx5|xc90|tucson|jetta|focus)$/.test(id)?1:0
-  fleet.push({id,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
+  fleet.push({id,spec:donor.spec,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
  }
 }
 async function closeTraffic(){
@@ -6729,7 +6733,12 @@ function streetVehicle(b,parked){
  const district=b.rival||b.d!=null&&!parked?5:X>1680&&!east?4:east?(offset>4880?2:offset>3460?1:0):
    Z>1150?3:Z>509&&abs(X)>550?2:Z>509?1:0
  const pool=streetMix[district]
- return b.donor=fleet[pool[abs(b.rival||seed||0)%pool.length]]
+ // Race entrants can carry an explicit spec. Ordinary traffic uses the
+ // selected car's actual collision envelope, wheelbase and inertia.
+ const rank=typeof b.rival==='number'?b.rival:0
+ const model=b.donor=fleet[pool[abs(rank||seed||0)%pool.length]]
+ b.spec??=model.spec
+ return model
 }
 function showTraffic(b,far,parked){
  const a=b.a+(b.oa||0),A=sin(a),B=cos(a),X=b.x+(b.ox||0),Z=b.z+(b.oz||0)
@@ -6749,7 +6758,7 @@ function showTraffic(b,far,parked){
  const scale=car.radius/.338
  for(let i=0;i<4;i++){
   const k=i%2?1:-1,u=k*car.hub,v=(i<2?-1:1)*car.wb*.5
-  const yaw=a+trafficWheel(b,i),spin=(b.rolls?.[i]||0)/scale
+  const yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
   E.rimBody(...rim,X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale,scale,-k*sin(spin),cos(spin))
  }
  if(!parked&&close&&range<32*32){
@@ -6886,7 +6895,7 @@ function raceGrid(c,mode=0){
  if(mode)return r
  for(let i=0;i<3;i++){
   let lane=(i%2?-1:1)*(c===courses[0]?3.45:2.55),d=i<2?9:0,[x,z,a]=racePoint(r,d,lane)
-  r.bots.push({rival:true,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
+  r.bots.push({rival:i+1,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
  }
  return r
 }
@@ -16332,11 +16341,13 @@ const Lands=(()=>{
  }
  function carAt(X,V,a,color=0,travel=0,braking=false,raised=false){
   if(!near(X,V,145)||E.size()>margin)return
-  const k=E.size(),phase=travel/.338
-  showTraffic({a,oa:0,x:X,z:V,ox:0,oz:0,modelSeed:travel?color*11:round(X+V*7),color:color%8,braking,rolls:[phase,phase,phase,phase]},16,false)
+  const k=E.size(),car={a,oa:0,x:X,z:V,ox:0,oz:0,modelSeed:travel?color*11:round(X+V*7),color:color%8,braking}
+  const model=streetVehicle(car,false),phase=travel/model.radius
+  car.rolls=[phase,phase,phase,phase]
+  showTraffic(car,16,false)
   E.pose(k,0,H+.075+(raised?elevated(X,V):0),0,0,1)
   E.beam(X,V,sin(a),cos(a),raised&&elevated(X,V)>.001?3:travel?1:0,+braking,+(climate>=2),2.34)
-  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:1,d:2.3})
+  if(near(X,V,60)&&abs(elevated(x,z)-(raised?elevated(X,V):0))<2.2)trafficBoxes.push({x:X,z:V,a,w:model.spec.width,d:model.spec.len})
  }
  function roadLine(X,V,w,d,y=H){
   rect(X,V,w,d,y+.035,0xbfc1c6,road|asphalt,max(1,w/9),max(1,d/9))

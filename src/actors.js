@@ -152,11 +152,12 @@ function animateTraffic(dt){
    let dx=xx-b.x,dz=zz-b.z,q=dx*A+dz*B
    if(q>0&&q<(b.path?94:31)&&abs(dx*B-dz*A)<1.98)target=min(target,sqrt(max(0,q-dist-(slick?b.v*.32:0))*(slick?7.4:9)))
   }
-  yieldTo(x,z,6)
+  const nose=b.spec?.len??2.27
+  yieldTo(x,z,nose+(models[vehicle].len??2.27)+1.46)
   let base=128*floor(b.x/98)+floor(b.z/98)
   passLane(b,dt,base)
   for(let i=-128;i<=128;i+=128)for(let j=-1;j<=1;j++)for(let o=carsByCell.get(base+i+j);o;o=o.behind)if(o!==b){
-   if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,5.7)
+   if(cos(o.a-b.a)>.6||b.axis&&sub)yieldTo(o.x,o.z,nose+(o.spec?.len??2.27)+1.16)
   }
   b.braking=target+1<b.v||b.v<.4
   b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
@@ -599,10 +600,10 @@ function rollTraffic(b,prevX,prevZ,prevA,dt){
  b.turn=(b.turn||0)+(clamp(curve,-.27,.27)-(b.turn||0))*(1-Math.exp(-dt*19))
  // Inner tires take the shorter path. Integrate travel so braking freezes the rim.
  const rolls=b.rolls||(b.rolls=[0,0,0,0])
- const track=b.donor?.hub??.864,wb=b.donor?.wb??2.886
+ const track=b.donor?.hub??.864,wb=b.donor?.wb??2.886,radius=b.donor?.radius??.338
  for(let i=0;i<4;i++){
   let k=i%2?1:-1
-  rolls[i]=(rolls[i]+hypot(d-k*track*delta,i>=2?wb*delta:0)/.338)%tau
+  rolls[i]=(rolls[i]+hypot(d-k*track*delta,i>=2?wb*delta:0)/radius)%tau
  }
 }
 function trafficWheel(b,i){
@@ -621,7 +622,7 @@ function bakeRoadFleet(){
   const rim=/^(raptor|bronco|defender|f150)$/.test(id)?2:/^(model3|cyber|taycan)$/.test(id)?3:
    /^(beetle|sprinter|volvo|micra)$/.test(id)?4:/^(r34|gtr|grsupra|mx5|camaro|mustang)$/.test(id)?5:
    /^(a8|m5|sclass|ghost|escalade|navigator|cx5|xc90|tucson|jetta|focus)$/.test(id)?1:0
-  fleet.push({id,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
+  fleet.push({id,spec:donor.spec,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
  }
 }
 async function closeTraffic(){
@@ -659,7 +660,12 @@ function streetVehicle(b,parked){
  const district=b.rival||b.d!=null&&!parked?5:X>1680&&!east?4:east?(offset>4880?2:offset>3460?1:0):
    Z>1150?3:Z>509&&abs(X)>550?2:Z>509?1:0
  const pool=streetMix[district]
- return b.donor=fleet[pool[abs(b.rival||seed||0)%pool.length]]
+ // Race entrants can carry an explicit spec. Ordinary traffic uses the
+ // selected car's actual collision envelope, wheelbase and inertia.
+ const rank=typeof b.rival==='number'?b.rival:0
+ const model=b.donor=fleet[pool[abs(rank||seed||0)%pool.length]]
+ b.spec??=model.spec
+ return model
 }
 function showTraffic(b,far,parked){
  const a=b.a+(b.oa||0),A=sin(a),B=cos(a),X=b.x+(b.ox||0),Z=b.z+(b.oz||0)
@@ -679,7 +685,7 @@ function showTraffic(b,far,parked){
  const scale=car.radius/.338
  for(let i=0;i<4;i++){
   const k=i%2?1:-1,u=k*car.hub,v=(i<2?-1:1)*car.wb*.5
-  const yaw=a+trafficWheel(b,i),spin=(b.rolls?.[i]||0)/scale
+  const yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
   E.rimBody(...rim,X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale,scale,-k*sin(spin),cos(spin))
  }
  if(!parked&&close&&range<32*32){

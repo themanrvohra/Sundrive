@@ -12,7 +12,7 @@ async function check(){
   return new Response(fs.readFileSync('dist/'+url))
  }
  const probe=code.replace('Dispatch.init()',`globalThis.npc={
-  fleet,closeTraffic,streetMix,
+  fleet,closeTraffic,streetMix,movers,parkedCars,rollTraffic,
   draw(i,range){
    E.rewind(dynamicStart)
    showTraffic({x:x+range,z:z+1,a:.2,modelSeed:0,color:1,donor:fleet[i],braking:true,rolls:[1,2,3,4]},false,false)
@@ -24,6 +24,16 @@ async function check(){
  const {fleet,streetMix,draw,closeTraffic}=global.npc
  assert.equal(new Set(fleet.map(c=>c.id)).size,36)
  for(const i of streetMix.flat())assert(fleet[i])
+ for(const b of [...global.npc.movers,...global.npc.parkedCars]){
+  assert(b.donor.spec===b.spec&&b.spec.width>0&&b.spec.mass>0)
+ }
+ // Wrapping at a full turn must preserve the same physical contact patch
+ // even for tall truck tires and very small city car wheels.
+ for(const donor of fleet){
+  const b={x:0,z:2*Math.PI*donor.radius,a:0,donor}
+  global.npc.rollTraffic(b,0,0,0,1/30)
+  assert(b.rolls.every(a=>Math.abs(Math.sin(a))<1e-6&&Math.cos(a)>.999))
+ }
  const ranges=fleet.map((model,i)=>{
   assert(Number.isFinite(model.hub+model.wb+model.radius+model.len),model.id)
   const low=draw(i,90),mid=draw(i,3)
