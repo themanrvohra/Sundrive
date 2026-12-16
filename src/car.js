@@ -65,10 +65,10 @@ function wheel(x,z,s,r=.363){
   }
  }
  // Period steel dishes and utility wheels have deeper tire shoulders.
- const key=edition?.id,steel=['bus','defender','volvo','sprinter','gullwing','cinque','ke80','ae86','riviera','duster'].includes(key)
- const truck=['cyber','raptor','defender','bronco','hilux','fortuner'].includes(key)
- const aero=key==='cyber'
- if(truck||steel){
+ const key=edition?.id,steel=['bus','defender','volvo','sprinter','gullwing','cinque','ke80','ae86','riviera','duster','beetle','stepside','stella','tanga','ducato'].includes(key)
+ const truck=['cyber','raptor','defender','bronco','hilux','fortuner','ranger','ext','f150','silverado','baja'].includes(key)
+ const aero=key==='cyber'||key==='model3'||key==='modelx'
+ if(truck||steel||aero){
   const edge=truck?.209:.235,depth=truck?.311:.295
   const rimColor=alloy?alloys[alloy]:key==='defender'?0xd7ccb3:key==='bus'?0xe9ded2:truck?0x383941:0xa8abb6
   const segments=60
@@ -94,7 +94,7 @@ function wheel(x,z,s,r=.363){
     if(steel&&!aero&&key!=='bus'&&key!=='gullwing'&&j%5<3){
      quad(pt(a,.032,.147),pt(b,.032,.147),pt(b,.031,.175),pt(a,.031,.175),0x12141a,M)
     }
-    if(key==='bus'||key==='gullwing'){
+    if(key==='bus'||key==='gullwing'||key==='beetle'||key==='stepside'||key==='stella'||key==='tanga'){
      band(.096,.138,.061,.031,shadeColor(0xb8c3ce,.62+.63*abs(sin(a*1.4))))
      band(.034,.096,.072,.061,shadeColor(0xbcc5cd,.81+.14*sin(a*3)))
     }
@@ -110,7 +110,7 @@ function wheel(x,z,s,r=.363){
    }
   }
   if(steel||aero){
-   const h=key==='bus'||key==='gullwing'?.074:.044
+   const h=key==='bus'||key==='gullwing'||key==='beetle'||key==='stepside'||key==='stella'||key==='tanga'?.074:.044
    crestFace(edition.make,[x+h*s,y,z],.081*k,0,M,s)
    return
   }
@@ -127,7 +127,10 @@ function wheel(x,z,s,r=.363){
  for(let a of [2.87,3.42])oval(...pt(a,-.042,.195),.003,.01,.01,0x2b2b2e,7,4,clampMat)
  const vintage=edition&&vintageIDs.has(edition.id)
  const [n,split,v,faces]=wheelForgings[models[buildID].ev||vintage||edition&&['Audi','Mercedes-Benz','Ford','Nissan'].includes(edition.make)?1:0]
- const count=edition?({bus:5,kenmeri:8,integra:10,volvo:8,quattro:12,gullwing:10,defender:6,raptor:6,rx7:6,zproto:5,gtr:6,sclass:12,sls:7,cyber:7,a8:10,micra:6,nsx:5}[edition.id]||n):n
+ const count=edition?({bus:5,kenmeri:8,integra:10,volvo:8,quattro:12,gullwing:10,defender:6,raptor:6,rx7:6,zproto:5,gtr:6,sclass:12,sls:7,cyber:7,a8:10,micra:6,nsx:5,
+  miura:8,fastback:5,q7:7,escalade:12,ext:6,continental:10,roadster:6,'quattro-s1':12,countach:5,cayman:10,cts:7,c6:5,q3:5,rs5:6,veyron:9,r8lms:10,procar:8,m8:6,mirage:7,ranger:6,ek9:7,focus:5,
+  enzo:5,gto250:13,laferrari:5,fusion:7,mazda6:7,'300zx':5,slr:9,r32:5,'240z':8,stagea:5,mazda3:9,
+  chevelle:5,bravo:8,lp500:5,murano:6,f150:6,i30:7,silverado:6,charger:5,baja:8}[edition.id]||n):n
  const finishes=[.16,.35,.62,.93,1.23].map(g=>shadeColor(alloys[alloy],g))
  for(let j=0;j<count;j++){
   let a=tau*j/count+.24,A=cos(a),B=sin(a)
@@ -891,10 +894,10 @@ function cockpit(x,skin,ev){
  }else for(let k=0;k<7;k++)front(.487,.85+.007*k,.473,.44,.003,0x414450,plastic)
  front(.483,.907,.475,.478,.004,accent,plastic)
  if(edition){
-  const index=collection.indexOf(edition),u=(index%4)*.25,t=floor(index/4)/32
+  const index=collection.indexOf(edition),u=(index%4)*.25,t=floor(index/4)/40
   const a=[.286,.839,.455],b=[.516,.839,.455],c=[.516,.809,.455],d=[.286,.809,.455]
-  tri(a,b,c,W,scriptPlate|plastic,u,t,u+.25,t,u+.25,t+.03125)
-  tri(a,c,d,W,scriptPlate|plastic,u,t,u+.25,t+.03125,u,t+.03125)
+  tri(a,b,c,W,scriptPlate|plastic,u,t,u+.25,t,u+.25,t+.025)
+  tri(a,c,d,W,scriptPlate|plastic,u,t,u+.25,t+.025,u,t+.025)
   if(family==='utility'){
    rod([.297,.867,.459],[.62,.867,.459],.009,.009,0x191d23,16,plastic)
    for(const o of [.305,.611])rod([o,.867,.481],[o,.867,.452],.014,.015,bright,12,plastic)

@@ -1,0 +1,322 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/license",
+  "usage": "SunDrive / v28. Local quantized meshes, branch sampling, canopy clusters, UV reduction and 128-color paletted cutout atlas. Ranges are byte offsets (inclusive) within source glTF buffers.",
+  "assets": {
+    "jacaranda_tree": {
+      "title": "Jacaranda Tree",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/jacaranda_tree",
+      "files": {
+        "jacaranda_tree.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/jacaranda_tree/jacaranda_tree_1k.gltf",
+          "sha256": "ba4aa8ab4c3e3741ce3699604d6ec1607cd6b126ae2d32abbcc0d98e8edb3be4"
+        },
+        "jacaranda_tree-55248568-63350543.range": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/jacaranda_tree/jacaranda_tree.bin",
+          "sha256": "e71de856d482ce0a670495deea5c56b448226d0be280c00fdf7b365dc061e155",
+          "range": "55248568-63350543"
+        },
+        "jacaranda_tree-63350544-95021831.range": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/jacaranda_tree/jacaranda_tree.bin",
+          "sha256": "f48e20d6f46f2ea28a5707cb490305e03ada43d7ef9656be394250463d5986d9",
+          "range": "63350544-95021831"
+        },
+        "jacaranda_tree_leaves_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jacaranda_tree/jacaranda_tree_leaves_alpha_1k.jpg",
+          "sha256": "e040c86c4bd9ce703244e33a6b9cf25d2ac65c618be88178b8be3297f5d41960"
+        },
+        "jacaranda_tree_leaves_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jacaranda_tree/jacaranda_tree_leaves_diff_1k.jpg",
+          "sha256": "6fe80c1f514ef690cccefb90b7e559fbd1aa9c8935fdc02523cc8ab83c22f7c2"
+        }
+      }
+    },
+    "island_tree_02": {
+      "title": "Island Tree 02",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/island_tree_02",
+      "files": {
+        "island_tree_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/island_tree_02/island_tree_02_1k.gltf",
+          "sha256": "d8c5d9ead41cdbef91a648f40ff60470faa19eb3a7010e59e44cb1a01250f75d"
+        },
+        "island_tree_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/island_tree_02/island_tree_02.bin",
+          "sha256": "427d69ccc1ea12d1fb9c6af89691563b4a097f39a6f34c15be6e45ef5e5fd4ce"
+        },
+        "island_tree_02_leaves_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/island_tree_02/island_tree_02_leaves_alpha_1k.jpg",
+          "sha256": "554272801b722756a02a32530ea12bae1a2a46fb72c1d294cd2751817ae5ea95"
+        },
+        "island_tree_02_leaves_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/island_tree_02/island_tree_02_leaves_diff_1k.jpg",
+          "sha256": "f56d762a1507754752abf164cc12acbc1e87ce87fa609ac44b98a1b0037c89d8"
+        }
+      }
+    },
+    "pine_tree_01": {
+      "title": "Pine Tree 01",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/pine_tree_01",
+      "files": {
+        "pine_tree_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pine_tree_01/pine_tree_01_1k.gltf",
+          "sha256": "c81e8eebbda722313f07bed37b8b9156ce520f7fa95488d83a694d02fffdb469"
+        },
+        "pine_tree_01-0-3175875.range": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/pine_tree_01/pine_tree_01.bin",
+          "sha256": "c0a8add714423d6959d217929b5d774bd03ab16ab242f262a4906d21ce66eece",
+          "range": "0-3175875"
+        }
+      }
+    },
+    "fir_tree_01": {
+      "title": "Fir Tree 01",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/fir_tree_01",
+      "files": {
+        "fir_tree_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fir_tree_01/fir_tree_01_1k.gltf",
+          "sha256": "72e49eefb4ed4db6a8ca5e17fb10980f8463dd300d94589ac774cde95ade7709"
+        },
+        "fir_tree_01-0-3149023.range": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fir_tree_01/fir_tree_01.bin",
+          "sha256": "8dd7a441c40029f6873206384126489e2f712098d7958f40d72f40ce33abba14",
+          "range": "0-3149023"
+        }
+      }
+    },
+    "pine_sapling_medium": {
+      "title": "Pine Sapling Medium",
+      "artists": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/pine_sapling_medium",
+      "files": {
+        "pine_sapling_medium.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pine_sapling_medium/pine_sapling_medium_1k.gltf",
+          "sha256": "b08bc0f19b06b545115945164b0d3a8340c78ba86a0521ea7cfe9c2d50a83f4e"
+        },
+        "pine_sapling_medium-0-277135.range": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/pine_sapling_medium/pine_sapling_medium.bin",
+          "sha256": "6e6a69ab365a4bf0c385d555662df6f201646efa12f1f28bdae99f3582361126",
+          "range": "0-277135"
+        }
+      }
+    },
+    "tree_stump_02": {
+      "title": "Tree Stump 02",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/tree_stump_02",
+      "files": {
+        "tree_stump_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tree_stump_02/tree_stump_02_1k.gltf",
+          "sha256": "a79189160d1c7cfd6d875ab4470e4d2ff9cee08d58943be69d6028034a08c7ec"
+        },
+        "tree_stump_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_stump_02/tree_stump_02.bin",
+          "sha256": "db5e85d08beb889f0cc5be3b9bdfbcb1ae6df47e8e242af3c355766422f49d1d"
+        }
+      }
+    },
+    "dead_tree_trunk_02": {
+      "title": "Dead Tree Trunk 02",
+      "artists": [
+        "Jenelle van Heerden",
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/dead_tree_trunk_02",
+      "files": {
+        "dead_tree_trunk_02.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk_02/dead_tree_trunk_02_1k.gltf",
+          "sha256": "b486ab1f0c7f4972e0eec97b19de53b26a34d09f07da5f9c2a70f8621f9e574c"
+        },
+        "dead_tree_trunk_02.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk_02/dead_tree_trunk_02.bin",
+          "sha256": "2b1b7ca07d98396ddc1987e367dcff9734df16b62e997c14837512d134687ded"
+        }
+      }
+    },
+    "rock_moss_set_01": {
+      "title": "Rock Moss Set 01",
+      "artists": [
+        "Kless Gyzen"
+      ],
+      "page": "https://polyhaven.com/a/rock_moss_set_01",
+      "files": {
+        "rock_moss_set_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+          "sha256": "c36675aca9c6b2be7785c2534cf413b03ec82a5a2a5407a2b1c0cdb0346c9727"
+        },
+        "rock_moss_set_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+          "sha256": "de8360e6175879aaf02c171911069cf5f1852547f9ca7f10e440085dbcc3315e"
+        }
+      }
+    },
+    "flower_gazania": {
+      "title": "Flower Gazania",
+      "artists": [
+        "James Ray Cock",
+        "Jenelle van Heerden"
+      ],
+      "page": "https://polyhaven.com/a/flower_gazania",
+      "files": {
+        "flower_gazania.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_gazania/flower_gazania_1k.gltf",
+          "sha256": "73c7f4094f2ad78ddfbe6373f8372ddb736a5d9fc6485db08ae32301edc95a24"
+        },
+        "flower_gazania.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin",
+          "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797"
+        },
+        "flower_gazania_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_alpha_1k.jpg",
+          "sha256": "e850150fa4b76dade6dea9eca949250853fbb7b10ce1d583d24be71dd1256464"
+        },
+        "flower_gazania_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_diff_1k.jpg",
+          "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb"
+        }
+      }
+    },
+    "shrub_sorrel_01": {
+      "title": "Shrub Sorrel 01",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/shrub_sorrel_01",
+      "files": {
+        "shrub_sorrel_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_sorrel_01/shrub_sorrel_01_1k.gltf",
+          "sha256": "97e2c9b564610a1077de9e15de07acbf19f2e66619016aeebb7987e191ad3ce1"
+        },
+        "shrub_sorrel_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin",
+          "sha256": "725f46bf6d330486bf22d4b897fa1d8ef01cdc77a72f1400a3939f86740b4e5d"
+        },
+        "shrub_sorrel_01_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_alpha_1k.jpg",
+          "sha256": "244984d7754c79199c42ac3eaa2a922f3351880029f4944474f1cc6191aef119"
+        },
+        "shrub_sorrel_01_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_diff_1k.jpg",
+          "sha256": "9aa62e57767f5b964b8d52e6406ebadb0205fa469d5a369a946fba13a3bc950f"
+        }
+      }
+    },
+    "crystalline_iceplant": {
+      "title": "Crystalline Iceplant",
+      "artists": [
+        "James Ray Cock",
+        "Jenelle van Heerden"
+      ],
+      "page": "https://polyhaven.com/a/crystalline_iceplant",
+      "files": {
+        "crystalline_iceplant.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/crystalline_iceplant/crystalline_iceplant_1k.gltf",
+          "sha256": "46983341146dfacc96116e7468562b9e3b0a5be15d15940a98d9bab045c39910"
+        },
+        "crystalline_iceplant.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/crystalline_iceplant/crystalline_iceplant.bin",
+          "sha256": "f51b43e9235e1765eb44495edf4f68e53c693a4ea1bab93830ac2e9f8e0d183a"
+        },
+        "crystalline_iceplant_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/crystalline_iceplant/crystalline_iceplant_alpha_1k.jpg",
+          "sha256": "1bafdb55f9bfd4fb4801ab6d390678ee4ba4f51f47dd3d87ebbb4aa2a83e6841"
+        },
+        "crystalline_iceplant_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/crystalline_iceplant/crystalline_iceplant_diff_1k.jpg",
+          "sha256": "bf191d9f2f903961c45b16d9bee0efa4cf8a64dc66f98159d91ba9699f61db8f"
+        }
+      }
+    },
+    "shrub_04": {
+      "title": "Shrub 04",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/shrub_04",
+      "files": {
+        "shrub_04.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_04/shrub_04_1k.gltf",
+          "sha256": "782832cbc57e96686b78c6ef9df6234c25f564f78421c8ed4bd42c3631f5aeae"
+        },
+        "shrub_04.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_04/shrub_04.bin",
+          "sha256": "cb442c39682e54cc63f912aa78ab17a03566f947a61adbbbaaa6473166744f01"
+        },
+        "shrub_04_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_04/shrub_04_alpha_1k.jpg",
+          "sha256": "79b42a2e9703f3080192e1d0c6be89d7d36a5543ee7cc411339f2741dd11a1ee"
+        },
+        "shrub_04_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_04/shrub_04_diff_1k.jpg",
+          "sha256": "0b0fa0a474753d13f3093858cea79d0de05da1e6a0c5d6e181cd351080980b6c"
+        }
+      }
+    },
+    "grass_bermuda_01": {
+      "title": "Grass Bermuda 01",
+      "artists": [
+        "Rico Cilliers"
+      ],
+      "page": "https://polyhaven.com/a/grass_bermuda_01",
+      "files": {
+        "grass_bermuda_01.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_bermuda_01/grass_bermuda_01_1k.gltf",
+          "sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+        },
+        "grass_bermuda_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_bermuda_01/grass_bermuda_01.bin",
+          "sha256": "b98be48b43afb9d57f6c722d918a49996635064b829b16dc14ef4a48c0f04dae"
+        },
+        "grass_bermuda_01_alpha_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_bermuda_01/grass_bermuda_01_alpha_1k.jpg",
+          "sha256": "aa9c857684fef916feb1a699f8b18e19f78c319b6111f691319de31f6fc6b406"
+        },
+        "grass_bermuda_01_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_bermuda_01/grass_bermuda_01_diff_1k.jpg",
+          "sha256": "ef202eeb8f8fb3312446009acecc87e5679a7d612e4dee859d8a849e00af5fcb"
+        }
+      }
+    },
+    "periwinkle_plant": {
+      "title": "Periwinkle Plant",
+      "artists": [
+        "Amal Kumar"
+      ],
+      "page": "https://polyhaven.com/a/periwinkle_plant",
+      "files": {
+        "periwinkle_plant.gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/periwinkle_plant/periwinkle_plant_1k.gltf",
+          "sha256": "df781eea76123fc6eee97e6e8d466743e3a5fb08e1a2c3f5025a57e090d2cc55"
+        },
+        "periwinkle_plant.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/periwinkle_plant/periwinkle_plant.bin",
+          "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655"
+        },
+        "periwinkle_plant_diff_1k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/periwinkle_plant/periwinkle_plant_diff_1k.jpg",
+          "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56"
+        }
+      }
+    }
+  }
+}

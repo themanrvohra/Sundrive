@@ -476,7 +476,7 @@ body.inspect #workBar{visibility:hidden}
 #pages #lightCheck button{padding:6px 2px;font-size:12px}
 #pages #testLighting[hidden]{display:none}
 .catalogHeader{display:flex;align-items:center;gap:10px;margin:4px 0 9px}
-#pages #marque{min-width:0;width:auto;flex:1;background:#182231;color:#edf3fe;font:700 13px system-ui;border:1px solid #859cc055;border-radius:9px;padding:8px;touch-action:manipulation}
+#pages #marque{height:36px;line-height:1.2;min-width:0;width:auto;flex:1;background:#182231;color:#edf3fe;font:700 13px system-ui;border:1px solid #859cc055;border-radius:9px;padding:8px;touch-action:manipulation}
 #matchCount{color:#bbccde;font:600 12px system-ui;text-align:right}
 #pages #makes button{border-radius:9px;flex:auto}
 #pages #makes button:disabled{opacity:.32}
@@ -516,6 +516,26 @@ body.inspect #workBar{visibility:hidden}
 #editions small{color:#92daf3;font:700 clamp(8px,1.9vw,10px) system-ui;letter-spacing:.07em}
 #pausePane #editions button[aria-pressed=true]{background:#ffbe60;color:#171722;border-color:#ffe3ac}
 #editions button[aria-pressed=true] small{color:#523711}
+#pausePane #localSuv {padding:14px;margin:0 0 14px;border:1px solid #97b1c546;border-radius:14px;background:linear-gradient(114deg,#23384b,#192739);color:white}
+#localSuv .x7top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#localSuv small {display:block;color:#9cc7ee;font:650 10px Inter;letter-spacing:.14em;margin-bottom:4px}
+#localSuv strong {font:700 17px Inter;letter-spacing:-.025em}
+#pausePane #localSuv #originalOpen {height:38px;background:#f7faff;color:#172435;padding:0 15px;font:700 13px Inter;border-radius:10px}
+#pausePane #originalStatus{color:#cbd8e5;line-height:1.45;font-size:12px;margin:8px 0 0;white-space:normal}
+#pausePane #originalTools .row{gap:6px;margin:10px 0}
+#pausePane #originalTools button{height:36px;padding:0 6px;font-size:12px}
+#eyePanel summary{cursor:pointer;font-size:13px;color:#d7e3fa}
+#eyePanel label{display:grid;grid-template-columns:100px 1fr;align-items:center;font-size:13px;margin:9px 0}
+#eyePanel input{min-width:0;width:100%;accent-color:#ffd087}
+body.localModel #backdrop,body.localModel #testLighting{display:none!important}
+#pausePane #bayTabs button:disabled{opacity:.44;cursor:default}
+#localSuv a {color:inherit;text-decoration:none}
+#localSuv a:hover {text-decoration:underline}
+body.localModel.driver #gear {display:none}
+body.localModel.driver #instruments {width:98px;height:40px}
+body.localModel.driver #service {bottom:max(12px,env(safe-area-inset-bottom));font-size:12px}
+@media(max-width:490px){#localSuv .x7top{flex-wrap:wrap}#localSuv small{letter-spacing:.08em}}
+
 #modelNotes{color:#cad6dd;font-size:12px;line-height:1.6;margin:6px 0 16px}
 #modelNotes summary{cursor:pointer}#modelNotes a{color:#99e3ff}
 /* Use a single sheet of studio renders for the selector. */
@@ -601,7 +621,24 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div id="pages">
 <section id="showroomPage">
 <div id="catalog">
-<div class="catalogHeader"><select id="marque" aria-label="Filter by manufacturer"><option value="">All 24 makes</option></select><span id="matchCount" aria-live="polite"></span></div>
+<section id="localSuv">
+ <div class="x7top"><div><small>ORIGINAL CABIN &nbsp; · &nbsp; <a href="https://sketchfab.com/3d-models/bmw-x7-m60i-5664218111d345c6b79c64ae48c6dd8b" target="_blank" rel="noreferrer noopener">KOElkast1007</a></small><strong>BMW X7 M60i</strong></div>
+ <button id="originalOpen">Drive</button>
+ <input type="file" id="cabinFile" accept=".zip,application/zip" hidden>
+ </div>
+ <p id="originalStatus" role="status">Free Roam · 523 hp · V8 · AWD · 8.8 MB</p>
+ <div id="originalTools" hidden>
+  <div class="row wide"><button id="originalDrive">Chase view</button></div>
+  <details id="eyePanel"><summary>Seat position</summary>
+    <label>Left / right <input id="seatX" type="range" min="-30" max="30" value="0"></label>
+    <label>Height <input id="seatY" type="range" min="-23" max="23" value="0"></label>
+    <label>Fore / aft <input id="seatZ" type="range" min="-22" max="32" value="0"></label>
+    <button id="seatReset">Reset seat</button>
+  </details>
+ </div>
+</section>
+
+<div class="catalogHeader"><select id="marque" aria-label="Filter by manufacturer"><option value="">All 35 makes</option></select><span id="matchCount" aria-live="polite"></span></div>
 <div id="makes" class="row"><button>All</button><button>Sport</button><button>Street</button><button>Classics</button><button>Utility</button><button>Electric</button><button>Tuned</button></div>
 <div id="editions"></div></div>
 <div id="inspectTools" hidden>
@@ -612,8 +649,11 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <button class="big" id="photo">Save photo</button>
 </div>
 <details id="modelNotes"><summary>Model credits &amp; career unlocks</summary>
-<p>Aircraft and airport meshes include adaptations of <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">A320, A350, A380, B737 and B787 by amvlab</a> and <a href="https://sketchfab.com/3d-models/boeing-747-d234e311a36f475395ed44d3b9518ff5" target="_blank" rel="noopener">Boeing 747 by amanda_98</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://www.innerscene.com/tools/library/3d-parts/tag/aircraft" target="_blank" rel="noopener">Innerscene</a> CC0 models. Simplified, re-scaled, rigged and repainted for Sundrive.</p>
-<p>100 community models and three SunDrive builds. Free Roam includes every car. Career models share ownership and upgrades with their Fleet counterpart. Concepts and tuned specifications are fictional. Driver views use a custom functional dashboard.</p>
+<p><a href="https://sketchfab.com/3d-models/united737max9-eb887a47cb5b4081bd0d36d2ab118d05" target="_blank" rel="noopener">United 737 MAX 9</a> by harshut, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Converted and scaled for SunDrive with animated gear and flight controls. Community model. No airline endorsement.</p>
+<p><a href="https://sketchfab.com/3d-models/dc-10-with-united-livery-old-free-252a20cb6f4743e48a7c9e3a9196318a" target="_blank" rel="noopener">DC-10 with United livery (old)</a> by Avaiator, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Scaled, optimized, rigged and adapted for SunDrive.</p>
+<p><a href="https://sketchfab.com/3d-models/boeing-787-9-singapore-airlines-d383b7e3b858407e8cff7365820cc4dd" target="_blank" rel="noopener">Boeing 787-9</a> by mudkipz321, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Optimized, scaled, rigged and repainted for SunDrive with United graphics from harshut's 737 MAX 9 above.</p>
+<p>Aircraft and airport meshes include adaptations of <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">A320, A350 and A380 by amvlab</a> and <a href="https://sketchfab.com/3d-models/boeing-747-d234e311a36f475395ed44d3b9518ff5" target="_blank" rel="noopener">Boeing 747 by amanda_98</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://www.innerscene.com/tools/library/3d-parts/tag/aircraft" target="_blank" rel="noopener">Innerscene</a> CC0 models. Simplified, re-scaled, rigged and repainted for Sundrive.</p>
+<p>149 community car models and three tuned builds. The BMW X7 M60i has its own Free Roam entry and uses its original interior. Regular builds use SunDrive instruments. Career ownership and upgrades follow the corresponding Fleet vehicle. Concept and tuning specifications are fictional.</p>
 <p><a href="https://skfb.ly/ovA69" target="_blank" rel="noopener">Lamborghini Aventador with Interior</a> by BlackCube · <a href="https://skfb.ly/oRnMV" target="_blank" rel="noopener">Ferrari f40</a> by Black Snow · <a href="https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b" target="_blank" rel="noopener">BMW M4 Competition M Package</a> by 𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™.</p>
 <p>All three under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Meshes simplified, rescaled, recolored and rigged for SunDrive. Unofficial fan models. Additional meshes below adapted and rigged under each listed license.</p><p>570s-2016.bin · &quot;2016 McLaren 570S Coupe&quot; (https://skfb.ly/prYpp) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
 <p>artura-2023.bin · &quot;2023 McLaren Artura&quot; (https://skfb.ly/pqQZX) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).</p>
@@ -713,6 +753,56 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <p>mx5.bin · <a href="https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041" target="_blank" rel="noopener">Mazda Miata MX-5 NA</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 <p>s13.bin · <a href="https://sketchfab.com/3d-models/e398ad20e83d42e581ab43438d5b6e49" target="_blank" rel="noopener">Nissan Silvia S13</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 <p>eg6.bin · <a href="https://sketchfab.com/3d-models/f81da34570b145deb463fa091604d251" target="_blank" rel="noopener">1991 Honda Civic EG6</a> by rifdanzz · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>model3.bin · <a href="https://sketchfab.com/3d-models/123c10f376ec4f18b93c73afc382808b" target="_blank" rel="noopener">Tesla Model 3</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>miura.bin · <a href="https://sketchfab.com/3d-models/3484b0ddb0254da5bdd3c564ab3776e8" target="_blank" rel="noopener">1966 Lamborghini Miura</a> by the 86 guy · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>fastback.bin · <a href="https://sketchfab.com/3d-models/4223fcc87baa4ac58be2910a5367d7d0" target="_blank" rel="noopener">&#x27;67 Mustang (High poly)</a> by Nick Broad · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>q7.bin · <a href="https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa" target="_blank" rel="noopener">2015 Audi Q7</a> by razor24 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>escalade.bin · <a href="https://sketchfab.com/3d-models/8330bdf5cbaf4e25a9031990ca8621de" target="_blank" rel="noopener">2021 Cadillac Escalade</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ext.bin · <a href="https://sketchfab.com/3d-models/818ba34d6b5a428491435d76726c8f0a" target="_blank" rel="noopener">Cadillac Escalade EXT</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>continental.bin · <a href="https://sketchfab.com/3d-models/a215ec0aa4064008b3ca5b1a71e133a3" target="_blank" rel="noopener">Bentley Continental GT</a> by e4Alex4 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>roadster.bin · <a href="https://sketchfab.com/3d-models/1fbf29e297bd4a17ac39a00a378441d8" target="_blank" rel="noopener">Tesla Roadster 2020</a> by metarex.4d · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>quattro-s1.bin · <a href="https://sketchfab.com/3d-models/10ad6b7608474ec8aac778934723c151" target="_blank" rel="noopener">Audi Quattro Rally</a> by Matthew Hirst · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>countach.bin · <a href="https://sketchfab.com/3d-models/d76b94884432422b966d1a7f8815afb5" target="_blank" rel="noopener">2021 Lamborghini Countach LPI 800-4</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>cayman.bin · <a href="https://sketchfab.com/3d-models/e424cc4c21c7424aaa18b5aa9cdba277" target="_blank" rel="noopener">2020 Porsche 718 Cayman GT4 Rigged</a> by ZRA Performance · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>cts.bin · <a href="https://sketchfab.com/3d-models/1e171bfe615847bab19e99799a7d96d0" target="_blank" rel="noopener">Cadillac CTS</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>c6.bin · <a href="https://sketchfab.com/3d-models/90ec23ca50104ad5946377518ec6eeca" target="_blank" rel="noopener">C6 Corvette</a> by SamTrav · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>q3.bin · <a href="https://sketchfab.com/3d-models/a0159b9bee094c2d8f9b9d5694c94f45" target="_blank" rel="noopener">AUDI Q3 SPORTBACK</a> by 3DCars4U · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>rs5.bin · <a href="https://sketchfab.com/3d-models/bb1dc5ec54b84a29a31490f0289838bd" target="_blank" rel="noopener">Audi RS5</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>veyron.bin · <a href="https://sketchfab.com/3d-models/dcd46c60fcc9416e8750aed2e04f7071" target="_blank" rel="noopener">Bugatti Veyron</a> by Joe Jobson · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>r8lms.bin · <a href="https://sketchfab.com/3d-models/18686ee8ea0b493da1ad006185ae5bc7" target="_blank" rel="noopener">Audi R8 Lms</a> by Todor Malakchiev · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>procar.bin · <a href="https://sketchfab.com/3d-models/16e5bc3a62ab4b78a0ef95579a09a67c" target="_blank" rel="noopener">Bmw M1 Procar</a> by Todor Malakchiev · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>m8.bin · <a href="https://sketchfab.com/3d-models/e59dfecc00b349a0a4c55f448fc1164c" target="_blank" rel="noopener">BMW M8 2018</a> by SergioRafaelH · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>mirage.bin · <a href="https://sketchfab.com/3d-models/35965c7eb6804ce9884e39ae353b68f2" target="_blank" rel="noopener">2020 Mitsubishi Mirage Facelift</a> by Ray2007ben · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ranger.bin · <a href="https://sketchfab.com/3d-models/7dcc4fb472ab4e7eb8ae19ad036e2bf9" target="_blank" rel="noopener">Ford Ranger Raptor 2019</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ek9.bin · <a href="https://sketchfab.com/3d-models/9c16754471f64040af8661765549357f" target="_blank" rel="noopener">Honda Civic Type R (EK9)</a> by LePoint_BAT · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>focus.bin · <a href="https://sketchfab.com/3d-models/9a4b0859a3484e2ebfbc9eb54537b5eb" target="_blank" rel="noopener">Ford Focus ST (MK3)</a> by Savelliy 07 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>enzo.bin · <a href="https://sketchfab.com/3d-models/96c16ea6d7704ad397a8f02bf0250bff" target="_blank" rel="noopener">Ferrari Enzo</a> by Carlos.Maciel · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>modelx.bin · <a href="https://sketchfab.com/3d-models/6a5469a1b776431cb1e1e17a72a2c4f5" target="_blank" rel="noopener">Tesla Model X</a> by Abdul.Hannan · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>gto250.bin · <a href="https://sketchfab.com/3d-models/849c88c65911496d92363dc2980f6f4e" target="_blank" rel="noopener">1964 Ferrari 250 GTO</a> by dagtholander · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>laferrari.bin · <a href="https://sketchfab.com/3d-models/6434844181d7463b93d5a388a8e62347" target="_blank" rel="noopener">Ferrari Laferrari</a> by 592818 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>stepside.bin · <a href="https://sketchfab.com/3d-models/d804d7898eb64073b316aeae40a52741" target="_blank" rel="noopener">Dodge-b-series-pickup-1953-custom-car</a> by 7117347767 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>fusion.bin · <a href="https://sketchfab.com/3d-models/d43cf0e2d0e449b685aee3cd40e95c5f" target="_blank" rel="noopener">Ford Fusion Sport</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>mazda6.bin · <a href="https://sketchfab.com/3d-models/c551bd5dbfa84d2eb5bc8ddd60536d2f" target="_blank" rel="noopener">Mazda 6 Sport</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>300zx.bin · <a href="https://sketchfab.com/3d-models/8c04336a4ed84f6f836760db8256f9f0" target="_blank" rel="noopener">Nissan Fairlady 300ZX (Z32) 1989</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>slr.bin · <a href="https://sketchfab.com/3d-models/872db2c3aed1445fbd8a2fa629c2d9aa" target="_blank" rel="noopener">Mercedes SLR</a> by larryvm · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>r32.bin · <a href="https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4" target="_blank" rel="noopener">Nissan Skyline R32 GT-R</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>240z.bin · <a href="https://sketchfab.com/3d-models/0d9286ebb8cc426e993e1d398b874a34" target="_blank" rel="noopener">Nissan Fairlady Z S30(240Z) 1978</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>beetle.bin · <a href="https://sketchfab.com/3d-models/4332c636722c4d5da3b8b3e8abf25c74" target="_blank" rel="noopener">Volkswagen Beetle</a> by chris_r32 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>stagea.bin · <a href="https://sketchfab.com/3d-models/1e4013d3f11c42938c2aef58cac0c217" target="_blank" rel="noopener">Nissan Skyline Wagon</a> by Lucas.Karlsmoen · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>mazda3.bin · <a href="https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4" target="_blank" rel="noopener">Mazda 3 Hatchback vector</a> by Antonis_zks · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>stella.bin · <a href="https://sketchfab.com/3d-models/3dc781608e6f493da26753bfd555ab23" target="_blank" rel="noopener">1930&#x27;s Renault Stella</a> by Carrozze DÄULARI · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>tanga.bin · <a href="https://sketchfab.com/3d-models/2bd33ec2fb5843329baecc1afa395e26" target="_blank" rel="noopener">1930&#x27;s Renault Tanga</a> by Carrozze DÄULARI · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>chevelle.bin · <a href="https://sketchfab.com/3d-models/7558ed69102a4d59be0ab1db25fc5dd3" target="_blank" rel="noopener">1968 Chevrolet Chevelle SS</a> by Libau Media · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>bravo.bin · <a href="https://sketchfab.com/3d-models/1cfa2efd3e554971b6f835792706acca" target="_blank" rel="noopener">1974 Lamborghini Bravo concept</a> by Pedram · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>ducato.bin · <a href="https://sketchfab.com/3d-models/8a651ad182414bb0a8b6c6d8d5bd7c01" target="_blank" rel="noopener">2014 Fiat Ducato</a> by razor24 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>lp500.bin · <a href="https://sketchfab.com/3d-models/32e9ee8d129e4c2992e1753b4fc3094c" target="_blank" rel="noopener">Lamborghini Countach lp500s - Special 500k views</a> by SDC PERFORMANCE™️ · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>murano.bin · <a href="https://sketchfab.com/3d-models/a0ae47edf24b4e8ea3b4d66afd70a95e" target="_blank" rel="noopener">2008 Nissan Murano Z50</a> by GT500Kicks! · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>f150.bin · <a href="https://sketchfab.com/3d-models/109850030d3943768f2c0af603343418" target="_blank" rel="noopener">2015 F150</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>i30.bin · <a href="https://sketchfab.com/3d-models/036a13aefc3f48c5ba996aa2361b429e" target="_blank" rel="noopener">2011 Hyundai i30 FD</a> by D3NK · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>silverado.bin · <a href="https://sketchfab.com/3d-models/17fef9881f9c4d5587dec6c06125562e" target="_blank" rel="noopener">2005 Chevrolet SIlverado SS</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>charger.bin · <a href="https://sketchfab.com/3d-models/82feaaceb0f54d6f9121a637a87385fe" target="_blank" rel="noopener">Dodge Charger 1968</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>baja.bin · <a href="https://sketchfab.com/3d-models/296737f33d404f33a3376acb4d616cc5" target="_blank" rel="noopener">Ford F150 Baja</a> by David_Holiday · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+
 <p>ae86.bin · <a href="https://sketchfab.com/3d-models/fe02fba6302e450ea8424591493341ea" target="_blank" rel="noopener">Toyota Corolla AE86 Trueno</a> by Lexyc16 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
 </details>
 <div class="row wide" id="garage" style="display:none"></div><p id="spec"></p>
@@ -797,7 +887,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 </details>
 <h2>Graphics</h2><div class="wide" id="modes"><button id="safeMode">Safe</button><button id="lite">Low</button><button id="lo">Performance</button><button id="regular">Balanced</button><button id="hi">High</button><button id="ultra">Ultra High</button><button id="super">Extra High</button><button id="cinema">Cinematic</button><button id="userQuality">Custom</button><button id="balanced">Auto · 60 FPS</button></div>
 <div id="customPanel" hidden><h2>Scene detail</h2><div class="row wide"><button id="q_lo">Lite</button><button id="q_regular">Mid</button><button id="q_hi">High</button><button id="q_ultra">Ultra</button><button id="q_super">Max</button></div></div>
-<p id="renderLabel"></p><p>Only Auto changes quality while you drive. The resolution slider adjusts the selected preset.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
+<p id="renderLabel"></p><p>Only Auto changes quality while you drive. The output size shows any pixel limit. On touch devices, reload after selecting Ultra or higher for the larger textures when memory allows.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="125" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
 <h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>
@@ -816,7 +906,52 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 </section></div>
 <div class="row wide" id="foot"><button id="reset">Repair &amp; reset</button><button id="resume">Resume drive</button></div></section></div>
 <div id="load"><div><strong>SUNDRIVE</strong><i></i><small id="phase">LOADING SUNDRIVE</small><button id="safeStart">Use safe mode</button></div></div>
+<!--
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
 <script>
+
 (async()=>{
 'use strict'
 const $=id=>document.getElementById(id)

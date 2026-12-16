@@ -13,7 +13,7 @@ function part(first,last){
  assert(a>=0&&b>a,first+last)
  return game.slice(a,b)
 }
-const production=['world','geometry','car','physics','collection','impacts','roadfleet','footpaths','actors','events','gps','gpu','region','districts','frontier','marina']
+const production=['world','geometry','car','physics','collection','impacts','roadfleet','footpaths','actors','events','gps','gpu','region','approach','districts','frontier','marina']
  .map(n=>n==='gps'?read(n).split('const landmarks=')[0]:read(n)).join('\n')
 const test=`
 const $=id=>({textContent:id==='district'?'Downtown':'',hidden:true,setAttribute(){}})

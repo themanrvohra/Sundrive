@@ -427,6 +427,34 @@ function countryside(){
  E.raiseSurface(start,1)
 }
 function conifer(model,distant=false){
+ if(woodland){
+  const id=32+model,{crown}=specimenData[id]
+  const R=randomStream(2071+model*917)
+  const tint=[0x507a54,0x477264,0x65904b][model]
+  // Preserve the measured trunk bend and branch envelope in every view.
+  if(!distant)botanicalMesh(id,bark,model===2?0xd4b69a:0xd3a98c)
+  else trunk([[0,-.026,0,.019],[0,.38,0,.014],[0,.81,0,.009],[0,1,0,.001]],4,bark,0xc9a385)
+  for(let i=0;i<crown.length;i++){
+   let [p,q]=crown[i],h=p[1],a=Math.atan2(p[0]-q[0],p[2]-q[2])
+   const depth=hypot(p[0]-q[0],p[2]-q[2])
+   const span=.052+R()*.032+depth*.19
+   let gain=.87+.33*R()+.22*h
+   if(!distant&&i%3===0)line(q,p,.0035,0x68543b)
+   if(distant&&i%3===1)continue
+   for(let s of [-1,1]){
+    const k=span*s*(distant?.98:.81)
+    const tip=polar(p,a,span*(distant?.84:.69),-.029)
+    const ex=polar(p,a+1.57,k,-.045-.022*model)
+    const edge=polar(q,a,depth*.38,-.048)
+    const root=polar(q,a+.53*s,-.012,.012)
+    const upper=polar(p,a,span*.23,.041)
+    const c=shadeColor(tint,gain*(1+.094*s))
+    quad(tip,ex,polar(edge,a+1.57,k*.72,-.013),root,c,sprays[1]|cut)
+    if(!distant&&i%3!==0)quad(upper,polar(p,a+1.57,k*.78,-.026),edge,root,shadeColor(c,1.13),sprays[1]|cut)
+   }
+  }
+  return
+ }
  let R=randomStream(314+model*278),col=[0x376446,0x3e6c60,0x507246][model]
  trunk([[0,0,0,.022],[.006,.04,0,.018],[.004,.31,0,.013],[-.005,.6,0,.008],[0,1,0,.001]],7,bark,0xb9866c)
  for(let j=0;j<78;j++){
@@ -674,7 +702,119 @@ function verges(){
   }
  }
 }
-function understoryBeds(){
+// Field notes are deterministic. Fine ground cover is batched by habitat and
+// all branches reuse the atlas that already drives the vegetation wind pass.
+function habitatBeds(){
+ function plant(id,x,z,size=1,y=-.145,tint=W,turn=0){
+  const from=E.size()
+  botanicalMesh(id,id<37?bark:id<39?rockTex:woodland|cut,
+   id<37?0xc3a88a:id<39?0xacb78f:tint)
+  E.pose(from,x,y,z,sin(turn)*size,cos(turn)*size)
+ }
+ function detail(draw,h,r,limit){
+  const item=prototypeMesh(()=>draw(false),h,r,-limit)
+  item.farStart=E.size();draw(true);item.farEnd=E.size()
+  return item
+ }
+ // Bermudagrass combines cutout leaves with individual clumps in depth.
+ function sod(x,z,height,width,angle,tint){
+  const c=cos(angle)*width,s=sin(angle)*width
+  const A=[x-c,-.189,z+s],B=[x+c,-.189,z-s]
+  const C=[x+c+.08,height,z-s-.047],D=[x-c+.067,height*.91,z+s-.064]
+  tri(D,C,B,tint,woodland|cut,.006,.506,.494,.506,.494,.744)
+  tri(D,B,A,tint,woodland|cut,.006,.506,.494,.744,.006,.744)
+ }
+ // Seed heads and dry runners weave between the soft clumps. The same seed
+ // ensures the primary clusters survive a change of viewing distance.
+ const grass=[0,1,2,3,4].map(i=>detail(far=>{
+  const S=randomStream(541+234*i)
+  for(let j=0;j<28;j++){
+   const x=(S()-.5)*2.92,z=(j-13.5)*.248+(S()-.5)*.31
+   const size=3.01+S()*2.29,t=S()*tau
+   const tint=shadeColor([0xeff8c6,0xffefa1,0xd7e7c0,0xfaf8df,0xbde29c][i],.91+S()*.15)
+   if(far&&j%2!==0)continue
+   sod(x,z,size*.083,size*(far?.271:.204),t,tint)
+   sod(x,z,size*.073,size*.202,t+1.035,shadeColor(tint,.92))
+   if(!far&&j%4!==2)plant(j%4===1?47:j%4===3?44:43,x,z,size,-.145,tint,t)
+   if(!far&&j%3===0)plant(46,x+.048,z+.05,size*.78,-.156,tint,t+.94)
+   if(j%4===0){
+    for(let k=0;k<(far?2:5);k++){
+     const a=t+k*2.4,b=.18+.052*k
+     const p=[x,-.174,z],q=polar(p,a,.078,b),u=polar(q,a,.073,.124)
+     const green=i===1?0xb3a962:i===4?0x698443:0x91a44b
+     tri(p,polar(q,a+1.57,.026,0),u,shadeColor(green,.88))
+     if(k===0||k===3)tri(polar(u,a+1.57,.015,-.03),polar(u,a-1.57,.015,-.03),polar(u,a,.051,.077),0xd5b779)
+    }
+   }
+  }
+ },.275,4.34,108))
+ // The seed scale for ornamental planting is smaller and the base sits on
+ // the raised soil rather than the recessed highland terrain.
+ const garden=detail(far=>{
+  plant(39,0,0,1.117,-.019)
+  if(far)return
+  plant(48,-.392,.17,3.73,-.179,0xffe9e1,2.4)
+  plant(40,.28,-.21,5.2,-.034,0xffdbeb,1.1)
+ },.29,1.07,81)
+ const brush=detail(far=>{
+  plant(42,0,0,6.32,-.369,0xe9fadc)
+  for(let j=0;j<12;j++){
+   let a=j*2.4
+   let tip=[.29*cos(a),.26+.045*(j%7),.29*sin(a)]
+   quad(polar(tip,a-1.57,.33,0),polar(tip,a+1.57,.32,.045),[.13,-.16,0],[-.13,-.16,0],0x658349,sprays[0]|cut)
+  }
+  if(!far)plant(40,.22,.25,6.72,-.145,0xffdfdf,1.4)
+ },.57,1.25,101)
+ const beach=detail(far=>{
+  plant(41,0,0,6.89,-.115,0xecebb9,.61)
+  if(!far){
+   plant(43,.32,.036,5.48,-.096,0xf5e0a3,.4)
+   plant(44,-.21,.128,4.71,-.124,0xf8ecad,-.35)
+   plant(45,.076,.26,3.77,-.133,0xe3e2ad,1.73)
+  }
+ },.28,1.17,92)
+ const stump=detail(far=>{
+  plant(35,0,0,1.74,-.107,0xe7edda)
+  sod(.72,-.22,.242,.47,1.3,0xecf8c6)
+  sod(.26,-.6,.191,.62,-.49,0xa8b48a)
+  if(!far){
+   plant(44,.35,.24,4.68,-.12)
+   plant(47,-.406,.537,4.31,-.143)
+  }
+ },.42,1.72,145)
+ const log=detail(far=>{
+  plant(36,0,0,1,-.193,0xefe6d9)
+  sod(.07,.327,.19,.961,.03,0xe4f9c6)
+  sod(-.77,-.37,.24,.81,-.27,0xb3c46c)
+  if(!far){
+   plant(38,.94,.44,.464,-.138)
+   plant(46,-.77,.42,3.15,-.143)
+   plant(44,-1.13,.34,4.35,-.143)
+  }
+ },.36,2.58,155)
+ const moss=[37,38].map(id=>prototypeMesh(()=>plant(id,0,0,1.16,-.109),.49,2.08,-346))
+ // Umbrellas of bracken and scattered dry stalks fill the gaps at
+ // the edge of the woods. Preserve the flat centre of each road.
+ const thicket=[0,1].map(i=>detail(far=>{
+  const S=randomStream(2190+131*i)
+  for(let j=0;j<10;j++){
+   const angle=j*2.4,r=1.31+2.16*S()
+   const x=r*cos(angle),z=r*sin(angle),size=.58+.94*S()
+   const bottom=[x,-.184,z]
+   sod(x,z,.43*size,1.04*size,angle+.64,i?0xf5e197:0xdaf1bf)
+   if(far&&j%3===0)continue
+   for(let k=0;k<(far?4:9);k++){
+    const a=angle+k*2.4,tip=polar(bottom,a,size*(.41+.17*(k%3)),size*(.94+.44*cos(k)))
+    const color=i?0x8a9749:0x65804d
+    quad(polar(tip,a+1.57,.58*size,.02),polar(tip,a-1.57,.58*size,.29),
+     polar(bottom,a-1.57,.29,0),polar(bottom,a+1.57,.29,0),shadeColor(color,.88+.27*sin(a)),sprays[0]|cut)
+   }
+  }
+ },.8,5.8,266))
+ const wet=(x,z)=>.69*sin(x*.0088+z*.0151)+.56*cos(z*.0136-x*.0228)+.31*sin(.073*x+.038*z)
+ return {grass,garden,brush,beach,stump,log,moss,thicket,wet}
+}
+function understoryBeds(cover){
  if(!urbanKit||typeof landscapeAtlas==='undefined'||!landscapeAtlas)return
  // Compact herbaceous clusters are most visible from low chase cameras.
  // All 3D models share a single small leaf-atlas texture and existing winds.
@@ -715,7 +855,8 @@ function understoryBeds(){
  },.016,.78,-52)
  for(let [x,z,a,k] of meadow){
   if(R()>.168)continue
-  place(R()>.81?blossom:tussock,x,z,a+R()*tau,k)
+  const bed=R()>.81?blossom:tussock
+  place(cover&&z<=1027?cover.garden:bed,x,z,a+R()*tau,k)
  }
  for(let [x,z,a,k] of vergeBeds){
   if(z>1300&&z<3450&&R()<.13){
@@ -723,19 +864,24 @@ function understoryBeds(){
    continue
   }
   if(R()>.29)continue
-  place(R()>.38?fern:gauze,x+cos(a),z+sin(a),a,k)
+  const chosen=R()>.38?fern:gauze
+  const bed=cover?(z<=1027?cover.garden:cover.wet(x,z)>.16?fern:cover.brush):chosen
+  place(bed,x+cos(a),z+sin(a),a,k)
  }
  for(let [x,z,a,k] of boulders)if(R()<.28)place(gravel,x,z,a,k)
  for(let [x,z] of parks)for(let j=0;j<22;j++){
   const a=R()*tau
-  place(j%3?fern:blossom,x+cos(a)*23,z+sin(a)*23,a,.77+R()*.6)
+  place(cover&&j%2?cover.garden:j%3?fern:blossom,x+cos(a)*23,z+sin(a)*23,a,.77+R()*.6)
  }
  // Beach-side grass runs, grouped around the hardscape. Leave the driving
  // lanes clear, particularly the straight through public beach access.
  for(let i=-1470;i<1470;i+=7.2+5*R()){
   if(abs(i-round(i/168)*168)<10)continue
   let y=-2824-R()*5
-  for(let j=0;j<3;j++)place(j===0?gauze:tussock,i+R()*2,y+R()*1.5,R()*tau,.7+R()*.94)
+  for(let j=0;j<3;j++){
+   const dune=cover&&j===1
+   place(dune?cover.beach:j===0?gauze:tussock,i+R()*2,y+R()*1.5-(dune?2.31:0),R()*tau,.7+R()*.94)
+  }
   if(R()<.51)place(gravel,i,-2920+R()*6,R()*tau,.37+R()*.47)
  }
  for(let x=-1480;x<1480;x+=3.8+R()*9.4){
@@ -750,9 +896,10 @@ function understoryBeds(){
  for(let i=1;i<30;i+=2)place(rocks,-1450+100*i+32,-2928,R()*tau,.88+R())
 }
 function undergrowth(){
- understoryBeds()
- let R=randomStream(663),types=[]
- for(let i=0;i<5;i++)types.push(prototypeMesh(()=>{
+ const cover=woodland?habitatBeds():null
+ understoryBeds(cover)
+ let R=randomStream(663),types=cover?cover.grass:[]
+ if(!cover)for(let i=0;i<5;i++)types.push(prototypeMesh(()=>{
   for(let j=0;j<103;j++){
    let x=(R()-.5)*3.18,z=(R()-.5)*7,y=.09+R()**1.5*.39,d=.013+R()*.015,t=R()*tau
    let c=shadeColor([0x839855,0x929b52,0xad975a,0x718441,0x746f34][i],.76+.36*R())
@@ -771,16 +918,34 @@ function undergrowth(){
    }
   }
  },.28,4,-112))
- for(let [x,z,a,k] of meadow)place(types[floor(R()*5)],x,z,a,k)
+ for(let [x,z,a,k] of meadow){
+  const dry=cover?cover.wet(x,z):0,choice=floor(R()*5)
+  const patch=dry<-.55?types[1]:dry>.54?types[4]:types[choice]
+  place(cover&&z>=509&&z<=1027?cover.garden:patch,x,z,a,k)
+ }
  let shrubs=[0,1,2].map(i=>prototypeMesh(()=>{
   for(let j=0;j<41;j++){
-   let t=j*2.399,r=R()*.68,y=.52+R()*.89-r*.46,c=shadeColor([0x537c36,0x76934b,0xa7672d][i],R()*.5+.81)
+   let t=j*2.399,r=R()*.68,y=.52+R()*.89-r*.46
+   const leaf=i===0?0x537c36:i===1?0x76934b:y>1.04?0xb25737:y>.73?0x88823e:0x4f7439
+   const c=shadeColor(leaf,R()*.49+.79)
    let p=[sin(t)*r,0,cos(t)*r],d=polar(p,t,.65,y)
    quad(polar(d,t+1.57,.61,0),polar(d,t-1.57,.61,.24),polar(p,t-1.57,.46,-.09),polar(p,t+1.57,.46,-.09),c,sprays[i]|cut)
   }
  },.58,1.86,-422))
- for(let [x,z,a,k] of vergeBeds)place(shrubs[floor(R()*3)],x,z,a,k)
- for(let {x,z,a,h} of forest)if(z>1040&&R()<.28)place(shrubs[floor(R()*3)],x,z,a,.5+h*.033)
+ for(let [x,z,a,k] of vergeBeds){
+  const next=R()
+  const bed=cover&&z<=1027&&next<.37?cover.garden:shrubs[floor(next*3)]
+  place(bed,x,z,a,k)
+ }
+ for(let {x,z,turn,h} of forest)if(z>1040&&R()<.28){
+  const wet=cover?cover.wet(x,z):0,next=R()
+  const wild=cover&&z>1120&&abs(x)<1490&&h>10&&next>.54&&!inReserve(x,z)
+  const nearest=wild?closestRoad(x,z):null
+  const clear=wild&&nearest.d>(nearest.s?.half||0)+7.5
+  const bed=clear?cover.thicket[+(wet<.06)]:
+   cover&&wet>.56?cover.moss[0]:shrubs[floor(next*3)]
+  place(bed,x,z,turn,.5+h*.033)
+ }
  const rocks=[0,1,2].map(i=>prototypeMesh(()=>{
   let rows=[]
   for(let k=0;k<7;k++){
@@ -796,7 +961,17 @@ function undergrowth(){
    rows=pts
   }
  },.46,2,-755))
- for(let [x,z,a,k] of boulders)place(rocks[floor(R()*3)],x,z,a,k)
+ for(let [x,z,a,k] of boulders){
+  let bed=rocks[floor(R()*3)],scale=k
+  if(cover){
+   const next=R(),wet=cover.wet(x,z)
+   if(z>1050&&k<1.45&&next<.235){
+    bed=next<.124?cover.stump:cover.log
+    scale=clamp(k,.84,1.17)
+   }else if(wet>-.33||next<.5)bed=cover.moss[+(next>.51)]
+  }
+  place(bed,x,z,a,scale)
+ }
 }
 // Harbor at sea level. Floating docks sit 6 m below the original quay.
 function marina(){

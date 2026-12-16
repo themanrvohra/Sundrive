@@ -1,0 +1,122 @@
+[
+  {
+    "id": "shelter",
+    "file": "bus-shelter-90077332.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/bus-shelter-90077332",
+    "download": "https://www.innerscene.com/api/library/bus-shelter-90077332/download",
+    "sha256": "41e58588b46cb42919704e2809822c5396b5a48adfe249b6adac916616389b0d",
+    "usage": "Airport shuttle shelters and island bus stops",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "pay",
+    "file": "car-park-pay-station-3479b507.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/car-park-pay-station-3479b507",
+    "download": "https://www.innerscene.com/api/library/car-park-pay-station-3479b507/download",
+    "sha256": "498ba4faf8b6be5ee3a0db37a1c31342f22c44a417d1d9937c383b00c01f0424",
+    "usage": "Short-stay parking payment stations",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "kiosk",
+    "file": "airport-self-service-check-in-kiosk-130c62b6.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/airport-self-service-check-in-kiosk-130c62b6",
+    "download": "https://www.innerscene.com/api/library/airport-self-service-check-in-kiosk-130c62b6/download",
+    "sha256": "cdfe54b1983894f6022e01b9001b4d1906f97946bf3c327bebe79366734c0109",
+    "usage": "Self-service check-in at departing passenger curbs",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "lobby",
+    "file": "hotel-lobby-with-reception-desk-5e2f800f.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/hotel-lobby-with-reception-desk-5e2f800f",
+    "download": "https://www.innerscene.com/api/library/hotel-lobby-with-reception-desk-5e2f800f/download",
+    "sha256": "ff7590faed773d6cb7771edcc13c7e35f8a53f56a90ca71f0e5f97de0a912ee2",
+    "usage": "Furnished arrivals hotel lounge and luggage trolley",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "terrace",
+    "file": "row-of-three-townhouses-c954dc27.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/row-of-three-townhouses-c954dc27",
+    "download": "https://www.innerscene.com/api/library/row-of-three-townhouses-c954dc27/download",
+    "sha256": "1bf796ef28f1c4198086594c112b0168a70d55edf345b02b80547e414448693a",
+    "usage": "Three-unit residential terraces",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "courtyard",
+    "file": "two-storey-g-1-house-on-a-30-x-40-ft-plot-exterior-3d847b07.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/two-storey-g-1-house-on-a-30-x-40-ft-plot-exterior-3d847b07",
+    "download": "https://www.innerscene.com/api/library/two-storey-g-1-house-on-a-30-x-40-ft-plot-exterior-3d847b07/download",
+    "sha256": "cf0e869cf89b0d2565dc63c168d38500c926920bff6dc76e33f149153f6b8fb1",
+    "usage": "Courtyard houses in Aurelia",
+    "changes": "Quantization, material remapping, street-scale detail selection. See pack_architecture.py."
+  },
+  {
+    "id": "shuttle",
+    "file": "airport-apron-bus-302572c1.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/airport-apron-bus-302572c1",
+    "download": "https://www.innerscene.com/api/library/airport-apron-bus-302572c1/download",
+    "sha256": "e7078216757e81d219019a49bbc4df1a34294a6cfb8afce3582f7463b9c38db5",
+    "usage": "Static passenger shuttles on commercial aircraft stands",
+    "changes": "Quantization, material remapping, removed hidden interior geometry. See pack_architecture.py."
+  },
+  {
+    "id": "van",
+    "file": "panel-van-medium-34ef7cf5.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/panel-van-medium-34ef7cf5",
+    "download": "https://www.innerscene.com/api/library/panel-van-medium-34ef7cf5/download",
+    "sha256": "265b01b29c1650d1b0899bb94e5cd09cd41a9ff0e029936725a2756dd291c6fc",
+    "usage": "Static commercial panel vans on the terminal servicing lanes",
+    "changes": "Blender 4.3 triangle reduction, millimetre welding and shared palette conversion. See pack_architecture.py."
+  },
+  {
+    "id": "tanker",
+    "file": "semi-trailer-tanker-stainless-tank-f5af87a5.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/semi-trailer-tanker-stainless-tank-f5af87a5",
+    "download": "https://www.innerscene.com/api/library/semi-trailer-tanker-stainless-tank-f5af87a5/download",
+    "sha256": "3a27d7f877b0595e4bc8a124581ca8f0b56a0825d5c369ebc7a783ddf903e486",
+    "usage": "Staged fuel tank trailers on designated apron loading bays",
+    "changes": "Blender 4.3 triangle reduction, millimetre welding and shared palette conversion. See pack_architecture.py."
+  },
+  {
+    "id": "hvac",
+    "file": "rooftop-packaged-air-conditioning-unit-9e9a0ddd.glb",
+    "author": "Innerscene Corp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/rooftop-packaged-air-conditioning-unit-9e9a0ddd",
+    "download": "https://www.innerscene.com/api/library/rooftop-packaged-air-conditioning-unit-9e9a0ddd/download",
+    "sha256": "c6c794b157b7bf85151c21835aa68a6ea79488eda2a973e2a1fa011587d8c660",
+    "usage": "Packaged air conditioning plant on hotel and office roofs",
+    "changes": "Blender 4.3 triangle reduction, millimetre welding and shared palette conversion. See pack_architecture.py."
+  }
+]

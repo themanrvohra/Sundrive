@@ -658,5 +658,740 @@
       "source": "https://sketchfab.com/3d-models/toyota-corolla-ae86-trueno-fe02fba6302e450ea8424591493341ea",
       "title": "Toyota Corolla AE86 Trueno"
     }
+  },
+  "123c10": {
+    "uid": "123c10f376ec4f18b93c73afc382808b",
+    "name": "Tesla Model 3",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/123c10f376ec4f18b93c73afc382808b",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-150/123c10f376ec4f18b93c73afc382808b.glb",
+    "sha256": "248f2ed9d0d87d81d79bed1bb2902cbe97b45be31a595db861a32a71709cf7d9",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/tesla-model-3-123c10f376ec4f18b93c73afc382808b",
+      "title": "Tesla Model 3"
+    }
+  },
+  "3484b0": {
+    "uid": "3484b0ddb0254da5bdd3c564ab3776e8",
+    "name": "1966 Lamborghini Miura",
+    "author": "the 86 guy",
+    "url": "https://sketchfab.com/3d-models/3484b0ddb0254da5bdd3c564ab3776e8",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-007/3484b0ddb0254da5bdd3c564ab3776e8.glb",
+    "sha256": "324c6780e167ef8e782b67208ee537f583f2d16440c2b3d757adb49a49d5e7ac",
+    "glb_credit": {
+      "author": "the_86_guy (https://sketchfab.com/the_86_guy)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1966-lamborghini-miura-3484b0ddb0254da5bdd3c564ab3776e8",
+      "title": "1966 Lamborghini Miura"
+    }
+  },
+  "4223fc": {
+    "uid": "4223fcc87baa4ac58be2910a5367d7d0",
+    "name": "'67 Mustang (High poly)",
+    "author": "Nick Broad",
+    "url": "https://sketchfab.com/3d-models/4223fcc87baa4ac58be2910a5367d7d0",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-050/4223fcc87baa4ac58be2910a5367d7d0.glb",
+    "sha256": "89e68c71a3d2282969bef76ece51a10a2ed77a9d63af596a9171b0fcaa80380f",
+    "glb_credit": {
+      "author": "Nick Broad (https://sketchfab.com/nickbroad)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/67-mustang-high-poly-4223fcc87baa4ac58be2910a5367d7d0",
+      "title": "'67 Mustang (High poly)"
+    }
+  },
+  "65917c": {
+    "uid": "65917c52e0b24f1289126128600ed7aa",
+    "name": "2015 Audi Q7",
+    "author": "razor24",
+    "url": "https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-099/65917c52e0b24f1289126128600ed7aa.glb",
+    "sha256": "8f40bd0d2fc6028c8e20dc7ad23cb39084ecf97ac2d730262b95cd9518e87ec9",
+    "glb_credit": {
+      "author": "razor24 (https://sketchfab.com/razor24)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2015-audi-q7-65917c52e0b24f1289126128600ed7aa",
+      "title": "2015 Audi Q7"
+    }
+  },
+  "8330bd": {
+    "uid": "8330bdf5cbaf4e25a9031990ca8621de",
+    "name": "2021 Cadillac Escalade",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/8330bdf5cbaf4e25a9031990ca8621de",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-025/8330bdf5cbaf4e25a9031990ca8621de.glb",
+    "sha256": "b1aa9900acb46b011c5c76c1fbc61bf658e95a1554dff899e931ca9c3563c15a",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2021-cadillac-escalade-8330bdf5cbaf4e25a9031990ca8621de",
+      "title": "2021 Cadillac Escalade"
+    }
+  },
+  "818ba3": {
+    "uid": "818ba34d6b5a428491435d76726c8f0a",
+    "name": "Cadillac Escalade EXT",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/818ba34d6b5a428491435d76726c8f0a",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-100/818ba34d6b5a428491435d76726c8f0a.glb",
+    "sha256": "2daa2f6aa2c60b6b7fa3988c7f1f1e7e556543abff12e62181935cf39c88799c",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/cadillac-escalade-ext-818ba34d6b5a428491435d76726c8f0a",
+      "title": "Cadillac Escalade EXT"
+    }
+  },
+  "a215ec": {
+    "uid": "a215ec0aa4064008b3ca5b1a71e133a3",
+    "name": "Bentley Continental GT",
+    "author": "e4Alex4",
+    "url": "https://sketchfab.com/3d-models/a215ec0aa4064008b3ca5b1a71e133a3",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-113/a215ec0aa4064008b3ca5b1a71e133a3.glb",
+    "sha256": "a14cac342393b79a2ce7dbfa72458ce54f2355c4f8d2fc15dfa089094f911cf7",
+    "glb_credit": {
+      "author": "e4Alex4 (https://sketchfab.com/e4Alex4)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bentley-continental-gt-a215ec0aa4064008b3ca5b1a71e133a3",
+      "title": "Bentley Continental GT"
+    }
+  },
+  "1fbf29": {
+    "uid": "1fbf29e297bd4a17ac39a00a378441d8",
+    "name": "Tesla Roadster 2020",
+    "author": "metarex.4d",
+    "url": "https://sketchfab.com/3d-models/1fbf29e297bd4a17ac39a00a378441d8",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-057/1fbf29e297bd4a17ac39a00a378441d8.glb",
+    "sha256": "6aa25ded1c3af2ee6fe751d557e6dfc6f939f298c58d1f08d8e68b8077a02ef8",
+    "glb_credit": {
+      "author": "metarex.4d (https://sketchfab.com/metarex.4d)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8",
+      "title": "Tesla Roadster 2020"
+    }
+  },
+  "10ad6b": {
+    "uid": "10ad6b7608474ec8aac778934723c151",
+    "name": "Audi Quattro Rally",
+    "author": "Matthew Hirst",
+    "url": "https://sketchfab.com/3d-models/10ad6b7608474ec8aac778934723c151",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-154/10ad6b7608474ec8aac778934723c151.glb",
+    "sha256": "5e46c2fe5fd2540ead340ff8e0d540749355d59280d1a5ba7dc418485fe7d5e7",
+    "glb_credit": {
+      "author": "Matthew Hirst (https://sketchfab.com/Mrhirsty98)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/audi-quattro-rally-10ad6b7608474ec8aac778934723c151",
+      "title": "Audi Quattro Rally"
+    }
+  },
+  "d76b94": {
+    "uid": "d76b94884432422b966d1a7f8815afb5",
+    "name": "2021 Lamborghini Countach LPI 800-4",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/d76b94884432422b966d1a7f8815afb5",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-052/d76b94884432422b966d1a7f8815afb5.glb",
+    "sha256": "f5cc6d0e2d87c296bbab6d01c46d6d591fc361a6e3dede8df67dbc66c372b950",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5",
+      "title": "2021 Lamborghini Countach LPI 800-4"
+    }
+  },
+  "e424cc": {
+    "uid": "e424cc4c21c7424aaa18b5aa9cdba277",
+    "name": "2020 Porsche 718 Cayman GT4 Rigged",
+    "author": "ZRA Performance",
+    "url": "https://sketchfab.com/3d-models/e424cc4c21c7424aaa18b5aa9cdba277",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-103/e424cc4c21c7424aaa18b5aa9cdba277.glb",
+    "sha256": "425966f46fcd5d832c64ef51134befe01efed064830cf54f0d36da29fe217e9e",
+    "glb_credit": {
+      "author": "ZRA Performance (https://sketchfab.com/zrautomotive)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-porsche-718-cayman-gt4-rigged-e424cc4c21c7424aaa18b5aa9cdba277",
+      "title": "2020 Porsche 718 Cayman GT4 Rigged"
+    }
+  },
+  "1e171b": {
+    "uid": "1e171bfe615847bab19e99799a7d96d0",
+    "name": "Cadillac CTS",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/1e171bfe615847bab19e99799a7d96d0",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/1e171bfe615847bab19e99799a7d96d0.glb",
+    "sha256": "67bf270ababd98d7cb923dcc7b14b789ea37ddde353b5d51be5043181342217b",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/cadillac-cts-1e171bfe615847bab19e99799a7d96d0",
+      "title": "Cadillac CTS"
+    }
+  },
+  "90ec23": {
+    "uid": "90ec23ca50104ad5946377518ec6eeca",
+    "name": "C6 Corvette",
+    "author": "SamTrav",
+    "url": "https://sketchfab.com/3d-models/90ec23ca50104ad5946377518ec6eeca",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-090/90ec23ca50104ad5946377518ec6eeca.glb",
+    "sha256": "5415825884c182fc630f076bf2806de0e24eb2d7d5f964ad70579a53a17becd9",
+    "glb_credit": {
+      "author": "SamTrav (https://sketchfab.com/SamuelTrav)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/c6-corvette-90ec23ca50104ad5946377518ec6eeca",
+      "title": "C6 Corvette"
+    }
+  },
+  "a0159b": {
+    "uid": "a0159b9bee094c2d8f9b9d5694c94f45",
+    "name": "AUDI Q3 SPORTBACK",
+    "author": "3DCars4U",
+    "url": "https://sketchfab.com/3d-models/a0159b9bee094c2d8f9b9d5694c94f45",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-019/a0159b9bee094c2d8f9b9d5694c94f45.glb",
+    "sha256": "ed6c0cd2d40d9f4049a53b6c18be1efeeadfdcc0178f3d8a16d78e96274a3bdc",
+    "glb_credit": {
+      "author": "simonovstepann37 (https://sketchfab.com/3dcarsforyou)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/audi-q3-sportback-a0159b9bee094c2d8f9b9d5694c94f45",
+      "title": "AUDI Q3 SPORTBACK"
+    }
+  },
+  "bb1dc5": {
+    "uid": "bb1dc5ec54b84a29a31490f0289838bd",
+    "name": "Audi RS5",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/bb1dc5ec54b84a29a31490f0289838bd",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-057/bb1dc5ec54b84a29a31490f0289838bd.glb",
+    "sha256": "20f59e15dd0d970d1c5986fe28d9ef6a18478af277e1606c10173f72b8c9ea14",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/audi-rs5-bb1dc5ec54b84a29a31490f0289838bd",
+      "title": "Audi RS5"
+    }
+  },
+  "dcd46c": {
+    "uid": "dcd46c60fcc9416e8750aed2e04f7071",
+    "name": "Bugatti Veyron",
+    "author": "Joe Jobson",
+    "url": "https://sketchfab.com/3d-models/dcd46c60fcc9416e8750aed2e04f7071",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-046/dcd46c60fcc9416e8750aed2e04f7071.glb",
+    "sha256": "fd31c63936ff5b7312fbdaea5e030f0f5e1ffa563c106440d366599943f4e67b",
+    "glb_credit": {
+      "author": "Joe Jobson (https://sketchfab.com/jjobson98)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bugatti-veyron-dcd46c60fcc9416e8750aed2e04f7071",
+      "title": "Bugatti Veyron"
+    }
+  },
+  "18686e": {
+    "uid": "18686ee8ea0b493da1ad006185ae5bc7",
+    "name": "Audi R8 Lms",
+    "author": "Todor Malakchiev",
+    "url": "https://sketchfab.com/3d-models/18686ee8ea0b493da1ad006185ae5bc7",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-154/18686ee8ea0b493da1ad006185ae5bc7.glb",
+    "sha256": "9931b31a934e78d270ef2ab30f031791242cb6e2c7de6ff06963a53d2a2738be",
+    "glb_credit": {
+      "author": "Todor Malakchiev (https://sketchfab.com/todormalakchiev)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/audi-r8-lms-18686ee8ea0b493da1ad006185ae5bc7",
+      "title": "Audi R8 Lms"
+    }
+  },
+  "16e5bc": {
+    "uid": "16e5bc3a62ab4b78a0ef95579a09a67c",
+    "name": "Bmw M1 Procar",
+    "author": "Todor Malakchiev",
+    "url": "https://sketchfab.com/3d-models/16e5bc3a62ab4b78a0ef95579a09a67c",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-058/16e5bc3a62ab4b78a0ef95579a09a67c.glb",
+    "sha256": "67ed875a986c58aa025414514c51c1b0215da2781964c4c02795e185f9df4fa3",
+    "glb_credit": {
+      "author": "Todor Malakchiev (https://sketchfab.com/todormalakchiev)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bmw-m1-procar-16e5bc3a62ab4b78a0ef95579a09a67c",
+      "title": "Bmw M1 Procar"
+    }
+  },
+  "e59dfe": {
+    "uid": "e59dfecc00b349a0a4c55f448fc1164c",
+    "name": "BMW M8 2018",
+    "author": "SergioRafaelH",
+    "url": "https://sketchfab.com/3d-models/e59dfecc00b349a0a4c55f448fc1164c",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-054/e59dfecc00b349a0a4c55f448fc1164c.glb",
+    "sha256": "15e14e4ce5bc2a0e3322167e624f37a44c1bf2f3b0fc58a8e6cba2aab0dcf95c",
+    "glb_credit": {
+      "author": "SergioRafaelH (https://sketchfab.com/SergioRafaelH)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/bmw-m8-2018-e59dfecc00b349a0a4c55f448fc1164c",
+      "title": "BMW M8 2018"
+    }
+  },
+  "35965c": {
+    "uid": "35965c7eb6804ce9884e39ae353b68f2",
+    "name": "2020 Mitsubishi Mirage Facelift",
+    "author": "Ray2007ben",
+    "url": "https://sketchfab.com/3d-models/35965c7eb6804ce9884e39ae353b68f2",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-156/35965c7eb6804ce9884e39ae353b68f2.glb",
+    "sha256": "38c468cceaacb308a0aa6b2343afd52a0669e75297297de137d929b184b69bf7",
+    "glb_credit": {
+      "author": "Ray2007ben (https://sketchfab.com/Ray2007ben)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2020-mitsubishi-mirage-facelift-35965c7eb6804ce9884e39ae353b68f2",
+      "title": "2020 Mitsubishi Mirage Facelift"
+    }
+  },
+  "7dcc4f": {
+    "uid": "7dcc4fb472ab4e7eb8ae19ad036e2bf9",
+    "name": "Ford Ranger Raptor 2019",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/7dcc4fb472ab4e7eb8ae19ad036e2bf9",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/7dcc4fb472ab4e7eb8ae19ad036e2bf9.glb",
+    "sha256": "18ef0cd00590b64f99981186eda7c27ee9ba9c1c030998a9d62f048dc0445007",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-ranger-raptor-2019-7dcc4fb472ab4e7eb8ae19ad036e2bf9",
+      "title": "Ford Ranger Raptor 2019"
+    }
+  },
+  "9c1675": {
+    "uid": "9c16754471f64040af8661765549357f",
+    "name": "Honda Civic Type R (EK9)",
+    "author": "LePoint_BAT",
+    "url": "https://sketchfab.com/3d-models/9c16754471f64040af8661765549357f",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-130/9c16754471f64040af8661765549357f.glb",
+    "sha256": "3df3a196b9ba290e4397d7bae3f88a407cec77d35544951a452078d5c1b76531",
+    "glb_credit": {
+      "author": "LePoint_BAT (https://sketchfab.com/LePointBAT)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/honda-civic-type-r-ek9-9c16754471f64040af8661765549357f",
+      "title": "Honda Civic Type R (EK9)"
+    }
+  },
+  "9a4b08": {
+    "uid": "9a4b0859a3484e2ebfbc9eb54537b5eb",
+    "name": "Ford Focus ST (MK3)",
+    "author": "Savelliy 07",
+    "url": "https://sketchfab.com/3d-models/9a4b0859a3484e2ebfbc9eb54537b5eb",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-108/9a4b0859a3484e2ebfbc9eb54537b5eb.glb",
+    "sha256": "34e1b7510796b4ad6e1faa44fbbdf9ad63a3004cd689055523acc6bc9612415c",
+    "glb_credit": {
+      "author": "Savelliy 07 (https://sketchfab.com/savelliy07)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-focus-st-mk3-9a4b0859a3484e2ebfbc9eb54537b5eb",
+      "title": "Ford Focus ST (MK3)"
+    }
+  },
+  "96c16e": {
+    "uid": "96c16ea6d7704ad397a8f02bf0250bff",
+    "name": "Ferrari Enzo",
+    "author": "Carlos.Maciel",
+    "url": "https://sketchfab.com/3d-models/96c16ea6d7704ad397a8f02bf0250bff",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-029/96c16ea6d7704ad397a8f02bf0250bff.glb",
+    "sha256": "1f714b68f631e8ecd032406f8a372490bb252399ad80a21fb41c1fbf0007d0ad",
+    "glb_credit": {
+      "author": "Carlos.Maciel (https://sketchfab.com/Carlos.Maciel)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ferrari-enzo-96c16ea6d7704ad397a8f02bf0250bff",
+      "title": "Ferrari Enzo"
+    }
+  },
+  "6a5469": {
+    "uid": "6a5469a1b776431cb1e1e17a72a2c4f5",
+    "name": "Tesla Model X",
+    "author": "Abdul.Hannan",
+    "url": "https://sketchfab.com/3d-models/6a5469a1b776431cb1e1e17a72a2c4f5",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-104/6a5469a1b776431cb1e1e17a72a2c4f5.glb",
+    "sha256": "5dca87310b938e9cb3959d862875950b8ec7f961f94c487cb8ed40a3579fc5f1",
+    "glb_credit": {
+      "author": "Abdul.Hannan (https://sketchfab.com/Abdul.Hannan)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/tesla-model-x-6a5469a1b776431cb1e1e17a72a2c4f5",
+      "title": "Tesla Model X"
+    }
+  },
+  "849c88": {
+    "uid": "849c88c65911496d92363dc2980f6f4e",
+    "name": "1964 Ferrari 250 GTO",
+    "author": "dagtholander",
+    "url": "https://sketchfab.com/3d-models/849c88c65911496d92363dc2980f6f4e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-050/849c88c65911496d92363dc2980f6f4e.glb",
+    "sha256": "ed898e31038d0e931565c5da5a9807e6f5458077a03c75bc252857351d3d9eae",
+    "glb_credit": {
+      "author": "dagtholander (https://sketchfab.com/dagtholander)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1964-ferrari-250-gto-849c88c65911496d92363dc2980f6f4e",
+      "title": "1964 Ferrari 250 GTO"
+    }
+  },
+  "643484": {
+    "uid": "6434844181d7463b93d5a388a8e62347",
+    "name": "Ferrari Laferrari",
+    "author": "592818",
+    "url": "https://sketchfab.com/3d-models/6434844181d7463b93d5a388a8e62347",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-064/6434844181d7463b93d5a388a8e62347.glb",
+    "sha256": "1049db445c521d9a0b02790498fdb38c453edbce1de7cc5231b6577c89621fdd",
+    "glb_credit": {
+      "author": "592818 (https://sketchfab.com/592818)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ferrari-laferrari-6434844181d7463b93d5a388a8e62347",
+      "title": "Ferrari Laferrari"
+    }
+  },
+  "d804d7": {
+    "uid": "d804d7898eb64073b316aeae40a52741",
+    "name": "Dodge-b-series-pickup-1953-custom-car",
+    "author": "7117347767",
+    "url": "https://sketchfab.com/3d-models/d804d7898eb64073b316aeae40a52741",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/d804d7898eb64073b316aeae40a52741.glb",
+    "sha256": "ac4ce64137f177784eba9283656cecdc822371298d94e92f107e34ee062b8c1e",
+    "glb_credit": {
+      "author": "7117347767 (https://sketchfab.com/7117347767)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/dodge-b-series-pickup-1953-custom-car-d804d7898eb64073b316aeae40a52741",
+      "title": "Dodge-b-series-pickup-1953-custom-car"
+    }
+  },
+  "d43cf0": {
+    "uid": "d43cf0e2d0e449b685aee3cd40e95c5f",
+    "name": "Ford Fusion Sport",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/d43cf0e2d0e449b685aee3cd40e95c5f",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-018/d43cf0e2d0e449b685aee3cd40e95c5f.glb",
+    "sha256": "49ababe7afb30be59feeb2aab0b4524b0c5ea4735b38d37830050ff8807233b8",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-fusion-sport-d43cf0e2d0e449b685aee3cd40e95c5f",
+      "title": "Ford Fusion Sport"
+    }
+  },
+  "c551bd": {
+    "uid": "c551bd5dbfa84d2eb5bc8ddd60536d2f",
+    "name": "Mazda 6 Sport",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/c551bd5dbfa84d2eb5bc8ddd60536d2f",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-008/c551bd5dbfa84d2eb5bc8ddd60536d2f.glb",
+    "sha256": "02bd0c3fcc3ab183a87cb0491b0dab0aa5a721bc078339aa5ea948df83defe4a",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mazda-6-sport-c551bd5dbfa84d2eb5bc8ddd60536d2f",
+      "title": "Mazda 6 Sport"
+    }
+  },
+  "8c0433": {
+    "uid": "8c04336a4ed84f6f836760db8256f9f0",
+    "name": "Nissan Fairlady 300ZX (Z32) 1989",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/8c04336a4ed84f6f836760db8256f9f0",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-087/8c04336a4ed84f6f836760db8256f9f0.glb",
+    "sha256": "e2e170e0a27baff991a7a83247dc427325c2e5b95bf47dce29a9fa31e828c18e",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nissan-fairlady-300zx-z32-1989-8c04336a4ed84f6f836760db8256f9f0",
+      "title": "Nissan Fairlady 300ZX (Z32) 1989"
+    }
+  },
+  "872db2": {
+    "uid": "872db2c3aed1445fbd8a2fa629c2d9aa",
+    "name": "Mercedes SLR",
+    "author": "larryvm",
+    "url": "https://sketchfab.com/3d-models/872db2c3aed1445fbd8a2fa629c2d9aa",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-013/872db2c3aed1445fbd8a2fa629c2d9aa.glb",
+    "sha256": "15e314a41402dddffd394c55e0c6423e2d1c939e7a18b6d000cdb4132884021d",
+    "glb_credit": {
+      "author": "larryvm (https://sketchfab.com/larryvm)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mercedes-slr-872db2c3aed1445fbd8a2fa629c2d9aa",
+      "title": "Mercedes SLR"
+    }
+  },
+  "8810e6": {
+    "uid": "8810e677eca543a6b840cf67dd064aa4",
+    "name": "Nissan Skyline R32 GT-R",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-146/8810e677eca543a6b840cf67dd064aa4.glb",
+    "sha256": "96165e75248b3c19655cc2046f1d2208496599e68830c73a8d7a9dd541999ff9",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nissan-skyline-r32-gt-r-8810e677eca543a6b840cf67dd064aa4",
+      "title": "Nissan Skyline R32 GT-R"
+    }
+  },
+  "0d9286": {
+    "uid": "0d9286ebb8cc426e993e1d398b874a34",
+    "name": "Nissan Fairlady Z S30(240Z) 1978",
+    "author": "Lexyc16",
+    "url": "https://sketchfab.com/3d-models/0d9286ebb8cc426e993e1d398b874a34",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-155/0d9286ebb8cc426e993e1d398b874a34.glb",
+    "sha256": "79296a8c48b6c8f535f1bb77b46b37603c21a6050005ac2e9f0710ef7f655cf2",
+    "glb_credit": {
+      "author": "Lexyc16 (https://sketchfab.com/Lexyc16)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nissan-fairlady-z-s30240z-1978-0d9286ebb8cc426e993e1d398b874a34",
+      "title": "Nissan Fairlady Z S30(240Z) 1978"
+    }
+  },
+  "4332c6": {
+    "uid": "4332c636722c4d5da3b8b3e8abf25c74",
+    "name": "Volkswagen Beetle",
+    "author": "chris_r32",
+    "url": "https://sketchfab.com/3d-models/4332c636722c4d5da3b8b3e8abf25c74",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-067/4332c636722c4d5da3b8b3e8abf25c74.glb",
+    "sha256": "ee10321e0d1cbb05fba7481d5bb23d40144b0cac6579c6faf374cd7f07b4a35e",
+    "glb_credit": {
+      "author": "chris_r32 (https://sketchfab.com/chris_r32)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/volkswagen-beetle-4332c636722c4d5da3b8b3e8abf25c74",
+      "title": "Volkswagen Beetle"
+    }
+  },
+  "1e4013": {
+    "uid": "1e4013d3f11c42938c2aef58cac0c217",
+    "name": "Nissan Skyline Wagon",
+    "author": "Lucas.Karlsmoen",
+    "url": "https://sketchfab.com/3d-models/1e4013d3f11c42938c2aef58cac0c217",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-152/1e4013d3f11c42938c2aef58cac0c217.glb",
+    "sha256": "bbb902e3476cc966878e8377d512f6ed9c3508c9ef35b33180caca5bb31a627c",
+    "glb_credit": {
+      "author": "Lucas.Karlsmoen (https://sketchfab.com/Lucas.Karlsmoen)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/nissan-skyline-wagon-1e4013d3f11c42938c2aef58cac0c217",
+      "title": "Nissan Skyline Wagon"
+    }
+  },
+  "4a169a": {
+    "uid": "4a169a5dec9f4407a47aa9b74f6bf5e4",
+    "name": "Mazda 3 Hatchback vector",
+    "author": "Antonis_zks",
+    "url": "https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-083/4a169a5dec9f4407a47aa9b74f6bf5e4.glb",
+    "sha256": "34b3f9bd3d9fcfd9ff7de651bebeb521238b28533b31efad7412792f3ab9ba59",
+    "glb_credit": {
+      "author": "Antonis_zks (https://sketchfab.com/Antonis_zks)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mazda-3-hatchback-vector-4a169a5dec9f4407a47aa9b74f6bf5e4",
+      "title": "Mazda 3 Hatchback vector"
+    }
+  },
+  "3dc781": {
+    "uid": "3dc781608e6f493da26753bfd555ab23",
+    "name": "1930's Renault Stella",
+    "author": "Carrozze DÄULARI",
+    "url": "https://sketchfab.com/3d-models/3dc781608e6f493da26753bfd555ab23",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-062/3dc781608e6f493da26753bfd555ab23.glb",
+    "sha256": "2813a7158621e2b60313008d0fc303807e94182d08a61ff89c31874bee0899fc",
+    "glb_credit": {
+      "author": "Carrozze DÄULARI (https://sketchfab.com/alhertenberger)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1930s-renault-stella-3dc781608e6f493da26753bfd555ab23",
+      "title": "1930's Renault Stella"
+    }
+  },
+  "2bd33e": {
+    "uid": "2bd33ec2fb5843329baecc1afa395e26",
+    "name": "1930's Renault Tanga",
+    "author": "Carrozze DÄULARI",
+    "url": "https://sketchfab.com/3d-models/2bd33ec2fb5843329baecc1afa395e26",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-152/2bd33ec2fb5843329baecc1afa395e26.glb",
+    "sha256": "70f5491284c2b6115e21956234a08cbc5ea4ae66e8ed2a1c0c8c7ac83e4fbc76",
+    "glb_credit": {
+      "author": "Carrozze DÄULARI (https://sketchfab.com/alhertenberger)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1930s-renault-tanga-2bd33ec2fb5843329baecc1afa395e26",
+      "title": "1930's Renault Tanga"
+    }
+  },
+  "7558ed": {
+    "uid": "7558ed69102a4d59be0ab1db25fc5dd3",
+    "name": "1968 Chevrolet Chevelle SS",
+    "author": "Libau Media",
+    "url": "https://sketchfab.com/3d-models/7558ed69102a4d59be0ab1db25fc5dd3",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-104/7558ed69102a4d59be0ab1db25fc5dd3.glb",
+    "sha256": "d74c82b089cef3d855e1e2496caaf446a0bbb712b219a16e1e6899845cf62f76",
+    "glb_credit": {
+      "author": "Libau Media (https://sketchfab.com/robinmikart)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1968-chevrolet-chevelle-ss-7558ed69102a4d59be0ab1db25fc5dd3",
+      "title": "1968 Chevrolet Chevelle SS"
+    }
+  },
+  "1cfa2e": {
+    "uid": "1cfa2efd3e554971b6f835792706acca",
+    "name": "1974 Lamborghini Bravo concept",
+    "author": "Pedram",
+    "url": "https://sketchfab.com/3d-models/1cfa2efd3e554971b6f835792706acca",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-126/1cfa2efd3e554971b6f835792706acca.glb",
+    "sha256": "7e02986e58ce7ed27ab7a9b8e9ef5bb15211a485a17691015546308233963a7c",
+    "glb_credit": {
+      "author": "Pedram (https://sketchfab.com/razer11)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/1974-lamborghini-bravo-concept-1cfa2efd3e554971b6f835792706acca",
+      "title": "1974 Lamborghini Bravo concept"
+    }
+  },
+  "8a651a": {
+    "uid": "8a651ad182414bb0a8b6c6d8d5bd7c01",
+    "name": "2014 Fiat Ducato",
+    "author": "razor24",
+    "url": "https://sketchfab.com/3d-models/8a651ad182414bb0a8b6c6d8d5bd7c01",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-131/8a651ad182414bb0a8b6c6d8d5bd7c01.glb",
+    "sha256": "d16b2ffa214f0cb0ca7628b796137525f632d035bda9f178fbbfc4df1b534818",
+    "glb_credit": {
+      "author": "razor24 (https://sketchfab.com/razor24)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2014-fiat-ducato-8a651ad182414bb0a8b6c6d8d5bd7c01",
+      "title": "2014 Fiat Ducato"
+    }
+  },
+  "32e9ee": {
+    "uid": "32e9ee8d129e4c2992e1753b4fc3094c",
+    "name": "Lamborghini Countach lp500s - Special 500k views",
+    "author": "SDC PERFORMANCE™️",
+    "url": "https://sketchfab.com/3d-models/32e9ee8d129e4c2992e1753b4fc3094c",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-055/32e9ee8d129e4c2992e1753b4fc3094c.glb",
+    "sha256": "5bec6166b32127f6867a48b04c403788bbb9809d388d3d2283a3ad731737e05a",
+    "glb_credit": {
+      "author": "SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/lamborghini-countach-lp500s-special-500k-views-32e9ee8d129e4c2992e1753b4fc3094c",
+      "title": "Lamborghini Countach lp500s - Special 500k views"
+    }
+  },
+  "a0ae47": {
+    "uid": "a0ae47edf24b4e8ea3b4d66afd70a95e",
+    "name": "2008 Nissan Murano Z50",
+    "author": "GT500Kicks!",
+    "url": "https://sketchfab.com/3d-models/a0ae47edf24b4e8ea3b4d66afd70a95e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-079/a0ae47edf24b4e8ea3b4d66afd70a95e.glb",
+    "sha256": "33c0f26557d6d9ffb924b472d0a5c9d5d778b5e355ed03cff7d1c65aa82165e9",
+    "glb_credit": {
+      "author": "GT500Kicks! (https://sketchfab.com/890244234)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2008-nissan-murano-z50-a0ae47edf24b4e8ea3b4d66afd70a95e",
+      "title": "2008 Nissan Murano Z50"
+    }
+  },
+  "109850": {
+    "uid": "109850030d3943768f2c0af603343418",
+    "name": "2015 F150",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/109850030d3943768f2c0af603343418",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-002/109850030d3943768f2c0af603343418.glb",
+    "sha256": "9547567179d4490515a7a6fab4b3455d504d20eff1ce537c18d4a40fb162eb3f",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2015-f150-109850030d3943768f2c0af603343418",
+      "title": "2015 F150"
+    }
+  },
+  "036a13": {
+    "uid": "036a13aefc3f48c5ba996aa2361b429e",
+    "name": "2011 Hyundai i30 FD",
+    "author": "D3NK",
+    "url": "https://sketchfab.com/3d-models/036a13aefc3f48c5ba996aa2361b429e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-012/036a13aefc3f48c5ba996aa2361b429e.glb",
+    "sha256": "11119b7e460b13aee7cf15d9f45ea97885c780e289bbc39f851f94aa7bc25b02",
+    "glb_credit": {
+      "author": "D3NK (https://sketchfab.com/leeyunhe902)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2011-hyundai-i30-fd-036a13aefc3f48c5ba996aa2361b429e",
+      "title": "2011 Hyundai i30 FD"
+    }
+  },
+  "17fef9": {
+    "uid": "17fef9881f9c4d5587dec6c06125562e",
+    "name": "2005 Chevrolet SIlverado SS",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/17fef9881f9c4d5587dec6c06125562e",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-134/17fef9881f9c4d5587dec6c06125562e.glb",
+    "sha256": "dfdff709e0c5b99227341585eee840ae4ee5701111e300b3729b5306385a858d",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2005-chevrolet-silverado-ss-17fef9881f9c4d5587dec6c06125562e",
+      "title": "2005 Chevrolet SIlverado SS"
+    }
+  },
+  "82feaa": {
+    "uid": "82feaaceb0f54d6f9121a637a87385fe",
+    "name": "Dodge Charger 1968",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/82feaaceb0f54d6f9121a637a87385fe",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-034/82feaaceb0f54d6f9121a637a87385fe.glb",
+    "sha256": "94a19df1f6150a2f178fbb5cd8bc277ada7fa98cb94c29002d7631191fcd8ccd",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/dodge-charger-1968-82feaaceb0f54d6f9121a637a87385fe",
+      "title": "Dodge Charger 1968"
+    }
+  },
+  "296737": {
+    "uid": "296737f33d404f33a3376acb4d616cc5",
+    "name": "Ford F150 Baja",
+    "author": "David_Holiday",
+    "url": "https://sketchfab.com/3d-models/296737f33d404f33a3376acb4d616cc5",
+    "license": "by",
+    "file": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-059/296737f33d404f33a3376acb4d616cc5.glb",
+    "sha256": "b7de8bf75ccea736bf9ca845e65b1ce13b8d2bf0db83bd10bdfe1de32a149433",
+    "glb_credit": {
+      "author": "David_Holiday (https://sketchfab.com/David_Holiday)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-f150-baja-296737f33d404f33a3376acb4d616cc5",
+      "title": "Ford F150 Baja"
+    }
   }
 }

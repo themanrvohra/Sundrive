@@ -868,6 +868,20 @@ inline V abrasion(V p,V base){
 }
 inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
  int id=mat&255;
+ if(mat==(4096|65536|512|64)){
+  // Airframe enamel is a dielectric. Interpolate smooth sky irradiance
+  // rather than mirroring the urban reflection box on every white panel.
+  V n=t.unit(),d=ray.unit();V r=d-n*(2.f*d.dot(n));
+  float grazing=sq(1-sat(absf(n.dot(d)))),lit=sat(n.dot(sun));
+  float day=climate>=6?.245f:climate==5?.62f:climate>=2?.76f:1.f;
+  float metal=sat((tint.x-48.f)/64)*sat((209-tint.x)/50);
+  float glint=climate>=2?0:.00175f/(.00175f+hi(0,1-r.dot(sun)));
+  float glass=tint.x<25&&tint.z>43&&tint.z<75?1.f:0.f;
+  V hemi=mix({59,65,71},{186,212,233},sat(.56f+.5f*r.y));
+  V sheen=mix(hemi,V{242,173,115},sat(1-absf(r.y)*3.6f)*(climate==0?.40f:.04f));
+  V light=tint*(.54f+.191f*n.y+.285f*lit)*V{1,.992f,.982f};
+  return (light+sheen*(.039f+.097f*metal+.115f*glass+.172f*grazing)+V{216,187,162}*glint)*day;
+ }
  if(mat==(65536|524288)){
   float lateral=(t.x-.5f)*1.58f;
   return reflectCity(p,V{ca*lateral-sa,(.5f-t.y)*.421f-.072f,-sa*lateral-ca})*V{.82f,.92f,.99f}+V{4,6,9};

@@ -37,9 +37,9 @@ async function check(){
   sim.show(a,c)
   if(process.env.SCENES)fs.writeFileSync(process.env.SCENES+'/'+id+'.png',$('screen').tile.toBuffer('image/png'))
  }
- assert.equal(sim.collection.length,103)
+ assert.equal(sim.collection.length,152)
  assert.equal(new Set(sim.collection.map(c=>c.id)).size,sim.collection.length)
- assert.equal(new Set(sim.collection.map(c=>c.make)).size,32)
+ assert.equal(new Set(sim.collection.map(c=>c.make)).size,35)
  $('marque').value='BMW'
  $('marque').onchange()
  assert(sim.collection.every(c=>c.button.hidden===(c.make!=='BMW')))

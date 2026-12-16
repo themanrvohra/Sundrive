@@ -719,6 +719,272 @@
           "sha256": "4aefdef35bf343410dbebd8577dfc968f1d6420ccddc601b19912e84b2accc0a"
         }
       }
+    },
+    "aerial_grass_rock": {
+      "title": "Aerial Grass Rock",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/aerial_grass_rock",
+      "category": "Material",
+      "files": {
+        "aerial_grass_rock_Displacement.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_disp_1k.jpg",
+          "sha256": "c2eb4b602346c28c1641b9976704e177542cca0452d5d96900c790cb58685d46"
+        }
+      }
+    },
+    "aerial_sand": {
+      "title": "Aerial Sand",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/aerial_sand",
+      "category": "Material",
+      "files": {
+        "aerial_sand.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_sand/aerial_sand_diff_1k.jpg",
+          "sha256": "d5195c44aec087d2a30d3ca3a3fa3458a1898986e0572e9a8043f8245598557a"
+        },
+        "aerial_sand_Displacement.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_sand/aerial_sand_disp_1k.jpg",
+          "sha256": "198c0b945961b4c04e06b1386da65a4873eda6dcc051d03aed10005e85f8a385"
+        },
+        "aerial_sand_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_sand/aerial_sand_nor_gl_1k.jpg",
+          "sha256": "cba74d670a681dfcdd72db72afbcb9879c7ec9f5854adae24cac8da2c432ad99"
+        }
+      }
+    },
+    "asphalt_pit_lane": {
+      "title": "Asphalt Pit Lane",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/asphalt_pit_lane",
+      "category": "Material",
+      "files": {
+        "asphalt_pit_lane.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_pit_lane/asphalt_pit_lane_diff_1k.jpg",
+          "sha256": "8aad5097f6de913aebc33f2b9b9271834b55c6942359955722db3196a9ce9bca"
+        },
+        "asphalt_pit_lane_Rough.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_pit_lane/asphalt_pit_lane_rough_1k.jpg",
+          "sha256": "c6341db99340082f93b5f5252e9b0d320379d48783984618812feb238b940b67"
+        },
+        "asphalt_pit_lane_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_pit_lane/asphalt_pit_lane_nor_gl_1k.jpg",
+          "sha256": "a215356a1180664fbbf94076f3720a4620a1121e137780ce98059621bf8b444e"
+        }
+      }
+    },
+    "brown_mud_rocks_01": {
+      "title": "Brown Mud Rocks 01",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/brown_mud_rocks_01",
+      "category": "Material",
+      "files": {
+        "brown_mud_rocks_01.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_rocks_01/brown_mud_rocks_01_diff_1k.jpg",
+          "sha256": "805675195f875f75b8f34410d8ead8b75c25643cdb2c0a8b0936d0f2698cce8c"
+        },
+        "brown_mud_rocks_01_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_rocks_01/brown_mud_rocks_01_nor_gl_1k.jpg",
+          "sha256": "755bb531b62b3395879d6df2aeb435d1c97104a0c61b6c0e50a428ce676af738"
+        }
+      }
+    },
+    "clean_asphalt": {
+      "title": "Clean Asphalt",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/clean_asphalt",
+      "category": "Material",
+      "files": {
+        "clean_asphalt_Rough.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_rough_1k.jpg",
+          "sha256": "2280be133c104eb04370b625ebcc7f6709d2173b43ae2cd15a0074c26f492bf9"
+        }
+      }
+    },
+    "coast_sand_03": {
+      "title": "Coast Sand 03",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/coast_sand_03",
+      "category": "Material",
+      "files": {
+        "coast_sand_03.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_03/coast_sand_03_diff_1k.jpg",
+          "sha256": "83f048d3d2931f193e498e7e9e687fba116c227fba827998614003707cd27c38"
+        },
+        "coast_sand_03_Displacement.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_03/coast_sand_03_disp_1k.jpg",
+          "sha256": "cd8fe02fd17988e9fd39347f5d63eb273ead097bffd5e1410f5bd5cb428b3fcc"
+        },
+        "coast_sand_03_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_03/coast_sand_03_nor_gl_1k.jpg",
+          "sha256": "9fbc52583f761577df65556f8cca80b33fb54094cda8b5deae3025ab56bedfb2"
+        }
+      }
+    },
+    "damp_beach_sand_02": {
+      "title": "Damp Beach Sand 02",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/damp_beach_sand_02",
+      "category": "Material",
+      "files": {
+        "damp_beach_sand_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damp_beach_sand_02/damp_beach_sand_02_diff_1k.jpg",
+          "sha256": "805e60b02106f73baeb0af15d593afe83a2e793d7c705d4c21df9ff68d980a5a"
+        },
+        "damp_beach_sand_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damp_beach_sand_02/damp_beach_sand_02_nor_gl_1k.jpg",
+          "sha256": "ccd70f84df7b2e7504ef91f115018463914f04f660f22e53d4c056c7f288754f"
+        }
+      }
+    },
+    "grass_path_2": {
+      "title": "Grass Path 2",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/grass_path_2",
+      "category": "Material",
+      "files": {
+        "grass_path_2.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_diff_1k.jpg",
+          "sha256": "7f30b163739435c11f500f3818c7bb4922bab5f2734cc9ba6dd36817f0c9a8ab"
+        },
+        "grass_path_2_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_nor_gl_1k.jpg",
+          "sha256": "4f6e911619d4c79a6bc340a64eac1e5fcbae8e54ea2674ed1892f6a9a1dfb5fa"
+        }
+      }
+    },
+    "grass_path_3": {
+      "title": "Grass Path 3",
+      "artists": [
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/grass_path_3",
+      "category": "Material",
+      "files": {
+        "grass_path_3.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_3/grass_path_3_diff_1k.jpg",
+          "sha256": "71b0a514bbb65a0ec2731e82b6bad0bb3a1e089cb671cf697bfe53f75f5da943"
+        }
+      }
+    },
+    "gravel_embedded_concrete_02": {
+      "title": "Gravel Embedded Concrete 02",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/gravel_embedded_concrete_02",
+      "category": "Material",
+      "files": {
+        "gravel_embedded_concrete_02.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_embedded_concrete_02/gravel_embedded_concrete_02_diff_1k.jpg",
+          "sha256": "d90580bd8b4370826a65c23a69a4b257e214490426aa5f11eeffb805109d0e46"
+        },
+        "gravel_embedded_concrete_02_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_embedded_concrete_02/gravel_embedded_concrete_02_nor_gl_1k.jpg",
+          "sha256": "315c5d14615a4dbdf2eeb957180277a4923a3f48ed596636d2bf9e781b61b8de"
+        }
+      }
+    },
+    "gravel_road": {
+      "title": "Gravel Road",
+      "artists": [
+        "Amal Kumar"
+      ],
+      "page": "https://polyhaven.com/a/gravel_road",
+      "category": "Material",
+      "files": {
+        "gravel_road.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_road/gravel_road_diff_1k.jpg",
+          "sha256": "bccbb077a825bdd0eb6f607939578a6ee549822824278fb3a828f6eed3d05d45"
+        }
+      }
+    },
+    "low_tide_rocks": {
+      "title": "Low Tide Rocks",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/low_tide_rocks",
+      "category": "Material",
+      "files": {
+        "low_tide_rocks.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/low_tide_rocks/low_tide_rocks_diff_1k.jpg",
+          "sha256": "a70c52ea4eac9c4f85504eb5619c3f7f57c890ee71c55715b2b9da4077157cac"
+        },
+        "low_tide_rocks_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/low_tide_rocks/low_tide_rocks_nor_gl_1k.jpg",
+          "sha256": "9ce2029341fe955dfb12fa6d96d54ff4a523ffb551be638afa3802542a80f0e5"
+        }
+      }
+    },
+    "road_damaged": {
+      "title": "Road Damaged",
+      "artists": [
+        "Dimitrios Savva"
+      ],
+      "page": "https://polyhaven.com/a/road_damaged",
+      "category": "Material",
+      "files": {
+        "road_damaged.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged/road_damaged_diff_1k.jpg",
+          "sha256": "40286b168d8e2990a68c1a97e0162218cc4222b686f2810b8047783d573eddff"
+        },
+        "road_damaged_Displacement.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged/road_damaged_disp_1k.jpg",
+          "sha256": "29eb709691bf40b44e0e43e12178cf0567a06b6062e340eda1a190144f11dda7"
+        },
+        "road_damaged_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged/road_damaged_nor_gl_1k.jpg",
+          "sha256": "9510546d571fe98e74ec6ebad0ddb5b3350f72f98aed3b23a80ec7bbc2e0c848"
+        }
+      }
+    },
+    "withered_grass": {
+      "title": "Withered Grass",
+      "artists": [
+        "Charlotte Baglioni"
+      ],
+      "page": "https://polyhaven.com/a/withered_grass",
+      "category": "Material",
+      "files": {
+        "withered_grass.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/withered_grass/withered_grass_diff_1k.jpg",
+          "sha256": "8bebfb639ef74f651bc445526c46c845beee52a86d831848b82eb2bbbf2d98ee"
+        }
+      }
+    },
+    "worn_asphalt": {
+      "title": "Worn Asphalt",
+      "artists": [
+        "Amal Kumar"
+      ],
+      "page": "https://polyhaven.com/a/worn_asphalt",
+      "category": "Material",
+      "files": {
+        "worn_asphalt.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_asphalt/worn_asphalt_diff_1k.jpg",
+          "sha256": "3bf71ad290730092ad2aee85e246b2e43318bc1f32261826ba91250e815b5f72"
+        },
+        "worn_asphalt_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_asphalt/worn_asphalt_nor_gl_1k.jpg",
+          "sha256": "5f835d192dac296674229a763553f356f5e206bb7f6d812bca5b0f38fc5302a4"
+        }
+      }
     }
   }
 }

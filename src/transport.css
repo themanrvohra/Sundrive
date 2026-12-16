@@ -148,7 +148,7 @@ body.pilot #hint,body.pilot #flash:empty,body.pilot #rpm,body.pilot #driver{disp
  #dispatch.front .intro{padding:max(5vh,env(safe-area-inset-top)) 0 max(3vh,env(safe-area-inset-bottom));margin:0;max-width:100%;width:100%;display:flex;flex-direction:column}
  #dispatch.front .intro h1{font-size:min(20vw,11.5vh)}
  #dispatch.front .intro .menu{margin:auto 0 0;width:100%;display:grid;grid-template-columns:1fr 1fr}
- #dispatch.front .intro .sunButton{grid-column:1/-1;min-height:50px}
+ #dispatch.front:not(.departures) .intro .sunButton{grid-column:1/-1;min-height:50px}
  #dispatch.front .menu button:not(.sunButton){min-height:49px;font-size:13px;padding:10px;flex-direction:column;gap:6px}
  #dispatch.front .intro>button{align-self:center}
  #dispatch.front .caption{display:none}
@@ -162,4 +162,59 @@ body.pilot #hint,body.pilot #flash:empty,body.pilot #rpm,body.pilot #driver{disp
  #dispatch.front .intro .menu{margin:4vh 0 1vh 0;gap:6px;width:min(284px,100%)}
  #dispatch.front .intro .menu button{min-height:36px;padding:11px 14px;font-size:13px}
  #dispatch.front .intro>button{min-height:26px;font-size:11px}
+}
+#dispatch.front.departures{--departure:url("data:image/webp;base64,@src/departure.webp");background:linear-gradient(90deg,#071122f7,#08192ad6 20%,#0918260e 54%,transparent 65%),linear-gradient(0deg,#060d1cdd,transparent 25%),#0e1621 var(--departure) center/cover no-repeat}
+#dispatch.front.departures .menu button{min-height:56px;font-size:18px}
+#dispatch.front.departures .menu button span{font-size:10px;letter-spacing:.06em;font-weight:700}
+#dispatch.front.departures .islands svg{color:var(--saffron);width:30px}
+#dispatch.front .menu button.flightQuick{background:linear-gradient(120deg,#142f50ee,#193958de);border-color:#aacbfd70}
+#dispatch.front .menu button.flightQuick span{color:#d8eafc;font-size:10px}
+@media (max-aspect-ratio:1/1){
+ #dispatch.front .intro .menu button.flightQuick{grid-column:1/-1;flex-direction:row;padding:10px 16px}
+ #dispatch.front.departures .menu button{grid-column:1/-1;flex-direction:row;padding:12px 16px;min-height:45px}
+ #dispatch.front.departures{background-size:100% 100%,100% 100%,174% auto;background-position:center,center,88% 45%;background-color:#101723;background-image:linear-gradient(180deg,#101723 0%,#101723 22%,transparent 38%,transparent 51%,#101723 69%),linear-gradient(90deg,#0a13232b,transparent 30%),var(--departure)}
+ #dispatch.front.departures:before{display:none}
+}
+@media(max-height:580px) and (min-aspect-ratio:1/1){
+ #dispatch.front .intro .menu button.flightQuick span{font-size:9px}
+ #dispatch.front.departures .menu button{min-height:38px;font-size:14px}
+ #dispatch.front .caption{font-size:9px}
+}
+
+#dispatch.front.departures[data-preview="12"]{--departure:url("data:image/webp;base64,@src/jet12.webp")}
+#dispatch.front.departures[data-preview="14"]{--departure:url("data:image/webp;base64,@src/jet14.webp")}
+#dispatch.front.departures .planePreview{display:flex;gap:13px;align-items:center;position:absolute;left:67%;transform:translateX(-50%);top:67%;padding:9px 16px;min-height:41px;border-radius:46px;background:#0b1425be;border:1px solid #e3edff50;color:#fff;white-space:nowrap}
+#dispatch.front.departures .planePreview:hover{background:#0d1e32}
+#dispatch.front.departures .planePreview strong{font-weight:750;font-size:13px}
+#dispatch.front.departures .planePreview small{text-transform:uppercase;letter-spacing:.09em;font-size:10px;color:#ccdae9}
+#dispatch.front.departures .planePreview span{color:#ffc474;line-height:.8;font-size:21px}
+#dispatch.front.departures .menu button.sunButton{color:#241308;background:linear-gradient(118deg,#ffb04f,#ffcf80)}
+#dispatch.front.departures .menu button.sunButton span{color:#553700}
+@media(max-aspect-ratio:1/1){
+ #dispatch.front.departures .intro .menu button{grid-column:1/-1;flex-direction:row;padding:12px 16px;height:49px;font-size:14px}
+ #dispatch.front.departures .planePreview{left:50%;top:56%}
+}
+@media(max-height:700px) and (max-aspect-ratio:1/1){
+ #dispatch.front.departures .planePreview{top:51%;min-height:34px}
+ #dispatch.front.departures .intro .menu{gap:6px}
+ #dispatch.front.departures .intro .menu button{height:41px;min-height:41px}
+ #dispatch.front.departures .intro h1{font-size:9.4vh}
+}
+@media(max-height:565px) and (max-aspect-ratio:1/1){
+ #dispatch.front.departures .planePreview{display:none}
+ #dispatch.front.departures .intro .islands{display:none}
+}
+@media(max-height:500px) and (min-aspect-ratio:1/1){
+ #dispatch.front.departures .planePreview{top:63%;min-height:32px;padding:6px 13px}
+}
+
+
+@media(min-aspect-ratio:1/1) and (max-width:950px){
+ #dispatch.front.departures .intro .menu{width:min(32vw,266px)}
+ #dispatch.front.departures .intro .menu button{padding-left:13px;padding-right:12px}
+ #dispatch.front.departures .intro .menu button span{font-size:9px}
+}
+@media(min-aspect-ratio:1/1) and (max-width:650px){
+ #dispatch.front.departures .intro .menu button span{display:none}
+ #dispatch.front.departures .planePreview small{display:none}
 }

@@ -10,7 +10,7 @@ from pathlib import Path
 import hashlib, html, json, subprocess, sys, struct
 import zipfile
 import numpy as np
-from scipy import signal
+from scipy import signal, ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "dist/audio"
@@ -28,6 +28,18 @@ def region(path, sr, start, stop, member=None):
     if len(y) < (stop-start-.04)*sr:
         raise ValueError(f'Short source {path} {len(y)/sr:.3f} / {stop-start:.3f}')
     return y
+
+def stabilize(y, pitch):
+    # Engine tones recorded from the runway already contain Doppler shift.
+    # Flatten the observed fan tone using its cumulative phase as the time
+    # coordinate, so each pass in the game gets exactly one pitch sweep.
+    if not pitch:
+        return y
+    t = np.arange(len(y))
+    f = np.interp(t, np.linspace(0, len(y)-1, len(pitch)), pitch)
+    phase = np.cumsum(f)
+    sample = np.interp(np.linspace(phase[0],phase[-1],len(y)), phase, t)
+    return ndimage.map_coordinates(y, [sample], order=3, mode='reflect')
 
 def condition(y, sr, join, hp, lp, motor):
     # Cut DC and rumble first. Preserve the low partials of piston engines.
@@ -84,7 +96,8 @@ for key, sample in SOURCES.items():
         member = sample.get('members',{}).get(name,sample.get('member'))
         raw = region(path,sr,a,b,member)
         motor = bank in ('super','eight','six','compact','diesel','prop','jet')
-        cooked = condition(raw,sr,join,hp,lp,motor)
+        pitch = sample.get('pitchTrackHz', {}).get(name)
+        cooked = condition(stabilize(raw, pitch),sr,join,hp,lp,motor)
         clips,blob = banks.setdefault(bank,([],bytearray()))
         if any(c[0]==name for c in clips):
             raise ValueError(name)
@@ -97,14 +110,14 @@ for bank,(clips,blob) in banks.items():
     (TARGET / (bank+'.sfx')).write_bytes(b'SFX1'+struct.pack('<H',len(manifest))+manifest+blob)
     print(bank,len(clips),len(blob))
 title = f'{len(rows)} sound sources'
-note = 'Field recordings and sound design samples are layered with synthesis. Related cars and aircraft share material. The game uses excerpts mixed to mono, filtered, normalized, looped where applicable and encoded as logarithmic PCM.'
+note = 'Field recordings and sound design samples are layered with synthesis. Related cars and aircraft share material. The 737 MAX draws on earlier 737 recordings and the DC-10 draws on an MD-11. The game uses excerpts mixed to mono, filtered, normalized, looped where applicable and encoded as logarithmic PCM.'
 credits = ['<details><summary>Audio credits · '+title+'</summary>',
     f'<p>{note} All sources under <a href="{LICENSE}" rel="noopener" target="_blank">CC0 1.0</a>.</p>']
 docs = ['# Sundrive audio', '', note, '',
     f'All {title} are [CC0 1.0]({LICENSE}). The table identifies authors and the upstream pages. See [the production manifest](../tools/audio-sources.json) for checksums, source files, in/out points and processing. Freesound excerpts come from their MP3 versions. The game serves only local files.', '',
     '## Playback', '',
-    'Driving input or the sound button unlocks Web Audio. The mixer stores one engine gain for each vehicle and aircraft plus shared channel settings. **Synth only** stops the sampled layers and clears their decoded buffers. The web build loads local banks on demand and keeps at most seven decoded. The standalone HTML embeds the same banks. Each SFX1 packet holds an ASCII cue directory followed by mono log-companded PCM at 12, 16 or 22.05 kHz.', '',
-    'The firing model handles engine order and crank speed. Recorded RPM regions crossfade with load and revs. Cold and warm starts share starter recordings with different gain and pitch. Fuel exhaustion triggers combustion shutdown. Electric and hybrid drive tones follow the axle. Gearbox, pops, ABS, hydraulics and warnings use synthesized sound design, sometimes layered with recorded transients. Auxiliary power follows the battery of a grounded jet. Aircraft types share recordings within their families. This is an interpreted mix and does not promise a dedicated recording for every model.', '',
+    'Driving input or the sound button unlocks Web Audio. The mixer stores one engine gain for each vehicle and aircraft plus shared channel settings. **Synth only** stops the sampled layers and clears their decoded buffers. The web build loads local banks on demand and keeps at most seven decoded, with a second cap of 8.8 MB for retained decoded sample data. The standalone HTML embeds the same banks. Each SFX1 packet holds an ASCII cue directory followed by mono log-companded PCM at 12, 16 or 22.05 kHz.', '',
+    'The firing model handles engine order and crank speed. Recorded RPM regions crossfade with load and revs. Cold and warm starts share starter recordings with different gain and pitch. Fuel exhaustion triggers combustion shutdown. Electric and hybrid drive tones follow the axle. Gearbox, pops, ABS, hydraulics and warnings use synthesized sound design, sometimes layered with recorded transients. Auxiliary power follows the battery of a grounded jet. Recordings are shared within aircraft and engine families. Recorded airliner fan tones with measurable pitch sweeps have Doppler correction applied offline according to the frequency anchors in the manifest. Individual airframes vary the mix of cabin, intake, rotor and exhaust based on throttle, speed, camera and distance. The DC-10-10 uses a McDonnell Douglas MD-11 field recording as a trijet reference. The 737 MAX uses earlier 737 recordings along with synthesis.', '',
     '## Verification', '',
     'Run `node tests/sound-banks.js` and `node tests/motors.js --garage --recorded` with `node-web-audio-api` available. Run `node tests/sound-drive.js --recover` with `linkedom`, `@napi-rs/canvas` and `web-audio-engine` to verify on-demand loading, mute, per-vehicle recall and the layer switch against the built web game. Supply a standalone HTML path as an additional argument to exercise embedded playback.', '',
     '## Source list', '',
@@ -114,5 +127,6 @@ for page,name,author,cues in sorted(rows,key=lambda x:x[2].lower()):
     credits.append(f'<p>{html.escape(author)} · <a href="{html.escape(page)}" target="_blank" rel="noopener">{html.escape(name)}</a></p>')
 credits.append('</details>')
 (ROOT / 'src/audio-credits.html').write_text('\n'.join(credits)+'\n')
+(ROOT / 'docs').mkdir(exist_ok=True)
 (ROOT / 'docs/Sound.md').write_text('\n'.join(docs)+'\n')
 

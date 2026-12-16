@@ -1293,5 +1293,926 @@
         16000
       ]
     ]
+  },
+  "868153": {
+    "page": "https://freesound.org/people/ForgeProductions/sounds/868153/",
+    "name": "Commercial Jet Takeoff Exterior",
+    "author": "ForgeProductions",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/868/868153_14500433-hq.mp3",
+    "sha256": "4874776e312f828fc479708b80dcbf3d08587610008f20c1722721cc63fe9c3b",
+    "clips": [
+      [
+        "jet",
+        "airbus",
+        3.29,
+        6.29,
+        0.27,
+        73,
+        0,
+        22050
+      ]
+    ],
+    "pitchTrackHz": {
+      "airbus": [
+        344,
+        342,
+        333
+      ]
+    }
+  },
+  "732866": {
+    "page": "https://freesound.org/people/SoundsLikeYukon/sounds/732866/",
+    "name": "Air North 737 take-off",
+    "author": "SoundsLikeYukon",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/732/732866_1544275-hq.mp3",
+    "sha256": "f7c476c633e5c3dde3282d48e6e8f79be918aefbbef5c7d18f063430da730699",
+    "clips": [
+      [
+        "jet",
+        "boeing",
+        25.16,
+        28.12,
+        0.37,
+        72,
+        0,
+        22050
+      ]
+    ]
+  },
+  "465060": {
+    "page": "https://freesound.org/people/Sonicwave32/sounds/465060/",
+    "name": "Boeing 777F takeoff.wav",
+    "author": "Sonicwave32",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/465/465060_8594765-hq.mp3",
+    "sha256": "0a58c8373e7a38f3e0cbb3a40603126b6e2da651966ff66501bf08f349babdc5",
+    "clips": [
+      [
+        "jet",
+        "ge90",
+        22.41,
+        25.4,
+        0.38,
+        118,
+        0,
+        22050
+      ]
+    ],
+    "pitchTrackHz": {
+      "ge90": [
+        800,
+        787,
+        763,
+        740
+      ]
+    }
+  },
+  "648575": {
+    "page": "https://freesound.org/people/Sonicwave32/sounds/648575/",
+    "name": "Antonov An-124 takeoff.wav",
+    "author": "Sonicwave32",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/648/648575_8594765-hq.mp3",
+    "sha256": "c687ffa183d854ad4c5d1178d7c9a6b5129f7dd4d2d03f27be39b52c19ab4880",
+    "clips": [
+      [
+        "jet",
+        "quad",
+        24.12,
+        27.85,
+        0.47,
+        59,
+        0,
+        22050
+      ]
+    ],
+    "pitchTrackHz": {
+      "quad": [
+        287,
+        277,
+        266,
+        260
+      ]
+    }
+  },
+  "436511": {
+    "page": "https://freesound.org/people/Sonicwave32/sounds/436511/",
+    "name": "Airbus A330 takeoff.wav",
+    "author": "Sonicwave32",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/436/436511_8594765-hq.mp3",
+    "sha256": "2d642eefec13c1fe3fa67b10e349b43193a4f1b9f0f5fdae73cb4b4dae8cfaa4",
+    "clips": [
+      [
+        "jet",
+        "wide",
+        49.41,
+        52.75,
+        0.32,
+        73,
+        0,
+        22050
+      ]
+    ]
+  },
+  "435455": {
+    "page": "https://freesound.org/people/Sonicwave32/sounds/435455/",
+    "name": "MD-11 takeoff.wav",
+    "author": "Sonicwave32",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/435/435455_8594765-hq.mp3",
+    "sha256": "da2ca31119715871a2d236d409252354a7660823ce7c80f52aa392ead8683d04",
+    "clips": [
+      [
+        "jet",
+        "trifan",
+        28.32,
+        30.59,
+        0.291,
+        106,
+        0,
+        22050
+      ],
+      [
+        "jet",
+        "tripower",
+        31.21,
+        34.19,
+        0.322,
+        50,
+        4970,
+        16000
+      ]
+    ]
+  },
+  "478217": {
+    "page": "https://freesound.org/people/papedo/sounds/478217/",
+    "name": "A319 takeoff airport ambience.wav",
+    "author": "papedo",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/478/478217_2609218-hq.mp3",
+    "sha256": "adaacdfebd8842da0dfd2978dd9fbb25b8ce385d093794ec0853e3580ad13a24",
+    "clips": [
+      [
+        "jet",
+        "regional",
+        13.42,
+        15.12,
+        0.21,
+        115,
+        0,
+        22050
+      ]
+    ],
+    "pitchTrackHz": {
+      "regional": [
+        671,
+        647,
+        626,
+        571
+      ]
+    }
+  },
+  "562206": {
+    "page": "https://freesound.org/people/Drummered64/sounds/562206/",
+    "name": "881_(2010) Aerologic (DHL)_Boeing 777-FZN_D-AALF_LEJ26L_06-03-2021.wav",
+    "author": "Drummered64",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/562/562206_11174295-hq.mp3",
+    "sha256": "15042866411b09bec2ab1a4e2d5bbf81b0703bc21e6504d0784737bd1e3f4fa5",
+    "clips": [
+      [
+        "jet",
+        "departure",
+        13.47,
+        16.16,
+        0.38,
+        40,
+        3580,
+        16000
+      ]
+    ]
+  },
+  "436056": {
+    "page": "https://freesound.org/people/KieranKeegan/sounds/436056/",
+    "name": "Plane taxing",
+    "author": "KieranKeegan",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/436/436056_6616210-hq.mp3",
+    "sha256": "19ac8e60aeec6a3127134dd31c8ccff6613d6f179c01a89d3228b863bbc6ddb2",
+    "clips": [
+      [
+        "jet",
+        "roll",
+        57.12,
+        60.27,
+        0.41,
+        52,
+        1160,
+        12000
+      ]
+    ]
+  },
+  "479506": {
+    "page": "https://freesound.org/people/craigsmith/sounds/479506/",
+    "name": "R02-39-Airplane Taxi In.wav",
+    "author": "craigsmith",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/479/479506_2524442-hq.mp3",
+    "sha256": "dcf0b2698e20b90fa1186a8302442750bfa73a48f0ae3d8f005d77a46a6edaaf",
+    "clips": [
+      [
+        "jet",
+        "turbofan",
+        54.13,
+        56.47,
+        0.34,
+        123,
+        0,
+        22050
+      ]
+    ]
+  },
+  "796060": {
+    "page": "https://freesound.org/people/SoundsLikeYukon/sounds/796060/",
+    "name": "Air North 737 touchdown - interior",
+    "author": "SoundsLikeYukon",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/796/796060_1544275-hq.mp3",
+    "sha256": "314875e172be491ef913da8f4dce1318b60407c6752d60170aeaabf4114da7b3",
+    "clips": [
+      [
+        "jet",
+        "reverser",
+        25.73,
+        29.47,
+        0.46,
+        56,
+        3580,
+        16000
+      ]
+    ]
+  },
+  "504723": {
+    "page": "https://freesound.org/people/flood-mix/sounds/504723/",
+    "name": "Embraer 175: Take off and climb (more engine)",
+    "author": "flood-mix",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/504/504723_7723777-hq.mp3",
+    "sha256": "ef7b09ccb83a03831ae3deed89ec10fec0fcf6b61d94dc7b43e94d566865d431",
+    "clips": [
+      [
+        "jet",
+        "spooling",
+        9.8,
+        14.3,
+        0,
+        72,
+        6100,
+        16000
+      ]
+    ]
+  },
+  "787790": {
+    "page": "https://freesound.org/people/Marschal/sounds/787790/",
+    "name": "In the cabin of an Airbus A350-900 landing flaps are adjusted during the approach for landing",
+    "author": "Marschal",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/787/787790_1315742-hq.mp3",
+    "sha256": "d0ce66a157129714bc452f6e4f8c2798bf11972d0320d4f513d53f0bcc481abc",
+    "clips": [
+      [
+        "jet",
+        "flaps",
+        3.81,
+        6.27,
+        0.24,
+        720,
+        2810,
+        12000
+      ]
+    ]
+  },
+  "245851": {
+    "page": "https://freesound.org/people/Shamrock132/sounds/245851/",
+    "name": "chime.wav",
+    "author": "Shamrock132",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/245/245851_1420423-hq.mp3",
+    "sha256": "ae418dc21f3aa73ee49888601db666051a2f549fbc8394b1daef280d6761c2e6",
+    "clips": [
+      [
+        "jet",
+        "chime",
+        0.95,
+        3.12,
+        0,
+        249,
+        4210,
+        12000
+      ]
+    ]
+  },
+  "459372": {
+    "page": "https://freesound.org/people/devy32/sounds/459372/",
+    "name": "PlanecabininteriorAirbus320.wav",
+    "author": "devy32",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/459/459372_6072659-hq.mp3",
+    "sha256": "573a1286ee16dd5d43dd64ed3c4563bf676332b59ebd7b08de3cc752ec5d2f9a",
+    "clips": [
+      [
+        "jet",
+        "shortCabin",
+        4.2,
+        8.84,
+        0.58,
+        52,
+        4500,
+        12000
+      ]
+    ]
+  },
+  "479266": {
+    "page": "https://freesound.org/people/neilraouf/sounds/479266/",
+    "name": "Airbus A320 Ambience during flight (48/24)",
+    "author": "neilraouf",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/479/479266_2639035-hq.mp3",
+    "sha256": "e701bc1d25ebad1b15422854880bfbecdfc5cbbfd74dedb9a1676c2b34ad8a8b",
+    "clips": [
+      [
+        "jet",
+        "a320Cabin",
+        7.2,
+        10.78,
+        0.43,
+        50,
+        4150,
+        12000
+      ]
+    ]
+  },
+  "454669": {
+    "page": "https://freesound.org/people/EduFigueres/sounds/454669/",
+    "name": "Plane taking off (Scoot airlines, Boeing 787-900, Singapore-Melbourne)",
+    "author": "EduFigueres",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/454/454669_2454586-hq.mp3",
+    "sha256": "8e39be5a8320cb44b8ebf5c296d220e771086eea30a14ee86948cda99eef635c",
+    "clips": [
+      [
+        "jet",
+        "wideCabin",
+        211.25,
+        215.77,
+        0.57,
+        47,
+        3320,
+        12000
+      ]
+    ]
+  },
+  "845957": {
+    "page": "https://freesound.org/people/ElevatorFan2020/sounds/845957/",
+    "name": "Takeoff – Cabin Ambience",
+    "author": "ElevatorFan2020",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/845/845957_14269391-hq.mp3",
+    "sha256": "39a5627aa562111961b90ccecce7102118769fa742bb488f1d95e476cb3f7529",
+    "clips": [
+      [
+        "jet",
+        "cabinThrust",
+        49.48,
+        52.46,
+        0.38,
+        41,
+        3720,
+        12000
+      ]
+    ]
+  },
+  "616369": {
+    "page": "https://freesound.org/people/rozhkovkirill/sounds/616369/",
+    "name": "aircraft boeing 767-300, parking on the strip, parked, dubai.WAV",
+    "author": "rozhkovkirill",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/616/616369_9900733-hq.mp3",
+    "sha256": "3d6aea93998a241e00be592ddf16d3e77051082feae22dfa17e32fa5555a07a1",
+    "clips": [
+      [
+        "jet",
+        "groundHum",
+        28.86,
+        32.54,
+        0.32,
+        53,
+        1700,
+        12000
+      ]
+    ]
+  },
+  "647511": {
+    "page": "https://freesound.org/people/C-V/sounds/647511/",
+    "name": "Closing Wing Vortices.wav",
+    "author": "C-V",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/647/647511_8956746-hq.mp3",
+    "sha256": "2cc7a5017e4596b19b2ccf491e02f5f04bb5766f001116f1d52be5a6337d864b",
+    "clips": [
+      [
+        "jet",
+        "wake",
+        26.84,
+        30.18,
+        0.48,
+        147,
+        0,
+        16000
+      ]
+    ]
+  },
+  "315661": {
+    "page": "https://freesound.org/people/Hoscalegeek/sounds/315661/",
+    "name": "Boeing 777 200 plane flying by at 300 m",
+    "author": "Hoscalegeek",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/315/315661_2506497-hq.mp3",
+    "sha256": "5717edbb254d4c233f4145ae6d2b71b01138fbcb6426561c7eff4aa2d393b470",
+    "clips": [
+      [
+        "flyby",
+        "jetPass",
+        43.7,
+        49.87,
+        0.58,
+        54,
+        0,
+        16000
+      ]
+    ]
+  },
+  "166205": {
+    "page": "https://freesound.org/people/wshintani/sounds/166205/",
+    "name": "airplane landing",
+    "author": "wshintani",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/166/166205_1321570-hq.mp3",
+    "sha256": "993690a482f228266f7c4e025d758a7365f1aa109a9c96e250a48412d9868db7",
+    "clips": [
+      [
+        "flyby",
+        "arrival",
+        2.4,
+        9.76,
+        0,
+        86,
+        0,
+        16000
+      ]
+    ]
+  },
+  "444921": {
+    "page": "https://freesound.org/people/NomadApe/sounds/444921/",
+    "name": "Wind through trees (loop)",
+    "author": "NomadApe",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/444/444921_8439257-hq.mp3",
+    "sha256": "a577d030cb9e506ecb637e1332249faa30584221e0cdeff863268517531372cc",
+    "clips": [
+      [
+        "countryside",
+        "canopy",
+        21.5,
+        26.31,
+        0.53,
+        153,
+        0,
+        16000
+      ]
+    ]
+  },
+  "112075": {
+    "page": "https://freesound.org/people/cheesepuff/sounds/112075/",
+    "name": "Lambo idle and rev.mp3",
+    "author": "cheesepuff",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/112/112075_682033-hq.mp3",
+    "sha256": "3704b0a9fb95b455c3438f4af60958a93e6b637cbdd4147597144dd1c4fdf640",
+    "clips": [
+      [
+        "super",
+        "lp670",
+        13.28,
+        15.49,
+        0.26,
+        69,
+        3900,
+        22050
+      ]
+    ]
+  },
+  "112076": {
+    "page": "https://freesound.org/people/cheesepuff/sounds/112076/",
+    "name": "lambo rev.mp3",
+    "author": "cheesepuff",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/112/112076_682033-hq.mp3",
+    "sha256": "a84f1afd062b3dc83ea9afd342ea00d19278b2ebe4e18720f7408206495c68a6",
+    "clips": [
+      [
+        "super",
+        "v12",
+        1.612,
+        2.173,
+        0.097,
+        108,
+        6000,
+        22050
+      ]
+    ]
+  },
+  "457559": {
+    "page": "https://freesound.org/people/florianreichelt/sounds/457559/",
+    "name": "Sound of a Lamborghini Engine Start up and Kick Down",
+    "author": "florianreichelt",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/457/457559_6253486-hq.mp3",
+    "sha256": "6ae4500f40a97965152903f7c8dc80c36c452e68cd23989f223cb9efe27c8246",
+    "clips": [
+      [
+        "super",
+        "v12mid",
+        23.946,
+        24.665,
+        0.093,
+        63,
+        0,
+        22050
+      ]
+    ]
+  },
+  "659560": {
+    "page": "https://freesound.org/people/EwanPenman11/sounds/659560/",
+    "name": "Ferrari start up and drive off.WAV",
+    "author": "EwanPenman11",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/659/659560_13241413-hq.mp3",
+    "sha256": "299390322e6e8d8328aad405d7892b3ef8e3f87bdc810cae0a52a6ab303905a9",
+    "clips": [
+      [
+        "super",
+        "ignition",
+        20.37,
+        22.79,
+        0,
+        56,
+        0,
+        22050
+      ]
+    ]
+  },
+  "119449": {
+    "page": "https://freesound.org/people/lmbubec/sounds/119449/",
+    "name": "Ford Mustang Engine (1985).wav",
+    "author": "lmbubec",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/119/119449_1990688-hq.mp3",
+    "sha256": "90e680126daf75faa10a48df001e96808ab27ae384cf43257c8429130ca924c8",
+    "clips": [
+      [
+        "eight",
+        "pony",
+        4.37,
+        6.27,
+        0.26,
+        36,
+        0,
+        22050
+      ]
+    ]
+  },
+  "637184": {
+    "page": "https://freesound.org/people/kyles/sounds/637184/",
+    "name": "auto performance corvette ext top open shift into gear, start, idle, rev from engine.flac",
+    "author": "kyles",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/637/637184_612689-hq.mp3",
+    "sha256": "23f57d1d3afd2cab2f7f523eb47a454cc06e6e05d315fb38abe112257c15ec8e",
+    "clips": [
+      [
+        "eight",
+        "vette",
+        19.54,
+        20.7,
+        0.16,
+        41,
+        0,
+        22050
+      ],
+      [
+        "eight",
+        "usStart",
+        1.01,
+        3.2,
+        0,
+        41,
+        0,
+        22050
+      ]
+    ]
+  },
+  "362944": {
+    "page": "https://freesound.org/people/AlexanderChe/sounds/362944/",
+    "name": "car, engine, start and stop, Chevrolet Lacetti 1.4",
+    "author": "AlexanderChe",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/362/362944_6598647-hq.mp3",
+    "sha256": "e7ac06559fbe0db5b9c0b9369d9b3af7dc6a766bba5af0900963585c2fdd5485",
+    "clips": [
+      [
+        "compact",
+        "budget",
+        0.52,
+        2.97,
+        0.3,
+        43,
+        0,
+        22050
+      ]
+    ]
+  },
+  "459367": {
+    "page": "https://freesound.org/people/Guran89/sounds/459367/",
+    "name": "Engine start",
+    "author": "Guran89",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/459/459367_7568147-hq.mp3",
+    "sha256": "bbf0089a41b7ffd5f6a49b2210d84ace7e272123650ffbde5d3103d79ceee4ed",
+    "clips": [
+      [
+        "compact",
+        "volvo",
+        1.03,
+        2.9,
+        0,
+        44,
+        0,
+        22050
+      ]
+    ]
+  },
+  "379386": {
+    "page": "https://freesound.org/people/13FPanska_Sychra_Petr/sounds/379386/",
+    "name": "bus_engine_start_inside.wav",
+    "author": "13FPanska_Sychra_Petr",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/379/379386_7024255-hq.mp3",
+    "sha256": "7db08e8d1628f1e39610c28a0712d5821424e6bf4130e64e0b85917033922871",
+    "clips": [
+      [
+        "diesel",
+        "transit",
+        0.93,
+        3.08,
+        0,
+        43,
+        0,
+        22050
+      ]
+    ]
+  },
+  "455736": {
+    "page": "https://freesound.org/people/kyles/sounds/455736/",
+    "name": "delivery truck engine start close and idle.flac",
+    "author": "kyles",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/455/455736_612689-hq.mp3",
+    "sha256": "4aea668b2d29a6aceb50b44d3b296eed143f63a5926942fd6ff7a36db2f62a02",
+    "clips": [
+      [
+        "diesel",
+        "truck",
+        0.02,
+        2.41,
+        0,
+        42,
+        0,
+        22050
+      ],
+      [
+        "diesel",
+        "cargo",
+        5.16,
+        7.74,
+        0.29,
+        38,
+        0,
+        22050
+      ]
+    ]
+  },
+  "807728": {
+    "page": "https://freesound.org/people/Sam-Mortley/sounds/807728/",
+    "name": "electric car",
+    "author": "Sam-Mortley",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/807/807728_16596600-hq.mp3",
+    "sha256": "b3907c3b2490599529eeaaa7f0d81c28b7fb5991ef8998c4168a7cdaf034a30a",
+    "clips": [
+      [
+        "electric",
+        "pedestrian",
+        6.26,
+        8.74,
+        0.32,
+        237,
+        0,
+        22050
+      ]
+    ]
+  },
+  "170421": {
+    "page": "https://freesound.org/people/Eelke/sounds/170421/",
+    "name": "nissan-leaf",
+    "author": "Eelke",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/170/170421_670687-hq.mp3",
+    "sha256": "30327610034b4472baf83e7600b3b7c46cec31902c07b3cdd01df887d0d916fb",
+    "clips": [
+      [
+        "electric",
+        "leaf",
+        6.23,
+        7.18,
+        0.152,
+        133,
+        0,
+        22050
+      ]
+    ]
+  },
+  "324119": {
+    "page": "https://freesound.org/people/evsecrets/sounds/324119/",
+    "name": "Electric car start-up and drive away",
+    "author": "evsecrets",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/324/324119_2367065-hq.mp3",
+    "sha256": "daad27c1885234b731eaede9cfd40287247215dd17eae97fffbd6952f2fa2c33",
+    "clips": [
+      [
+        "electric",
+        "peugeot",
+        46.11,
+        48.6,
+        0.38,
+        139,
+        3850,
+        16000
+      ]
+    ]
+  },
+  "385936": {
+    "page": "https://freesound.org/people/P%C3%B3l/sounds/385936/",
+    "name": "S011_Gear_Change_Mono.wav",
+    "author": "P%C3%B3l",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/385/385936_7097737-hq.mp3",
+    "sha256": "4aca8d91179a56bcf0dab8b7c428eb012381892dcdea620181815d0df041caed",
+    "clips": [
+      [
+        "contact",
+        "shift",
+        0.134,
+        0.487,
+        0,
+        47,
+        0,
+        22050
+      ]
+    ]
+  },
+  "629324": {
+    "page": "https://freesound.org/people/greatsoundstube/sounds/629324/",
+    "name": "gear select.wav",
+    "author": "greatsoundstube",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/629/629324_13885154-hq.mp3",
+    "sha256": "0105e080c9f1195ce6b0bdff2d2b9f0ff3447e2f1751f21d8eb127cc08aea804",
+    "clips": [
+      [
+        "contact",
+        "select",
+        0.216,
+        0.708,
+        0,
+        69,
+        0,
+        22050
+      ]
+    ]
+  },
+  "178889": {
+    "page": "https://freesound.org/people/martian/sounds/178889/",
+    "name": "car park skiding corner.wav",
+    "author": "martian",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/178/178889_84709-hq.mp3",
+    "sha256": "523ab49c1d4d92bddfca4e73ca4bd8d792d4d5bba4ee8591b1afc17bb62629a8",
+    "clips": [
+      [
+        "contact",
+        "slide",
+        4.072,
+        5.6,
+        0.219,
+        549,
+        0,
+        22050
+      ]
+    ]
+  },
+  "76805": {
+    "page": "https://freesound.org/people/audible-edge/sounds/76805/",
+    "name": "AE0091 Volvo 740 GLE handbrake turn 02.flac",
+    "author": "audible-edge",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/76/76805_995351-hq.mp3",
+    "sha256": "b52229f6d6adab58d8f2e51f4f3072c7513fcffc332bde0992cbcf58e9d64ecd",
+    "clips": [
+      [
+        "contact",
+        "braking",
+        2.973,
+        3.91,
+        0.15,
+        479,
+        0,
+        22050
+      ]
+    ]
+  },
+  "71740": {
+    "page": "https://freesound.org/people/audible-edge/sounds/71740/",
+    "name": "Nissan Maxima burnout (04-25-2009).wav",
+    "author": "audible-edge",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/71/71740_995351-hq.mp3",
+    "sha256": "20aeb47e6c8bc49376123030edc1cd174feb56a8e452c99bb84b32b639e3437d",
+    "clips": [
+      [
+        "contact",
+        "burnout",
+        3.7,
+        4.97,
+        0.17,
+        627,
+        0,
+        22050
+      ]
+    ]
+  },
+  "637161": {
+    "page": "https://freesound.org/people/kyles/sounds/637161/",
+    "name": "auto car or van stop brake skid gravel short.flac",
+    "author": "kyles",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/637/637161_612689-hq.mp3",
+    "sha256": "a116ebdca571da0b897d6baf183d01dfa7a0ca02e073c1dbdc905d3bd2ddfb38",
+    "clips": [
+      [
+        "contact",
+        "gravelStop",
+        0.03,
+        0.835,
+        0,
+        118,
+        0,
+        22050
+      ]
+    ]
+  },
+  "118807": {
+    "page": "https://freesound.org/people/lmbubec/sounds/118807/",
+    "name": "17_1985_Ford_Mustang_Horn.wav",
+    "author": "lmbubec",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "download": "https://cdn.freesound.org/previews/118/118807_1990688-hq.mp3",
+    "sha256": "a1ac5a1b8334a490874bbb92b25c6d865a7ad06036210d55df4467ccb3840e2f",
+    "clips": [
+      [
+        "contact",
+        "american",
+        0.29,
+        0.572,
+        0.063,
+        194,
+        0,
+        22050
+      ]
+    ]
   }
 }

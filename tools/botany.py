@@ -1,4 +1,8 @@
-"""Bake measured glTF vegetation into compact prototype meshes."""
+"""Bake measured glTF vegetation into compact prototype meshes.
+
+Retain the original scans and use python tools/botany_v28.py --fetch to
+populate the added woodland inputs before rebaking the complete catalog.
+"""
 from pathlib import Path
 import numpy as np, json
 from fixtures import fixtures, facade
@@ -103,5 +107,6 @@ def bake():
         x,t=compact(v,f,139)
         attach=x[cKDTree(x).query(clusters)[1]]
         mesh(x,t,crown=np.c_[clusters,attach])
-    Path('src/botany.bin').write_bytes(store)
+    from botany_v28 import append_woodland
+    Path('src/botany.bin').write_bytes(append_woodland(store))
 if __name__=='__main__':bake()

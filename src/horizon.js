@@ -20,12 +20,12 @@ function distantBlocks({U,Z,H,glass,facades,paving,lawn}){
   const l=X-w/2,r=X+w/2,f=V-d/2,b=V+d/2
   quad([l,y,b,0,0],[r,y,b,u,0],[r,y,f,u,v],[l,y,f,0,v],col,mat)
  }
- function building(X,V,w,d,h,col,mat,u,v,roof,pitch=0){
+ function building(X,V,w,d,h,col,mat,u,v,roof,pitch=0,base=0){
   const l=X-w/2,r=X+w/2,f=V-d/2,b=V+d/2,a=H+h
   const loop=[[l,b],[l,f],[r,f],[r,b],[l,b]]
   for(let j=0;j<4;j++){
    let [x,z]=loop[j],[q,t]=loop[j+1],n=u*(j%2?1:d/w)
-   quad([x,a,z,0,0],[q,a,t,n,0],[q,H,t,n,v],[x,H,z,0,v],col,mat,[.95,.82,.72,1][j])
+   quad([x,a,z,0,0],[q,a,t,n,0],[q,H+base,t,n,v],[x,H+base,z,0,v],col,mat,[.95,.82,.72,1][j])
   }
   if(!pitch)top(X,V,w,d,a,roof)
   else{
@@ -48,11 +48,18 @@ function distantBlocks({U,Z,H,glass,facades,paving,lawn}){
     building(X+i*53,V+j*36,25,64.4,11.89+.86*m,0xfffaf1,facades[(m+k)%4],1,1,0x694f44)
    }
    if(k%4===0||!u){
-    const h=32+6*(k%13)
-    building(X,V,44,72,h+1.65,0xd2d9d9,glass[k%9],2.4,h/21,0xddddcd)
-    top(X,V,24,38,H+h+1.75,0x686567)
+    const h=32+6*(k%13),rise=Math.round(h*.72),inset=3+2*(k%3)
+    building(X,V,44,72,rise+.56,0xd2d9d9,glass[k%9],2,rise/21,0x656a69)
+    const topW=44-2*inset,topD=72-2*inset
+    building(X,V,topW,topD,h+.56,0xd2d9d9,glass[k%9],topW/22,(h-rise)/21,0x656a69,0,rise+.45)
+    building(X,V,23.6,29.6,h+5.74,0x727876,0,1,1,0x969895,0,h+.5)
    }else top(X,V,41,119,H+.08,0x89ab6e,lawn,5,13)
   }else{
+   if(u<16)for(const t of [-1,1]){
+    const type=(k+(t>0?1:0))%2
+    building(X+t*36,V,type?11.21:10.13,type?9.7:18.09,type?6.67:6.02,0xe7d8c2,glass[1],.75,.33,type?0xc7b395:0x515660,type?0:3.12)
+    top(X+t*58,V-t*(type?7.68:4),23,5.53,H+.067,0xbcb7aa,paving|256,5,1)
+   }
    for(let j=0;j<4;j++){
     const t=j%2===0?-1:1,i=(k*7+j)%15,b=V+(j<2?-40:40)
     const rich=u>=16,h=rich?9+i%3:6+i%3

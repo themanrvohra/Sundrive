@@ -12,13 +12,14 @@ const Aviation=(()=>{
  ['Nova 4','Light jet',7320,30.7,15.4,16.3,32000,191,.020,2480,.22,360000],
  ['Meridian 7','Private jet',42100,119,31.4,33.5,157000,246,.019,16400,.76,3600000],
  ['Arrow 320','Narrow body',69000,123,35.8,37.6,238000,232,.019,17600,1.06,5800000],
- ['Vantage 8','Airliner',73500,127,35.9,39.5,256000,237,.020,18400,1.12,6400000],
+ ['United 737 MAX 9','Boeing · Airliner',73500,127,35.9,42.11,256000,237,.020,18400,1.12,6400000],
  ['Cascade 77','Wide body',268000,427,65,73.8,904000,245,.019,96000,3.55,9800000],
  ['Horizon 35','Long haul',236000,443,64.7,66.8,768000,254,.018,93000,3.2,12000000],
  ['Regent 47','Jumbo',368000,541,68,75,1140000,246,.021,140000,5.3,16400000],
  ['Atlas 80','Double deck',522000,845,79.75,72.7,1260000,250,.019,186000,7.4,20100000],
- ['Voyager 9','Composite twin',223000,377,60.1,62.8,640000,249,.017,82200,2.85,11700000],
- ['Coastal 20','Short haul',66200,122.6,35.8,37.57,220000,229,.02,16400,1.02,5520000]
+ ['United 787-9','Boeing · Dreamliner',223000,377,60.1,62.8,640000,249,.017,82200,2.85,11700000],
+ ['Coastal 20','Short haul',66200,122.6,35.8,37.57,220000,229,.02,16400,1.02,5520000],
+ ['United DC-10-10','McDonnell Douglas · Trijet',174000,329.8,47.3,55.5,534000,242,.021,67000,2.78,8100000]
  ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<4,level:id===0?18:id===1?20:id===5?30:id>=6?25:20}))
  const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
@@ -26,7 +27,7 @@ const Aviation=(()=>{
  }
  // Use the same strip at both fields. Shorter strips restrict heavy jets.
  function allowed(id,lane){
-  return runways[lane]&&runways[lane][1]>=[1,1,1,1,1,2400,2750,2750,3450,3450,4000,4200,3400,2750][id]
+  return runways[lane]&&runways[lane][1]>=[1,1,1,1,1,2400,2750,2750,3450,3450,4000,4200,3400,2750,3400][id]
  }
  function runway(x,z){
   for(let i=0;i<2;i++)for(const [offset,length,width] of runways)if(abs(x-field(i))<length/2&&abs(z-Z-offset)<=width/2)return i
@@ -67,6 +68,12 @@ const Aviation=(()=>{
  // South ramp, Bravo taxiway and a 54 m radius return onto the runway.
  // Compute steering from the cross-track error and curvature, never by
  // snapping position or velocity. The reciprocal route mirrors the turn.
+ function lineup(s){
+  // The short flight starts on the centerline, clear of the turning pad.
+  const behind=min(1640,s.length*.5-120)
+  s.x=field(s.from)-s.sign*behind;s.z=s.center;s.remaining=gap+behind
+  return s
+ }
  function apron(s){
   s.x=field(s.from)+s.sign*(465-s.length/2);s.z=s.center-108
   s.yaw=-s.sign*PI/2;s.taxi=true;s.longTaxi=true;s.taxiStep=0
@@ -238,5 +245,5 @@ const Aviation=(()=>{
   s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
   s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
- return {routes,fixes,aimOffset,deviation,routeLength,nextFix,types,start,apron,step,runway,runways,allowed,runwayName}
+ return {routes,fixes,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}
 })()

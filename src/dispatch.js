@@ -119,9 +119,57 @@ const Dispatch=(()=>{
   overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia</div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
+  ${button('Fly United <span>737 &nbsp; / &nbsp; 787 &nbsp; / &nbsp; DC-10</span>',departures,'flightQuick')}
   ${button('New Career <span>$15,000</span>',()=>{page='starter';render()})}
   ${button('Continue Career <span>'+(save?'Lv '+T.level(save):'No save')+'</span>',()=>begin(save),'',!save)}</div>
   ${button('Import career',importSave)} </div><div class="caption"><small>FERRARI F40 &nbsp; / &nbsp; PACIFICA</small>BAY BRIDGE &nbsp; · &nbsp; SUNSET</div>`
+ }
+ function departures(){
+  const coast=read(true)?.island||0
+  const route=T.code(coast)+' &nbsp;→&nbsp; '+T.code(1-coast)
+  choices=[];page='departures';overlay.className='front departures'
+  const ids=[7,12,14]
+  let active=0
+  function preview(i){
+   active=i
+   const plane=A.types[ids[i]]
+   overlay.dataset.preview=ids[i]
+   const tag=overlay.querySelector('.planePreview')
+   tag.setAttribute('aria-label',plane.name+' · '+plane.span.toFixed(1)+' m span · Preview next aircraft')
+   tag.querySelector('strong').textContent=plane.name.slice(7)
+   tag.querySelector('small').textContent=plane.span.toFixed(1)+' m span'
+   for(const [index,option] of [...overlay.querySelectorAll('.menu button')].entries())
+    option.classList.toggle('sunButton',index===i)
+  }
+  overlay.innerHTML=`<div class="intro">
+   <div class="islands"><svg viewBox="0 0 48 48"><path fill="currentColor" d="M21 19V6q3-10 6 0v13l19 11v4l-19-5v11l6 4v3l-9-2-9 2v-3l6-4V29L2 34v-4Z"/></svg>${route} &nbsp; / &nbsp; 5.0 MI</div>
+   <h1>UNITED<i>SELECT AIRCRAFT</i></h1>
+   <div class="menu">${button('737 MAX 9 <span>Boeing</span>',()=>quickJet(7),'sunButton')}
+   ${button('787-9 <span>Dreamliner</span>',()=>quickJet(12),'dreamliner')}
+   ${button('DC-10-10 <span>McDonnell Douglas</span>',()=>quickJet(14),'trijet')}</div>
+   ${button('Back to SunDrive',startMenu)}
+   </div>${button('<strong></strong><small></small><span aria-hidden="true">›</span>',()=>preview((active+1)%3),'planePreview')}<div class="caption"><small>FREE FLIGHT &nbsp; / &nbsp; RUNWAY ${A.runwayName(0,coast)}</small>${coast?'AURELIA':'PACIFICA'} &nbsp; · &nbsp; DEPARTURES</div>`
+  const cycle=overlay.querySelector('.planePreview')
+  cycle.setAttribute('title','Preview next aircraft')
+  for(const [i,b] of [...overlay.querySelectorAll('.menu button')].entries()){
+   b.onpointermove=e=>{if(e.pointerType==='mouse'&&i!==active)preview(i)}
+   b.onfocus=()=>preview(i)
+  }
+  preview(0)
+ }
+ function quickJet(id){
+  const v=read(true)||T.fresh(true)
+  if(v.job||v.rental){begin(v);flash('Finish your current trip or rental before flying');return}
+  const departure=T.terminals[v.island]
+  v.position=[departure.x,departure.z,Math.PI/2]
+  begin(v)
+  longTaxi=false;cold=false;contract=1;airway=0
+  board(id)
+  if(plane){
+   // Line up on asphalt, clear of the threshold turn-around and access road.
+   A.lineup(plane);x=plane.x;z=plane.z
+   plane.camera=7;plane.showcase=true;plane.onRunway=true;look=2.07
+  }
  }
  function begin(v){
   lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
@@ -618,7 +666,7 @@ const Dispatch=(()=>{
  const gates=[18,20,25,25,30,20,20,20,25,20]
  let lane=0,longTaxi=true,airway=0
  function loadPlan(m){
-  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,172,516,774,516,1118,14620,15500,28400,28500,41400,52600,27100,14800][m.id]):0
+  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,172,516,774,516,1118,14620,15500,28400,28500,41400,52600,27100,14800,21672][m.id]):0
   const label=contract===2?payload+' kg cargo':payload?max(1,floor(payload/86))+' passengers':contract===8?'Ferry flight · empty cabin':'Pilot only'
   return {payload,label}
  }
@@ -771,7 +819,7 @@ const Dispatch=(()=>{
   plane.camera=cold?0:1;cam=0;x=plane.x;z=plane.z;yaw=angle=plane.yaw;speed=lat=omega=0
   $('airStrip').hidden=false;$('airKeys').hidden=false;work.hidden=true
   document.body.classList.add('pilot');close();resize()
-  say(cold?'Battery O, engines I, then call tower with T':'Call tower with T. B for assisted departure, space releases brake.')
+  say(cold?'Battery O, engines I, then call tower with T':matchMedia('(pointer:coarse)').matches?'Tap ATC, AP, then Brake for assisted takeoff.':'Call tower with T. B for assisted departure, space releases brake.')
  }
  function complete(){
   const p=plane
@@ -806,7 +854,7 @@ const Dispatch=(()=>{
   else if(k==='autopilot'){if(!p.engine)return say('Start engines first');p.ap=!p.ap;say(p.ap?'Autopilot engaged':'Pilot in control')}
   else if(k==='brake'){p.brake=!p.brake;if(!p.brake&&!atc)command('radio')}
   else if(k==='gear'){if(p.ground||p.id===0)return say('Gear locked');p.gear=!p.gear;if(ac&&!mute)noiseHit(260,.32,.17,.017,'cockpit')}
-  else if(k==='camera'){p.camera=(p.camera+1)%8;p.flyby=null;look=0;flash(['Cockpit','Chase','Passenger window','Wing','Nose','Landing gear','Flyby','Free look'][p.camera])}
+  else if(k==='camera'){p.showcase=false;p.camera=(p.camera+1)%8;p.flyby=null;look=0;flash(['Cockpit','Chase','Passenger window','Wing','Nose','Landing gear','Flyby','Free look'][p.camera])}
   else if(k==='radio'){
    atc++;say(p.taxi?'Ground. Taxi via Bravo. Follow the green lights.':p.ground?'Tower. Cleared for takeoff runway '+A.runwayName(p.lane,p.from):p.rangeToAim<2150?'Cleared to land. Winds '+round(p.wind*1.94)+' knots.':'Proceed direct '+T.code(1-p.from)+'. Report final.')
   }else if(k==='flaps'){p.flaps=(p.flaps+1)%3}
@@ -819,13 +867,16 @@ const Dispatch=(()=>{
   const axis=(l,r)=>(inputs[r]?1:0)-(inputs[l]?1:0)
   const stick=i=>{let a=joystick?.axes?.[axes[i]]||0;return abs(a)<.09?0:a}
   let roll=axis('left','right')+stick(0)+(flightPointer?.a||0),pitch=axis('down','up')+stick(1)+(flightPointer?.b||0)
+  // Give the player a three-quarter view at the stand. Restore banking
+  // and a forward view as soon as the parking brake comes off.
+  if(p.showcase&&(!p.brake||!p.ground)){p.camera=1;p.showcase=false;look=0}
   if(p.camera===7){look+=roll*dt;roll=0}
   p.throttle=clamp(p.throttle+(axis('idle','thrust')+(joystick?.buttons?.[7]?.value||0)-(joystick?.buttons?.[6]?.value||0))*.47*dt,0,1)
   p.aileron=clamp(roll,-1,1)
   const was=p.ground,v=p.alt
   A.step(p,{pitch:clamp(pitch,-1,1),roll:p.aileron,rudder:clamp(axis('rudderL','rudderR')+stick(2),-1,1)},dt,rain?climate===4?1:.7:.12)
   x=p.x;z=p.z;yaw=angle=p.yaw;callTimer-=dt
-  if(p.ground&&!p.airborne&&!p.brake&&p.phase==='Taxi'&&!p.taxiCalled){p.taxiCalled=true;say(p.taxi?'Bravo. Hold short at the double line.':'Taxi straight to the yellow hold line. Cleared for departure.')}
+  if(p.ground&&!p.airborne&&!p.brake&&p.phase==='Taxi'&&!p.taxiCalled){p.taxiCalled=true;say(p.taxi?'Bravo. Hold short at the double line.':p.onRunway?'Runway '+A.runwayName(p.lane,p.from)+' · Rotate at '+round(p.vr*1.944)+' knots.':'Taxi straight to the yellow hold line. Cleared for departure.')}
   if(p.taxi&&p.taxiLeft<265&&!p.departureCall){
    p.departureCall=true
    say('Tower. Follow the bend. Cleared for takeoff runway '+A.runwayName(p.lane,p.from))
@@ -979,7 +1030,12 @@ const Dispatch=(()=>{
    X=p.flyby.x;V=p.flyby.z;Y=p.flyby.y
    a=Math.atan2(x-X,z-V);tilt=Math.atan2(Y-p.y-2.65*R,hypot(X-x,V-z))+.075
   }
-  if(p.camera===7){a+=look;X=x-sin(a)*d;V=z-cos(a)*d}
+  if(p.camera===7){
+   a+=look
+   d=max(L,m.span*.9)*(.84+clamp(h/w-.65,0,.37)*.31)
+   X=x-sin(a)*d;V=z-cos(a)*d;Y=p.y+.227*L
+   tilt=Math.atan2(Y-p.y-L*.127,d)+.088-p.pitch*cos(look)*.43
+  }
   const A=sin(a),B=cos(a),C=sin(tilt),D=cos(tilt)
   f=min(w*.74,h*.84)
   const scale=min(w/970,h/600),mid=w*.5,base=h-(innerWidth<=585?90:innerHeight<540?44:76)*h/innerHeight
@@ -1199,7 +1255,7 @@ const Dispatch=(()=>{
   if(capture){e.preventDefault();binds[capture]=k;capture='';saveKeys();render();return true}
   if(page){
    if((k==='escape'||k==='p')&&page!=='start'&&e.target.tagName!=='INPUT'&&!e.repeat){
-    if(page==='starter')startMenu();else close()
+    if(page==='starter'||page==='departures')startMenu();else close()
    }else if(page==='start'&&['w','a','d','s'].includes(k))begin(read(true)||T.fresh(true))
    return true
   }

@@ -87,7 +87,10 @@ function suspension(dt,v,a,off){
   let u=x+B*side+A*end,t=z-A*side+B*end
   let signal=sin(.45*u+.823*t)+.46*sin(1.23*u-.64*t)+.31*sin(2.83*u+1.79*t)
   let road=wheelRise[i]+move*signal*(off?.021:.0033)
-  let freq=35-flex*9,damping=damperVelocity[i]>0?1.23:1.64
+  // A bent upright reduces available spring rate and rebound control on
+  // that corner. The wheel still follows the pavement instead of sinking.
+  const bend=tireState[i].bent
+  let freq=(35-flex*9)*(1-.19*bend),damping=(damperVelocity[i]>0?1.23:1.64)*(1-.43*bend)
   damperVelocity[i]+=((road-compression[i])*freq-damping*damperVelocity[i])*freq*dt
   compression[i]+=damperVelocity[i]*dt
   heightSum+=compression[i]
@@ -126,13 +129,13 @@ function wetTraction(depth,velocity,storm,tire){
 // Drive mode (Street, Sport, Drift) is a separate choice of assists and tune.
 let physicsMode=1
 const tireState=Array.from({length:4},()=>({
- temp:26,wear:0,load:0,ratio:0,angle:0,rim:0,fx:0,fy:0,brake:0,bent:0,flat:0,travel:0
+ temp:26,wear:0,load:0,ratio:0,angle:0,rim:0,fx:0,fy:0,brake:0,bent:0,flat:0,travel:0,rotor:26,fade:0
 }))
 const runningGear={engine:0,cooling:0,brakes:0,gearbox:0,toe:0,glass:0,lamps:0,
- coolant:85,ax:0,ay:0,initialized:false,mode:-1,clutch:0,regen:0,impact:0,absorbed:0,
+ coolant:85,ax:0,ay:0,initialized:false,mode:-1,clutch:0,regen:0,impact:0,absorbed:0,scrape:0,lastPanel:0,
  flip:0,rate:0,roof:0,rest:0,foot:0,mirrors:0,detached:0}
 function freshTires(){
- for(const t of tireState){t.temp=26;t.wear=t.rim=t.angle=t.ratio=t.fx=t.fy=t.load=t.brake=t.bent=t.flat=t.travel=0}
+ for(const t of tireState){t.temp=t.rotor=26;t.fade=t.wear=t.rim=t.angle=t.ratio=t.fx=t.fy=t.load=t.brake=t.bent=t.flat=t.travel=0}
 }
 function resetChassis(){
  freshTires()
@@ -140,6 +143,25 @@ function resetChassis(){
  runningGear.coolant=85;runningGear.mode=-1
 }
 function axleRadius(v){return v.radius??(vehicle===1||v.cab===1?.415:.363)}
+// Radius of gyration about the vertical axis, shared with the contact
+// solver. Both systems must use the same inertia when a tire force and
+// a barrier impulse act on the car during the same tick.
+function yawInertia(v){
+ const track=v.hub??((v.width||1.01)-.16)
+ return v.mass*(.226*v.wb*v.wb+.36*track*track)
+}
+// Rotors retain heat between stops. Brake energy is the work actually
+// done on the wheel, rather than pressure times vehicle speed. A locked
+// wheel heats the tire against the road while the disc stops rotating.
+function heatBrake(t,v,front,work,dt,velocity,wet){
+ const sport=v.style==='hyper'||v.style==='track'
+ const capacity=clamp(v.mass*(front?2.88:2.25),2600,8100)*(sport?1.2:1)
+ const onset=sport?510:v.style==='classic'?305:365
+ const loss=(.005+.00044*velocity)*(wet?1.52:1)
+ t.rotor=clamp(t.rotor+.91*max(0,work)/capacity-dt*loss*(t.rotor-(wet?19:26)),10,925)
+ const hot=clamp((t.rotor-onset)/235,0,1)
+ t.fade=.54*hot*hot*(3-2*hot)
+}
 function gearLimit(g){
  if(physicsMode<2)return ratios[g-1]
  const v=models[vehicle],top=v.limit||78
@@ -186,7 +208,7 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
  const a=abs(speed),track=v.hub??((v.width||1.01)-.16),radius=axleRadius(v)
  const h=runningGear,strict=physicsMode===3,tall=clamp((v.height-.37)*2.4,0,1)
  const roadsterLaunch=launch>0
- const inertia=m*(.226*L*L+.36*track*track)
+ const inertia=yawInertia(v)
  const traction=(handling===2?.12:1)*[1,.49,0][tractionControl]
  const motor=v.ev?min(1850,v.power/42):v.style==='classic'?670:515
  const coast=(!throttle&&!hand&&speed>0)?motor*clamp(a*.36,0,1):0
@@ -255,7 +277,7 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
   driveForce-=coast*bias*.5
   const assist=i===active?response*cap*(1-.53*h.brakes):0
   const foot=max(assist,brakeForce*.5*(i<2?frontBias:1-frontBias))
-  let pressureNow=foot
+  let pressureNow=foot*(1-t.fade)*(1-.41*t.bent)
   if(foot>0&&antiLock&&a>2&&!hand){
    const neg=-Math.sign(along)*slipRatio
    if(neg>.145)releaseValve[i]=1
@@ -264,7 +286,7 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
    pressureNow*=t.brake
    if(t.brake<.999||releaseValve[i])brakeCycle=1
   }else{releaseValve[i]=0;t.brake=1}
-  if(hand&&i>=2)pressureNow=normal*2.15
+  if(hand&&i>=2)pressureNow=normal*2.15*(1-.41*t.bent)*(1-t.fade)
   const massEq=clamp(m*.0107,11,35)+bias*m*.004
   const free=t.rim+dt*driveForce/massEq
   const forecast=free-clamp(free,-dt*pressureNow/massEq,dt*pressureNow/massEq)
@@ -284,7 +306,10 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
   const lateral=clamp(t.fy,-sqrt(max(0,cap*cap-longitudinal*longitudinal)),sqrt(max(0,cap*cap-longitudinal*longitudinal)))
   const predicted=free-dt*longitudinal/massEq
   const maxChange=dt*pressureNow/massEq
-  t.rim=clamp(predicted-clamp(predicted,-maxChange,maxChange),-38,1.07*(v.ev?v.limit||100:gearLimit(lastGear||1)))
+  const braked=predicted-clamp(predicted,-maxChange,maxChange)
+  const work=.5*massEq*(predicted*predicted-braked*braked)
+  heatBrake(t,v,i<2,work,dt,a,wet)
+  t.rim=clamp(braked,-38,1.07*(v.ev?v.limit||100:gearLimit(lastGear||1)))
   if(hand&&i>=2)t.rim=0
   if(!driveForce&&!pressureNow&&a<.03&&abs(t.rim)<.05)t.rim=0
   t.fx=longitudinal
@@ -591,6 +616,9 @@ function step(dt){
   const across=lat+(i<2?lf:-lr)*omega-(i<2?planar*sin(steering):0)
   const shear=abs(velocity-planar)*abs(i<2?F:R)*.5+abs(across*sideAccel)*share*m
   recordTireMotion(t,share*9.81*m,planar,velocity-planar,across,shear,dt,wet)
+  // Assisted modes keep their simple braking law but allow heat from
+  // simulation mode to dissipate after the player changes presets.
+  if(t.rotor>26)heatBrake(t,v,i<2,0,dt,a,wet)
   t.travel=compression[i]-curb+(share-.25)*.096
   t.rim=velocity
   wheelRoll[i]=(wheelRoll[i]+velocity*dt/(radius*(1-.19*t.flat)))%(2*Math.PI)

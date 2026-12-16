@@ -22,12 +22,19 @@ function aircraftSound(ac,out,effects,noise){
  const hum=voice('sine',fx),motor=voice('triangle',fx)
  const fan=bed('bandpass',.56),bypass=bed('lowpass',.56),roar=bed('bandpass',.62)
  const pump=bed('bandpass',1.3,fx),cabin=bed('bandpass',.57,fx)
+ // Pitch scale, engine count and blade-tone harmonic in Aviation ID order.
+ const signature=[
+  [1,1,2],[.94,1,3],[1.19,1,5],[1.08,2,4],[1.23,2,20],
+  [.957,2,18],[1.04,2,22],[.97,2,24],[.805,2,19],[.881,2,21],
+  [.762,4,18],[.735,4,19],[.862,2,18],[1.045,2,20],[.944,3,18]
+ ]
+ let tailEngine
  const stop=()=>{set(main.gain,0,.018);set(fx.gain,0,.018)}
  function update(p,m,audible){
   if(!audible)return stop()
   const t=p.elapsed,n=p.spool,jet=!m.prop,inside=p.camera===0||p.camera===2
-  const scale=[1,.94,1.19,1.08,1.23,.957,1.04,.97,.805,.881,.762,.735,.862,1.045][p.id]??1
-  const count=p.id===10||p.id===11?4:p.id<3?1:2,rev=p.reverse&&p.ground
+  const [scale,count,blades]=signature[p.id]||signature[6]
+  const rev=p.reverse&&p.ground
   let doppler=1,falloff=1,pan=0
   if(p.camera===6&&p.flyby){
    const dx=p.flyby.x-p.x,dz=p.flyby.z-p.z,dy=p.flyby.y-p.y
@@ -42,7 +49,6 @@ function aircraftSound(ac,out,effects,noise){
   const beat=1+.021*sin(22*t+n*3)+.012*sin(47*t)
   const idle=min(1,14*n),rpm=idle*(.34+.66*n),power=n*n
   const base=(jet?(24+n*82)*scale:p.id<2?(11+n*34)*scale:15+n*16)*doppler
-  const blades=[2,3,5,4,20,18,22,24,19,21,18,19,18,20][p.id]??20
   set(main.gain,falloff*(inside?.52:1)*(.93+.06*count))
   set(fx.gain,inside?1:.54)
   core(base*(jet?1:2),rpm*(jet?.038:.062)*beat)
@@ -50,6 +56,10 @@ function aircraftSound(ac,out,effects,noise){
   blade(base*blades,rpm*(jet?.008:.038)*beat)
   overtone(base*(jet?7.17:blades*2.01),rpm*(jet?.012:.016))
   twin((jet?base*7.17:base*blades)+1.1+scale*2.4,count===1?0:rpm*(jet?.006:.016))
+  if(count===3){
+   tailEngine??=voice('sine')
+   tailEngine(base*(7.148+.006*sin(t*1.77))-.53,rpm*(.008+.003*power))
+  }else if(tailEngine)tailEngine(80,0)
   fan((jet?510:230)+n*(jet?1830:730),(.029*idle+.147*n)*(jet?1:.47))
   bypass((jet?144:95)+power*(jet?496:219),(.096*rpm+.51*power)*(rev?1.48:1))
   roar((jet?920:550)+n*1175,rev?.29*rpm:power*(jet?.084:.029))
@@ -57,7 +67,11 @@ function aircraftSound(ac,out,effects,noise){
   motor((moving?382:556)+sin(12*t)*17,moving?.016:flaps?.011:0)
   pump(720+310*p.gearDown+260*p.flapTravel,moving?.13:flaps?.046:0)
   hum(112*scale,inside&&p.battery?.004:0)
-  cabin(860+2*p.ias,inside&&p.battery?.018+.009*rpm:0)
+  // Gust energy follows the flight state, so the cockpit stays still
+  // when parked or flying slowly. A near-stall adds low-frequency buffet.
+  const gust=p.ground?0:min(1,abs(p.wind||0)*.155+(p.stall?.85:0))*min(1,p.ias/56)
+  const buffet=gust*(.56+.21*sin(t*9.1)+.13*sin(t*16.7)+.09*sin(t*20.8))
+  cabin((860+2*p.ias)*(1-.71*buffet),inside&&p.battery?.018+.009*rpm+.107*buffet:0)
   return {doppler,falloff,pan:pan*falloff}
  }
  return {update,stop}

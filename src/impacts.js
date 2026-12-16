@@ -99,9 +99,9 @@ function releaseMirror(view,side,bit){
   vx:s*speed*.3+side*c*1.76,vz:c*speed*.3-side*s*1.76,vy:2.19,yaw:yaw+side*.23,
   life:5.1,sparks:false,kind:3,size:.119,c:paint})
 }
-function looseHousing(p){
+function looseHousing(p,y){
  const c=cos(p.yaw),s=sin(p.yaw),r=p.size
- const point=(a,b,d)=>[p.x+r*(c*a+s*d),p.y+r*b,p.z+r*(c*d-s*a)]
+ const point=(a,b,d)=>[p.x+r*(c*a+s*d),y+r*b,p.z+r*(c*d-s*a)]
  const ring=(i,edge)=>point(cos(tau*i/10)*edge,sin(tau*i/10)*edge*.52,edge<1?.465:-.33)
  for(let j=0;j<10;j++){
   const a=ring(j,1),b=ring(j+1,1),d=ring(j,.76),e=ring(j+1,.76)
@@ -132,6 +132,7 @@ function damageReadout(){
  if(h.rest)return 'OVERTURNED'
  if(h.flip)return ''
  if(tireState.some(t=>t.flat>.5))return 'FLAT TIRE'
+ if(tireState.some(t=>t.fade>.11))return 'BRAKE FADE'
  if(h.coolant>116)return 'OVERHEAT'
  if(h.engine>.42)return 'ENGINE'
  if(abs(h.toe)>.012)return 'ALIGNMENT'
@@ -150,7 +151,10 @@ function showCondition(){
   g.classList.toggle('worn',t.bent>.36||t.flat>.3||t.wear>.65||value>108)
  })
  const notes=[]
- if(h.absorbed>0)notes.push('Last impact '+(h.absorbed/1000).toFixed(1)+' kJ')
+ if(h.absorbed>0)notes.push('Crush '+(h.absorbed/1000).toFixed(1)+' kJ')
+ if(h.scrape>25)notes.push('Scrape '+(h.scrape/1000).toFixed(1)+' kJ')
+ const rotor=max(...tireState.map(t=>t.rotor))
+ if(rotor>85)notes.push('Disc '+round(rotor)+' °C'+(tireState.some(t=>t.fade>.11)?' · Brake fade':''))
  if(h.cooling>.2)notes.push('Coolant '+round(h.coolant)+' °C')
  if(h.gearbox>.26)notes.push('Slow shifts')
  if(h.detached)notes.push('Mirror lost')
@@ -280,52 +284,82 @@ function damagedPose(){
  E.crashPose(s,c,foot,h.lamps,t[0].bent,t[1].bent,t[2].bent,t[3].bent,t[0].flat,t[1].flat,t[2].flat,t[3].flat)
  refreshPanels()
 }
-function onImpact(a,b,nx,nz,strength,work,span,lateral){
- // Work is the player's share of dissipated kinetic energy. Express the
- // equivalent wall speed in m/s so a grazing scrape differs from a direct hit.
- if(strength<.94||hitTimer>0&&strength<runningGear.impact*.75)return
- const h=runningGear,v=models[vehicle],{width,length}=bodyGeometry(v)
- const power=clamp((strength-.8)/25,0,1),health=clamp((strength-4)/25,0,1)
+// Distance to the clipped pressure patch in local right/forward axes.
+// Project the part onto the segment, not the X or Z bounding interval.
+// On a slanted impact the affected wheels, lights and doors can differ.
+function panelDistance(u,z,a,b,dx,dz,span){
+ const t=clamp((u-a)*dz-(z-b)*dx,-span,span)
+ return Math.hypot(u-a-t*dz,z-b+t*dx)
+}
+function onImpact(a,b,nx,nz,strength,work,span,lateral,scrape=0,tangentSpeed=0){
+ const h=runningGear,v=models[vehicle]
+ const abrasion=scrape/v.mass
+ if(strength<.94&&abrasion<.42)return
+ const {width,length}=bodyGeometry(v)
  const sx=sin(yaw),cx=cos(yaw),dx=cx*nx-sx*nz,dz=sx*nx+cx*nz
- const frontal=abs(dz)>.65
- const nearFront=frontal&&dz<0
- const side=a<0?-1:1
- if(!frontal&&strength>8&&abs(b-.46)<span+.5)h.mirrors|=side<0?1:2
- if(!hitTimer||strength>h.impact*1.15)crashSound(clamp(strength/22,.033,1),work)
- hitTimer=.15;bump=power;h.impact=strength;h.absorbed=work
- shockV=dx*power*3.07;punchV=dz*power*1.69;hopV=max(0,power-.38)*1.78
- const radius=frontal?.79+.56*power:.58+.28*power
- // Coalesce repeats on the same panel. A single sustained wall contact
- // must not consume all contact slots or keep folding bodywork through itself.
+ const frontal=abs(dz)>.65,nearFront=frontal&&dz<0,side=a<0?-1:1
+ span=clamp(span,0,frontal?width:length)
+ // Only debounce the actual panel already touching a barrier. Keep a
+ // second impact on a different corner, even within the same tick.
  const match=dents.find(d=>Math.hypot(a-d[0],b-d[1])<.34&&dx*d[2]+dz*d[3]>.81)
- if(match){match[4]=min(1,Math.hypot(match[4],power));match[5]=max(match[5],radius);match[6]=max(match[6],span)}
+ if(hitTimer>0&&match&&match===h.lastPanel&&strength<h.impact*.75&&scrape<=h.scrape*1.2+150)return
+ // Shape the crush zone using the axle overhang, door length and loaded
+ // contact width. A broad barrier distributes load across both rails.
+ // Tangential work strips paint, with only a shallow metal displacement.
+ const reach=frontal?clamp(length-.5*v.wb,.52,1.24):clamp(.26*v.wb,.55,.99)
+ const support=clamp(span/(frontal?width:.57*v.wb),0,1)
+ const shell=clamp((.61+.39*reach)*(1.11-.11*support)*(v.style==='classic'?1.08:1),.79,1.21)
+ const scuff=clamp(.035*sqrt(abrasion),0,.151)
+ const power=clamp(max(scuff,(strength-.8)/25*shell),.003,1)
+ const health=clamp((strength-4)/25,0,1)
+ const rattle=clamp((strength-.75)/19,0,1)
+ const gap=(u,z)=>panelDistance(u,z,a,b,dx,dz,span)
+ if(!frontal&&strength>8&&gap(side*width,.46)<.5)h.mirrors|=side<0?1:2
+ if(!hitTimer||strength>h.impact*1.15)crashSound(clamp(strength/22,.033,1),work)
+ hitTimer=.038+.112*rattle;bump=max(bump,rattle);h.impact=strength;h.absorbed=work;h.scrape=scrape
+ shockV=clamp(shockV+dx*rattle*3.07,-3.5,3.5)
+ punchV=clamp(punchV+dz*rattle*1.69,-2,2)
+ hopV=max(hopV,max(0,rattle-.38)*1.78)
+ const radius=(frontal?.68+.46*power:.52+.24*power)*(.85+.17*reach+.11*support)
+ // Sliding carries a scratch along the face. Never let this extra paint
+ // damage enlarge the patch used for suspension or headlight breakage.
+ const trail=min(frontal?.24:.71,abs(tangentSpeed)*.032)*clamp(abrasion*.33,0,1)
+ const markSpan=min(span+trail,frontal?width:length)
+ h.lastPanel=match
+ if(match){match[4]=min(1,Math.hypot(match[4],power));match[5]=max(match[5],radius);match[6]=max(match[6],markSpan)}
  else{
   if(dents.length===12){
    let k=0
    for(let i=1;i<12;i++)if(dents[i][4]<dents[k][4])k=i
    if(power>dents[k][4])dents.splice(k,1)
   }
-  if(dents.length<12)dents.push([a,b,dx,dz,power,radius,min(span,frontal?width:length)])
+  if(dents.length<12){
+   h.lastPanel=[a,b,dx,dz,power,radius,markSpan]
+   dents.push(h.lastPanel)
+  }
  }
- damage=min(1,damage+clamp(work/(v.mass*960),.0003,.85))
+ damage=min(1,damage+clamp((work+.17*scrape)/(v.mass*960),.0003,.85))
  const tough=physicsMode===0?.25:physicsMode===1?.68:1
  const energy=health*tough
- h.engine=min(1,h.engine+energy*energy*(nearFront?.79:frontal?.43:.27))
- h.cooling=min(1,h.cooling+(nearFront?.93:.08)*energy)
- h.gearbox=min(1,h.gearbox+energy*energy*(frontal?.53:.17))
+ // Corner damage generally misses the powertrain. Front and rear drives
+ // concentrate gearbox failures at different ends of the chassis.
+ const center=frontal?1-.38*clamp((abs(a)-span)/width,0,1):.82
+ const powered=nearFront?(v.awd??.2):1-(v.awd??.2)
+ h.engine=min(1,h.engine+energy*energy*center*(nearFront?.79:frontal?.43:.27))
+ h.cooling=min(1,h.cooling+center*(nearFront?.93:.08)*energy)
+ h.gearbox=min(1,h.gearbox+energy*energy*center*(frontal?.31+.29*powered:.17))
  h.glass=max(h.glass,clamp((strength-14)*.061,0,1)*(nearFront?1:.47))
  // Contact width is the clipped patch, not the whole bumper on a sideswipe.
  for(let i=0;i<4;i++){
   const position=(i&1?1:-1)*(v.hub??width-.16),axle=(i<2?1:-1)*v.wb*.5
-  const delta=frontal?Math.hypot(max(0,abs(a-position)-span),b-axle):
-                         Math.hypot(a-position,max(0,abs(b-axle)-span))
+  const delta=gap(position,axle)
   const load=clamp((1.42-delta)/(frontal?.74:1),0,1)
   const wheel=tireState[i]
   wheel.bent=min(1,wheel.bent+energy*load)
   wheel.flat=max(wheel.flat,clamp((energy*load-.44)*3.4,0,1))
   h.brakes=min(1,h.brakes+load*energy*.23)
   const lens=(i&1?1:-1)*(v.hub??width-.22)
-  if(strength>9&&abs(a-lens)<span+.46&&abs(b-(i<2?1:-1)*length)<.88)h.lamps|=1<<i
+  if(strength>9&&gap(lens,(i<2?1:-1)*(length-.12))<.54)h.lamps|=1<<i
  }
  h.toe=.028*(tireState[1].bent-tireState[0].bent)+.014*(tireState[3].flat-tireState[2].flat)
  if(power>.23&&typeof document!=='undefined')flash(h.engine>.36?'Engine damaged · Repair & reset':h.lamps?'Lamp damage · Repair & reset':'Impact · Repair & reset')
@@ -335,12 +369,13 @@ function onImpact(a,b,nx,nz,strength,work,span,lateral){
  if(abs(dx)>.7&&strength>9)tripVehicle(abs(lateral),Math.sign(dx))
  if(strength<5)return
  const X=x+a*cx+b*sx,Z=z-a*sx+b*cx
+ const carry=clamp(tangentSpeed*.69,-27,27)
  for(let i=0;i<4+power*32&&wreckage.length<164;i++){
   const sparks=i%4===0,q=rnd()*tau,r=(1+rnd()*6)*power
   const kind=i%7===1&&power>.61?2:i%3===1?1:0
   const shift=(rnd()*2-1)*span
   wreckage.push({x:X+nx*.11+nz*shift,y:.31+rnd()*.47,z:Z+nz*.11-nx*shift,
-   vx:nx*r+sin(q)*r,vz:nz*r+cos(q)*r,vy:1.1+rnd()*power*4.5,yaw:q,
+   vx:nx*r+sin(q)*r+nz*carry,vz:nz*r+cos(q)*r-nx*carry,vy:1.1+rnd()*power*4.5,yaw:q,
    life:sparks?.17+rnd()*.21:2.66+rnd()*2.15,sparks,kind,
    size:(.013+rnd()*.048)*(kind===2?2.7:1),
    c:kind===1?pick([0xa0bfc9,0xb5d9eb,0xeaf6ff]):pick([paint,0x292832,0x9a9c9f,0x151719,0x46454a])})
@@ -361,7 +396,7 @@ function impactFace(c,s,w,d,tx,tz,nx,nz,sign,shift){
 function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
  let s=sin(yaw),c=cos(yaw),cfg=models[vehicle]
  const {width:w,length:d}=bodyGeometry(cfg)
- const im=1/cfg.mass,ii=im/(.236*cfg.wb*cfg.wb+.31*w*w)
+ const im=1/cfg.mass,ii=1/yawInertia(cfg)
  let changed=false,vx=s*speed+c*lat,vz=c*speed-s*lat
  function solve(b,mobile){
   const bx=mobile?b.x+b.ox:b.x,bz=mobile?b.z+b.oz:b.z
@@ -409,7 +444,7 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   }
   if(r-l<.032)l=r=(l+r)*.5
   const inv=mobile?1/(b.spec?.mass||b.mass||(b.park?1880:1420+90*((b.color||0)%5))):0
-  const rot=mobile?inv/(.31*bw*bw+.34*bd*bd):0
+  const rot=mobile?(b.spec?.wb&&b.spec.mass?1/yawInertia(b.spec):inv/(.31*bw*bw+.34*bd*bd)):0
   const ux=mobile?b.vx+S*(b.v||0):0,uz=mobile?b.vz+C*(b.v||0):0
   const spinB=mobile?b.spin:0
   const sep=min(depth+.001,.65)/(im+inv)
@@ -430,7 +465,10 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
    jr=(k0*jB-k2*jA)*(1+e)/det
   }
   if(r===l||jl<0||jr<0||jl+jr<1e-8){
-   if(jA>=jB){jl=(1+e)*jA/k0;jr=0}
+   // Compare the single-support solutions by normal work. Equal speeds
+   // on an offset face still have different effective masses. Choosing
+   // the first endpoint on a tie made mirrored grazes turn differently.
+   if(max(0,jA)**2*k1>=max(0,jB)**2*k0){jl=(1+e)*jA/k0;jr=0}
    else{jr=(1+e)*jB/k1;jl=0}
   }
   const j=jl+jr,t=(l*jl+r*jr)/j,n=me.normal(t)
@@ -438,7 +476,8 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   const arm=-t,arm2=-(t+offset),ht=n,ht2=n+dx*nx+dz*nz
   const slipNow=(vx-ux)*tx+(vz-uz)*tz+omega*ht-spinB*ht2+j*(arm*ht*ii+arm2*ht2*rot)
   const friction=(mobile?.33:.285)*(rain?.74:1)*j
-  const jt=clamp(-slipNow/(im+inv+ht*ht*ii+ht2*ht2*rot),-friction,friction)
+  const tangentK=im+inv+ht*ht*ii+ht2*ht2*rot
+  const jt=clamp(-slipNow/tangentK,-friction,friction)
   const ix=nx*j+tx*jt,iz=nz*j+tz*jt
   changed=true;vx+=ix*im;vz+=iz*im;omega=clamp(omega+(pz*ix-px*iz)*ii,-7.3,7.3)
   if(approach>3.5)impactGlide=max(impactGlide,min(.54,.014*approach)*min(1,.09+.32*abs(omega)))
@@ -451,9 +490,17 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
     b.stun=b.v<1&&approach>8?.45:0
    }else{b.stun=1.55+min(3,approach*.09);b.v=0}
   }
-  const work=.5*(jl*jA+jr*jB)*(1-e)*im/(im+inv)
-  const localX=px*c-pz*s,localZ=px*s+pz*c
-  onImpact(localX,localZ,nx,nz,sqrt(max(0,2*work*im)),work,(r-l)*.5,(ix*c-iz*s)*im)
+  // Integrate J·v using the mean pre- and post-impulse velocities.
+  // Friction at the contact is a separate energy sink from crush work.
+  const share=im/(im+inv)
+  const work=.5*(jl*jA+jr*jB)*(1-e)*share
+  const scrape=max(0,-jt*(slipNow+.5*jt*tangentK))*share
+  // Position the visible patch at its geometric centre. Its centre of
+  // pressure (t) can be the very edge of a wide contact during a spin.
+  const mid=(l+r)*.5,anchor=me.normal(mid)
+  const localX=(tx*mid+nx*anchor)*c-(tz*mid+nz*anchor)*s
+  const localZ=(tx*mid+nx*anchor)*s+(tz*mid+nz*anchor)*c
+  onImpact(localX,localZ,nx,nz,sqrt(max(0,2*work*im)),work,(r-l)*.5,(ix*c-iz*s)*im,scrape,slipNow)
   if(remain){x+=vx*remain;z+=vz*remain}
  }
  if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve)
@@ -462,6 +509,7 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
  if(traffic){for(let b of parkedCars)solve(b,true);for(let b of localTraffic)solve(b,true)}
  if(race)for(let b of race.bots)if(!b.done)solve(b,true)
  if(changed){speed=vx*s+vz*c;lat=vx*c-vz*s}
+ if(wreckage.length)advanceWreckage(dt)
  hitTimer=max(0,hitTimer-dt);bump*=Math.exp(-9*dt)
  shockV+=(-shock*131-shockV*11)*dt;shock+=shockV*dt
  punchV+=(-punch*141-punchV*12)*dt;punch+=punchV*dt
@@ -520,19 +568,61 @@ function rubber(dt,off){
  if(markTimer>0)return
  markTimer=min(.041,.59/abs(speed))
  let c=cos(yaw),s=sin(yaw),v=models[vehicle],axle=v.wb*.5
- let point=(side,w)=>[x+c*(side*((v.width||1)-.157)+w)-s*axle,sand?-.047:.032,z-s*(side*((v.width||1)-.157)+w)-c*axle]
+ const streamed=typeof Lands!=='undefined'&&!endless&&x>1540&&Lands.extension(x,z)
+ const point=(side,w)=>{
+  const offset=side*(v.hub??((v.width||1)-.157))+w
+  const X=x+c*offset-s*axle,Z=z-s*offset-c*axle
+  const Y=streamed?Lands.height(X,Z)+.084:sand?-.047:.032
+  return [X,Y,Z]
+ }
  let track=[point(-1,-.093),point(-1,.093),point(1,-.093),point(1,.093)]
- if(rubberAnchor&&rubberAnchor.sand===sand&&hypot(track[0][0]-rubberAnchor[0][0],track[0][2]-rubberAnchor[0][2])<3){
-  tireMarks.push({from:rubberAnchor,to:track,sand,strength:strength*(rain?.53:1),time:clock})
+ if(rubberAnchor&&rubberAnchor.streamed===streamed&&rubberAnchor.sand===sand&&hypot(track[0][0]-rubberAnchor[0][0],track[0][2]-rubberAnchor[0][2])<3){
+  tireMarks.push({from:rubberAnchor,to:track,sand,streamed,strength:strength*(rain?.53:1),time:clock})
   if(tireMarks.length>890)tireMarks.shift()
  }
- track.sand=sand;rubberAnchor=track
+ track.sand=sand;track.streamed=streamed;rubberAnchor=track
 }
-function particles(dt){
+// Integrate debris at the same 120 Hz as the car, including gravity
+// while the camera is elsewhere. Store its height relative to the road.
+// Streamed airports and Aurelia already use world-space elevations.
+function chipGround(u,v){
+ return typeof Lands!=='undefined'&&!endless&&u>1250?Lands.height(u,v):E.ground(v)
+}
+function advanceWreckage(dt){
+ for(let i=wreckage.length-1;i>=0;i--){
+  const p=wreckage[i]
+  p.life-=dt
+  if(p.life<=0){wreckage.splice(i,1);continue}
+  if(p.asleep)continue
+  const base=p.base??chipGround(p.x,p.z)
+  const air=Math.exp(-dt*(p.sparks?2.9:p.kind===1?1.16:.56))
+  p.vx*=air;p.vz*=air
+  p.x+=p.vx*dt;p.z+=p.vz*dt
+  p.base=chipGround(p.x,p.z)
+  p.y+=base-p.base+(p.vy-4.905*dt)*dt
+  p.vy-=9.81*dt
+  const deck=typeof Lands!=='undefined'&&!endless&&p.x>1540&&Lands.extension(p.x,p.z)
+  const floor=(deck?.079:.024)+p.size*(p.kind===3?.5:.12)
+  if(p.y<floor){
+   const incoming=max(0,-p.vy)
+   const bounce=p.sparks?.14:p.kind===1?.37:.26
+   const speed=Math.hypot(p.vx,p.vz)
+   const friction=rain?.35:p.sparks?.86:.59
+   const loss=friction*(1+bounce)*incoming
+   const scale=speed>.001?max(0,1-loss/speed):0
+   p.y=floor
+   p.vy=incoming>.53?incoming*bounce:0
+   p.vx*=scale;p.vz*=scale
+   if(!p.vy&&speed*scale<.065)p.asleep=true
+  }
+  p.yaw+=(p.vy*2+p.vx*.34)*dt
+ }
+}
+function particles(dt,streamed=false){
  while(tireMarks.length&&clock-tireMarks[0].time>34)tireMarks.shift()
  for(let m of tireMarks){
   let {from:a,to:b,strength,time}=m
-  if(abs(a[0][0]-x)>147||abs(a[0][2]-z)>147)continue
+  if(m.streamed!==streamed||abs(a[0][0]-x)>147||abs(a[0][2]-z)>147)continue
   let shade=shadeColor(0xffffff,1-.696*strength*clamp((34-clock+time)/6,0,1))
   for(let j of [0,2]){
    if(!m.sand)quad(a[j],a[j+1],b[j+1],b[j],shade,asphalt|256,.035,.085)
@@ -543,17 +633,14 @@ function particles(dt){
    }
   }
  }
- for(let i=wreckage.length-1;i>=0;i--){
-  let p=wreckage[i]
-  p.life-=dt;if(p.life<=0){wreckage.splice(i,1);continue}
-  p.vy-=dt*10.3;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt
-  if(p.y<.056){p.y=.056;p.vy*=-.31;p.vx*=.72;p.vz*=.72}
-  let {x:X,y:Y,z:Z,size:r}=p
+ for(const p of wreckage){
+  const {x:X,z:Z,size:r}=p
+  if(abs(X-x)>150||abs(Z-z)>150)continue
+  const Y=p.y+(streamed?(p.base??chipGround(X,Z)):0)
   if(p.sparks)line([X,Y,Z],[X-.026*p.vx,Y-.026*p.vy,Z-.026*p.vz],.009,0xffca5d,solid)
   else {
-   p.yaw+=p.vy*dt
    const dx=r*cos(p.yaw),dz=r*sin(p.yaw)
-   if(p.kind===3){looseHousing(p)}else if(p.kind===2){
+   if(p.kind===3){looseHousing(p,Y)}else if(p.kind===2){
     const Y0=max(.018,Y+dz*.35)
     quad([X-dx,Y,Z+dz],[X+dx,Y,Z-dz],[X+dx-.55*dz,Y0,Z-dz-.55*dx],[X-dx-dz*.32,Y0,Z+dz-dx*.32],p.c)
     tri([X-dx,Y,Z+dz],[X+dx,Y,Z-dz],[X-dx*.7,Y+.24*r,Z+dz*.7],0x252831)

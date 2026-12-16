@@ -64,6 +64,7 @@ async function render(i){
  const rms=Math.sqrt(power/audio.length)
  console.log(model.name,p[0],rms.toFixed(3),peak.toFixed(3),bursts)
  assert(rms>.006&&peak<1.55)
+ if(process.env.SAMPLES&&garage)fs.writeFileSync(process.env.SAMPLES+'/car-'+car.id+'.raw',Buffer.from(audio.buffer))
  if(process.argv[2]&&!process.argv[2].startsWith('--')&&!garage)fs.writeFileSync(process.argv[2]+'/'+i+'.raw',Buffer.from(audio.buffer))
 }
 ;(async()=>{

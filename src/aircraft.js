@@ -46,7 +46,7 @@ const AirModels=(()=>{
   }
   return {nv,nf,xyz,scratch,faces,tint,joint,tip,roof,hub,nose:xyz[skid+2]}
  }
- function basic(id){
+ function basic(id,terminal=false){
   if(!atlas){
    atlas=unpack(nearAtlas)
    const view=new DataView(atlas)
@@ -55,8 +55,10 @@ const AirModels=(()=>{
     models.push([pos,pos+n]);pos+=n
    }
   }
-  let m=models[id]
-  if(Array.isArray(m))models[id]=m=mesh(atlas.slice(...m),id)
+  // Slots 14–16 contain legacy pier and terminal assets.
+  const slot=terminal||id<14?id:id+3
+  let m=models[slot]
+  if(Array.isArray(m))models[slot]=m=mesh(atlas.slice(...m),id)
   return m
  }
  async function load(id){
@@ -96,7 +98,7 @@ const AirModels=(()=>{
   return true
  }
  function structure(id,u,h,v,sx=1,sy=1,sz=1){
-  const m=basic(id)
+  const m=basic(id,true)
   if(E.size()+m.nf>1690000)return false
   for(let i=0,k=0;i<m.nv;i++,k+=6){
    m.scratch[k]=u+sx*m.xyz[i*7]
@@ -108,20 +110,26 @@ const AirModels=(()=>{
  // Blades revolve about the measured local hub, not the aircraft centre.
  const hubs=[[0,1.23*8.5/9.14],[0,1.06*8/8.73],[0,1.49*14.5/8.3182],[4.002*17.7/24.162,3.762*15.2/22.33],
   null,null,[5.46*35.8/34.1624,2.20*37.6/37.55488],null,[9.70*65/60.3238,2.553*73.8/63.6]]
+ hubs[12]=[9.237,3.067]
+ hubs[14]=[8.376,2.681]
  // Normalized intake coordinates for aircraft supplied without turbomachinery.
  const intakes={
   4:[[.095,.138,-.111,.023]],5:[[.076,.091,-.179,.019]],
-  7:[[.14,.052,.149,.023]],9:[[.157,.045,.166,.024]],
+  7:[[.13966,.03655,.127,.02435]],9:[[.157,.045,.166,.024]],
   10:[[.1857,.0478,.156,.0165],[.3262,.057,.043,.0165]],
   11:[[.2034,.047,.176,.019],[.328,.0565,.065,.019]],
-  12:[[.1643,.054,.179,.029]],13:[[.153,.059,.191,.026]]}
- const retro=[7,9,10,11,12,13]
+  13:[[.153,.059,.191,.026]]}
+ // X of each main strut and heights of the trunnions above pavement,
+ // measured in the imported source meshes. Nose and main legs pivot
+ // separately, keeping wheel and bogie dimensions constant through travel.
+ const legs={7:[2.82,2.51,17.13,2.14,1],12:[4.10,3.83,27.03,2.93,1],14:[5.26,4.35,19.21,3.37,-1]}
+ const retro=[9,10,11,13]
  function draw(s,ai){
   const id=s.id,t=Aviation.types[id],L=t.length,S=t.span
   const dist=ai?hypot(x-s.x,z-s.z):0,close=dist<L*4.4+35
-  if(!ai||close&&E.size()<1652000)load(id)
-  const full=close&&fine.get(id),m=full||basic(id)
-  if(ai&&E.size()+m.nf>1720000)return
+  if(!ai||close&&E.size()<1652000&&(!legs[id]||dist<96))load(id)
+  const full=close&&!s.coarse&&(!ai||(id!==7&&id!==12&&id!==14)||dist<96&&E.size()<1660000)&&fine.get(id),m=full||basic(id)
+  if(ai&&E.size()+m.nf>1720000){if(m===basic(id)||E.size()+basic(id).nf>1720000)return;return draw({...s,coarse:true},true)}
   const {nv,xyz,scratch:v,joint,tip,roof,hub,nose}=m
   const sp=sin(s.pitch),cp=cos(s.pitch),sr=sin(s.roll),cr=cos(s.roll),a=sin(s.yaw),b=cos(s.yaw)
   const gear=s.gearDown??+s.gear,spin=s.fan??clock*57,ss=sin(spin),cc=cos(spin)
@@ -133,14 +141,30 @@ const AirModels=(()=>{
   const elevator=clamp((s.q||0)*2.9+(s.pitch||0)*.8,-.5,.5)
   const rudder=(s.tiller||0)*.44
   const c1=sin(rudder),c2=cos(rudder)
-  const retract=1-gear
+  const retract=1-gear,leg=legs[id]
+  const fold=1.57*retract*retract*(3-2*retract),sf=sin(fold),cf=cos(fold)
   for(let i=0,k=0,j=0;i<nv;i++,k+=6,j+=7){
    let u=xyz[j],y=xyz[j+1],d=xyz[j+2],nx=xyz[j+3],ny=xyz[j+4],nz=xyz[j+5]
    const role=joint[i],w=xyz[j+6],side=u<0?-1:1
    if(role===1){
-    if(d>.22*L&&s.ground){const h=d-nose;d=nose+c2*h-c1*u;u=c2*u+c1*h}
+    if(d>.22*L&&s.ground){
+     const x=leg?leg[2]:nose,h=d-x,tx=nx
+     d=x+c2*h-c1*u;u=c2*u+c1*h
+     nx=c2*nx+c1*nz;nz=c2*nz-c1*tx
+    }
     y+=sink*max(0,1-y/hub)
-    if(retract>0){
+    if(retract>0&&leg){
+     if(gear<.02){u=0;y=cy;d=0}
+     else if(d>.15*L){
+      const z0=d-leg[2],h=y-leg[3],r=sf*leg[4],nz0=nz
+      d=leg[2]+z0*cf-h*r;y=leg[3]+z0*r+h*cf
+      nz=nz0*cf-ny*r;ny=nz0*r+ny*cf
+     }else{
+      const x0=u-side*leg[0],h=y-leg[1],r=sf*side,nx0=nx
+      u=leg[0]*side+x0*cf+h*r;y=leg[1]-x0*r+h*cf
+      nx=nx0*cf+ny*r;ny=ny*cf-nx0*r
+     }
+    }else if(retract>0){
      const r=max(0,1-y/hub)
      if(d>.15*L)d-=r*hub*retract
      else u*=1-retract*.85
@@ -148,7 +172,7 @@ const AirModels=(()=>{
      if(gear<.03){u=0;y=cy;d=0}
     }
    }else if(role===2&&hubs[id]){
-    const r=side*hubs[id][0],h=hubs[id][1],qx=u-r,qy=y-h,tx=nx
+    const trijet=id===14&&abs(u)<2,r=trijet?0:side*hubs[id][0],h=trijet?10.053:hubs[id][1],qx=u-r,qy=y-h,tx=nx
     u=r+qx*cc-qy*ss;y=h+qy*cc+qx*ss;nx=tx*cc-ny*ss;ny=ny*cc+tx*ss
    }else if(role>=3&&role<=5){
     const t=abs(u)*2/S
@@ -165,7 +189,7 @@ const AirModels=(()=>{
     v[k+3]=b*rn+a*fn;v[k+4]=hn*cp+nz*sp;v[k+5]=b*fn-a*rn
    }
   }
-  if(!emit(m,ai&&!close?0:4096|65536|512))return
+  if(!emit(m,ai&&!close?0:4096|65536|512|64))return
   function pt(u,y,d){
    const h=(y-cy)*cr-u*sr,r=u*cr+(y-cy)*sr,f=d*cp-h*sp
    return [s.x+b*r+a*f,base+h*cp+d*sp,s.z-a*r+b*f]
@@ -200,7 +224,7 @@ const AirModels=(()=>{
     const r=max(.055,L*.00235),u=k*abs(xyz[tip]),h=xyz[tip+1]+flex,z=xyz[tip+2]
     oval(...pt(u,h,z),r,r,r,k<0?0xfe4538:0x21ef88,6,3,solid)
     if(clock%1.23<.076)oval(...pt(u,h,z-.12),r*1.58,r*1.58,r*1.58,W,6,3,solid)
-    if(gear>.84&&dist<500&&k>0)oval(...pt(0,max(.28,hub*.53),.35*L),r,r,r,W,5,3,solid)
+    if(gear>.84&&dist<500&&k>0)oval(...pt(0,max(.28,hub*.53),leg?leg[2]:.35*L),r,r,r,W,5,3,solid)
    }
    if(close&&intakes[id])for(const [ox,oy,oz,size] of intakes[id]){
     const u=S*k*ox,h=L*oy,z=L*(oz+.002),r=size*L

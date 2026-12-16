@@ -91,7 +91,7 @@ def fit(c):
         keep=aonside[f].all(1)
         v,f,m,n=reindex(v,f[keep],m[keep],n)
     centers,radii=detect(v,abs(length),c['category'])
-    forced={"bronco":.423,"gls":.383,"kona":.357,"ghost":.383,"lc500":.336,"gtblack":.34,"rogue":.355,"grsupra":.336,"jetta":.311,"chiron":.374,"pt":.32}
+    forced={"bravo":.282,"lp500":.305,"silverado":.37,"charger":.344,"mirage":.29,"ek9":.296,"continental":.35,"model3":.343,"countach":.344,"veyron":.34,"procar":.31,"roadster":.335,"escalade":.403,"r8lms":.344,"ext":.40, "bronco":.423,"gls":.383,"kona":.357,"ghost":.383,"lc500":.336,"gtblack":.34,"rogue":.355,"grsupra":.336,"jetta":.311,"chiron":.374,"pt":.32}
     if c["id"] in forced: radii=[forced[c["id"]]]*2
     wb=centers[1]-centers[0];r=sum(radii)/2
     v[:,2]-=sum(centers)/2
@@ -109,6 +109,19 @@ def fit(c):
     wheel=(abs(x)>hub-.24)&(np.hypot(y-radius,abs(z)-wb*.5)<radius+.012)
     valid=(~wheel)&(y>.027)
     v,f,m,n=reindex(v,f[valid],m[valid],n)
+    # A few two-sided exports store a second, coincident dark back panel
+    # with a different material. Collapse these across material boundaries
+    # before simplifying so independent decimation cannot produce flicker.
+    if c['id'] in ('murano','i30','f150','baja','silverado'):
+        priority=np.zeros(len(m),dtype='i1')
+        for rank,kind in enumerate(('cabin','chrome','lens','glass','body'),1):
+            priority[np.isin(m,ids(kind))]=rank
+        order=np.argsort(-priority,kind='stable')
+        _,vertex=np.unique(np.rint(v*10000).astype('i4'),axis=0,return_inverse=True)
+        signature=np.sort(vertex.reshape(-1)[f],axis=1)
+        _,first=np.unique(signature[order],axis=0,return_index=True)
+        unique=order[first]
+        v,f,m,n=reindex(v,f[unique],m[unique],n)
     # Remove very small old hub remnants without deleting disconnected trim.
     groups={}
     for label in np.unique(m):

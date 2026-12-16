@@ -103,6 +103,7 @@ function createPowertrain(ac,out,noise,routes={},field=null){
   const hybrid=n&&(/hybrid|phev/i.test(p[0])||key==='nsx')
   if(!active||n)for(let j=active&&hybrid?2:0;j<tones.length;j++)target(tones[j].g,0,t,.013)
   if(!active){last=-1;target(gears.g,0,t,.021);return}
+  field?.tiresAt?.(sliding,brake,gas)
   target(gears.o.frequency,97+speed*(n?15+.79*(7-ratio):22),t,.044)
   target(gears.g,Math.min(.011,speed*.00024)*(.38+.62*gas),t,.053)
   if(!n){
@@ -125,6 +126,8 @@ function createPowertrain(ac,out,noise,routes={},field=null){
      cut=t+(index===6?.19:limit>8300?.072:.116)
      if(pedal>.34&&crackle>.65)pop(t+.018,.38*crackle)
     }else blip=t+.125
+    const up=ratio>gear
+    field?.shot('contact',up?'shift':'select',boxOut,.094+.086*pedal,up?1.14+.18*pedal:1.06)
     burst(t,142,.14,.084+.09*pedal,false,boxOut);burst(t,920,.09,.091,true,boxOut)
    }
    if((lift||shift&&ratio>gear)&&boost>.18){
@@ -150,7 +153,7 @@ function createPowertrain(ac,out,noise,routes={},field=null){
    target(tail.g,level*(exhaust?1.22:1),t,.014);target(bank.g,level*(.41+bright*.47),t,.026)
    target(breath.g,.018+.054*norm+.091*load,t,.035)
    boost=smooth(boost,turbo*load*clamp((norm-.26)*1.6,0,1),load>boost?4.2:10,dt)
-   field?.motor(key,p,rpm,load,speed,boost,t<cut)
+   field?.motor(key,p,rpm,load,speed,boost,t<cut||limiter<1)
    // A hybrid's electrical fundamental follows the axle and stays smooth
    // across shifts, even while the combustion banks cut for a gear change.
    if(hybrid){

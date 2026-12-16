@@ -1,6 +1,6 @@
 """Build Sundrive's aircraft and terminal meshes from the credited GLBs.
 From the repository root: python3 tools/pack_aircraft.py <GLB-cache-directory>
-Needs numpy and meshoptimizer. Original assets can be retrieved using
+Needs numpy, Pillow, shapely >= 2.1 and meshoptimizer 0.2.30a0. Original assets can be retrieved using
 tools/air-sources.json. Retain the included credits on redistribution.
 """
 from pathlib import Path
@@ -272,15 +272,48 @@ def encode(chunks,idx):
  role=v[:,6].astype('u1')
  weight=np.rint(np.minimum(1,v[:,7]/(1 if idx>=14 else length[idx]) * 9)*255).astype('u1')
  return b''.join([header,colors.astype('<u4').tobytes(),p.tobytes(),f.astype('<u2').tobytes(),n.tobytes(),role.tobytes(),weight.tobytes(),ids.astype('u1').tobytes()])
-if __name__=='__main__':
- atlas=[]
- for idx in range(len(order)):
-  lo=convert(idx,True)
-  hi=convert(idx,False)
-  if idx<14:
-   (dst/f'flight-{idx}.bin').write_bytes(hi)
-   atlas.append(lo)
-  else:atlas.append(lo if idx==14 else hi)
-  print(idx,struct.unpack_from('<HH',lo,4),len(lo),struct.unpack_from('<HH',hi,4),len(hi),flush=True)
- Path('src/air-lod.pack').write_bytes(b''.join(struct.pack('<I',len(b))+b for b in atlas))
 
+def united():
+ # Convert all three first. An absent GLB must never overwrite a working pack.
+ from tempfile import TemporaryDirectory
+ from subprocess import run
+ result={}
+ with TemporaryDirectory() as temp:
+  for idx,tool,files in [(7,'united',['United737MAX9']),
+                         (12,'united_787',['B7879Mudkip','United737MAX9']),
+                         (14,'united_dc10',['UnitedDC10'])]:
+   outputs=[Path(temp,name+'.bin') for name in ('detail','far')]
+   run([sys.executable,Path(__file__).with_name(tool+'.py'),*[src/(name+'.glb') for name in files],*outputs],check=True)
+   result[idx]=tuple(q.read_bytes() for q in outputs)
+   assert all(blob[:4]==b'AIR1' for blob in result[idx])
+ return result
+
+if __name__=='__main__':
+ jets=united()
+ packed=Path('src/air-lod.pack')
+ if '--united-only' in sys.argv:
+  atlas=[]
+  data=packed.read_bytes()
+  pos=0
+  while pos<len(data):
+   n=struct.unpack_from('<I',data,pos)[0]
+   atlas.append(data[pos+4:pos+4+n])
+   pos+=4+n
+  assert len(atlas) in (17,18) and pos==len(data)
+  atlas=atlas[:17]
+  detail={}
+ else:
+  detail={};atlas=[None]*17
+  for idx in range(len(order)):
+   if idx in jets:continue
+   lo=convert(idx,True)
+   hi=convert(idx,False)
+   if idx<14:detail[idx]=hi
+   atlas[idx]=lo if idx<=14 else hi
+ # Slots 14-16 are already assigned to the bridge and two terminals.
+ atlas.append(jets[14][1])
+ for idx,(hi,lo) in jets.items():
+  detail[idx]=hi
+  if idx<14:atlas[idx]=lo
+ for idx,raw in detail.items():(dst/f'flight-{idx}.bin').write_bytes(raw)
+ packed.write_bytes(b''.join(struct.pack('<I',len(b))+b for b in atlas))

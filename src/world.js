@@ -297,10 +297,10 @@ function side(x,y,z,d,h,col,m=0,u=1,v=1){
 }
 function dark(c,k){return ((c>>16)*k<<16)|(((c>>8)&255)*k<<8)|((c&255)*k|0)}
 function box(x,y,z,w,h,d,col,m=0,u=1,v=1){
+ if(m===hedging)return clippedHedge(x,y,z,w,h,d,col)
  front(x,y,z-d/2,w,h,dark(col,.82),m,u,v);front(x,y,z+d/2,w,h,col,m,u,v)
  side(x-w/2,y,z,d,h,dark(col,.95),m,u,v);side(x+w/2,y,z,d,h,dark(col,.72),m,u,v)
- if(m===hedging)rect(x,z,w,d,y+h,col,hedging,max(.25,w*.48),max(.25,d*.48))
- else rect(x,z,w,d,y+h,col,m&512)
+ rect(x,z,w,d,y+h,col,m&512)
 }
 function line(a,b,w,c,m=0){
  let [x,y,z]=a,[i,j,k]=b

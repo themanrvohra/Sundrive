@@ -51,7 +51,7 @@ def main():
             print("Retrieving", spec["name"], flush=True)
             with urllib.request.urlopen(spec["file"], timeout=120) as source:
                 tmp = file.with_suffix(".partial")
-                tmp.write_bytes(source.read(32000000))
+                tmp.write_bytes(source.read(80_000_000))
             check_file(tmp, spec)
             tmp.rename(file)
         check_file(file, spec)

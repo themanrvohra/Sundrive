@@ -22,13 +22,19 @@ for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet
   seen.add(ident)
  if data.count('@'+f)!=1: raise RuntimeError('Missing or repeated script slot '+f)
  data=data.replace('@'+f,src)
+data=data.replace('/*local-controls*/',Path('src/x7.js').read_text())
 data=data.replace('@audio-credits.html',Path('src/audio-credits.html').read_text())
 data=data.replace('@transport.css',Path('src/transport.css').read_text())
-for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp']:
+for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp','src/jet12.webp','src/jet14.webp']:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
+if not Path('dist/coach/x7.sdc').is_file():
+ data=data.replace('/*local-file*/false','true')
 Path('dist/index.html').write_text(data)
 import json,os
 if os.environ.get('STANDALONE'):
+ for token,name in [('sdc-data','x7.sdc'),('sdc-driver','driver.js')]:
+  if not Path('dist/coach',name).is_file():continue
+  data=data.replace('/*'+token+"*/''",json.dumps(base64.b64encode(Path('dist/coach',name).read_bytes()).decode()))
  air={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/aircraft').glob('*.bin')}
  data=data.replace('/*aircraft-data*/{}',json.dumps(air))
  audio={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/audio').glob('*.sfx')}
@@ -37,7 +43,3 @@ if os.environ.get('STANDALONE'):
  Path(os.environ['STANDALONE']).write_text(data.replace('/*vehicle-data*/{}',json.dumps(assets)))
 PY
 node -e "new Function(require('fs').readFileSync('dist/index.html','utf8').split('<script>')[1].split('</script>')[0])"
-
-cp src/icon.svg dist/favicon.svg
-cp dist/index.html dist/*.png dist/favicon.ico dist/favicon.svg dist/manifest.webmanifest dist/sw.js .
-cp -r dist/vehicles dist/audio dist/aircraft .

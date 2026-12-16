@@ -180,9 +180,52 @@ function foliageSurface(kind){
   return data
  })
 }
-const sprays=[0,1,2].map(foliageSurface),plume=foliageSurface(3)
+// Read the versioned woodland atlas alongside the measured glTF prototypes.
+// One 8-bit layer stores 128 colors and a separate coverage bit. The resulting
+// 512px layer occupies the old second broadleaf slot in both renderers.
+const specimenData=(()=>{
+ if(typeof botanicalFile!=='string'||!botanicalFile.length)return null
+ let bytes
+ if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(botanicalFile)
+ else{
+  const file=atob(botanicalFile)
+  bytes=new Uint8Array(file.length)
+  for(let i=0;i<file.length;i++)bytes[i]=file.charCodeAt(i)
+ }
+ const view=new DataView(bytes.buffer),library=[]
+ const expanded=bytes.length>=12&&view.getUint32(bytes.length-4,true)===0x38325246
+ const end=expanded?view.getUint32(bytes.length-8,true):bytes.length
+ let offset=0
+ function u16(){offset+=2;return view.getUint16(offset-2,true)}
+ function metres(){offset+=2;return view.getInt16(offset-2,true)/8192}
+ const pos=()=>[metres(),metres(),metres()]
+ while(offset<end){
+  const n=u16(),m=u16(),uv=u16(),k=u16()
+  let xyz=Array.from({length:n},pos)
+  if(uv)for(let p of xyz)p.push(u16()/65535,u16()/65535)
+  const faces=Array.from({length:m},()=>[u16(),u16(),u16()])
+  const crown=Array.from({length:k},()=>[pos(),pos()])
+  library.push({xyz,faces,crown})
+ }
+ if(expanded&&library.length>=49&&bytes.length-end===1024+512*512+12){
+  const colors=new Uint32Array(bytes.slice(end,end+1024).buffer)
+  const pixels=new Uint32Array(512*512)
+  for(let i=0;i<pixels.length;i++)pixels[i]=colors[bytes[end+1024+i]]
+  library.pixels=new Uint8ClampedArray(pixels.buffer)
+ }
+ return library
+})()
+const sprays=[0,1].map(foliageSurface)
+const woodland=specimenData?.pixels?texture(9,()=>specimenData.pixels):0
+if(woodland)delete specimenData.pixels
+sprays.push(woodland?sprays[0]:foliageSurface(2))
+const plume=foliageSurface(3)
 // Alpha-tested fern, shrub, flower and native grass subtiles.
 const planting=texture(9,(b,n)=>surfaceScan(b,n,14))
+// Compact layers shared by soil, asphalt, dunes, waves and nearshore foam.
+// They use the existing texture array, with no additional sampler units.
+const materialLayers=typeof landscapeAtlas!=='undefined'&&landscapeAtlas?.height>=3072
+ ?[16,17,18,19,20].map(tile=>texture(9,(b,n)=>surfaceScan(b,n,tile))):[0,0,0,0,0]
 function polar(p,a,r,h){
  return [p[0]+r*sin(a),p[1]+h,p[2]+r*cos(a)]
 }
@@ -198,98 +241,150 @@ function trunk(curve,n,mat,light){
  }
 }
 function fan(kind,distant=false){
- let R=randomStream(731+kind*159),h=.88+R()*.11,lean=R()*.12-.035
- let curve=[[0,0,0,.023],[0,.047,0,.018],[lean*.24,.389,0,.014],[lean*.77,.74,.01,.012],[lean,h,.017,.014],[lean,h+.047,.017,.018]]
- trunk(curve,distant?5:10,ringBark,0xffedde)
- let top=curve.at(-1)
- for(let j=0;j<27;j++){
-  let a=j*2.399+R()*.2,reach=.268+R()*.108-.00021*j*j,rise=.071+.015*j,fall=.416-.009*j+R()*.125
-  function point(t,d){
-   let r=reach*(t+.083*d),x=polar(top,a+.14*t,r,rise*t-fall*t*t-.047*d)
-   return polar(x,a+PI/2,.071*d,0)
+ // The three streetside palms have different habits. Curving coastal
+ // coconut, shorter date palm, and upright folded fan palm.
+ const R=randomStream(731+kind*159),h=[.84,.718,.884][kind]
+ const lean=[.138,.031,-.035][kind],girth=[.013,.021,.0114][kind]
+ const curve=[ [0,-.032,0,.031],[0,.043,0,.022],[lean*.25,.277,0,girth*1.15],
+  [lean*.81,h*.76,.009,girth],[lean,h,.016,girth*.92],[lean,h+.047,.016,girth*1.29] ]
+ trunk(curve,distant?5:10,ringBark,[0xe2c6ac,0xd0ab83,0xf1d8c1][kind])
+ const top=curve.at(-1)
+ if(kind===2&&woodland){
+  for(let j=0;j<29;j++){
+   const a=j*2.399+R()*.38,el=-1.13+j*.095+.18*R()
+   const length=.065+R()*.046,radius=.169+R()*.055
+   const origin=polar(top,a,length*cos(el),length*sin(el))
+   const green=j<4?0xa1794a:j%2?0x93a054:0x849969
+   const tint=.91+.16*cos(a)+.19*R()
+   const col=shadeColor(green,tint)
+   if(distant){
+    if(j%4===3)continue
+    tri(polar(top,a+1.57,.004,0),origin,polar(top,a-1.57,.004,0),col)
+   }else line(top,origin,.003,shadeColor(col,1.11))
+   // Radial folds on a bent blade. UVs retain the same pleats at range.
+   const n=distant?3:5,l=distant?1:2
+   function blade(k,t){
+    const side=2*k-1
+    const r=radius*(t*(1-.23*side*side))
+    const bow=t*t*(.065+.025*side*side)
+    const mid=polar(origin,a,r*cos(el)+.018*t,r*sin(el)-bow)
+    return polar(mid,a+PI/2,radius*side*(.45+.45*t),-.018*side*side)
+   }
+   for(let k=0;k<n;k++)for(let m=0;m<l;m++){
+    const A=blade(k/n,(m+1)/l),B=blade((k+1)/n,(m+1)/l)
+    const C=blade((k+1)/n,m/l),D=blade(k/n,m/l)
+    const u=.502+.245*k/n,v=.502+.245*(1-m/l),U=u+.245/n,V=v-.245/l
+    const tint=shadeColor(col,1.01+.18*(m+1)/l+.097*cos(k*3.47+j))
+    tri(A,B,C,tint,woodland|cut,u,V,U,V,U,v);tri(A,C,D,tint,woodland|cut,u,V,U,v,u,v)
+   }
   }
-  let c=j<5?0x84602a:j<13?0x63742c:j%2?0x839634:0x516d2f
-  for(let i=0,n=distant?2:6;i<n;i++){
-   let u=i/n,v=(i+1)/n
+  return
+ }
+ const n=kind?33:24
+ for(let j=0;j<n;j++){
+  const a=j*2.399+R()*.34,f=j/n
+  const reach=(kind?.252:.343)*(.94+R()*.27)*(.96-.49*f*f)
+  const rise=.063+f*(kind?.47:.433),fall=(.394-.242*f+.12*R())*(kind?.87:1)
+  const curl=R()*.37-.175,fold=.038+.023*R()
+  function point(t,d){
+   const width=(kind?.046:.068)*d*(.54+.65*sin(PI*t))
+   const r=reach*(t+.064*d*t)
+   const x=polar(top,a+curl*t,r,rise*t-fall*t*t-fold*abs(d)*t)
+   return polar(x,a+PI/2,width,-.015*d*t)
+  }
+  const c=j<3?0x816338:j<10?0x536638:j%2?0x708d3e:0x4d7345
+  for(let i=0,m=distant?2:5;i<m;i++){
+   let u=i/m,v=(i+1)/m
    for(let dir of [-1,1]){
     let A=point(v,0),B=point(v,dir),C=point(u,dir),D=point(u,0)
-    let tint=shadeColor(c,1.18+.27*cos(a)+dir*.094+.036*i)
-    tri(A,B,C,tint,plume|cut,.001,1-v,.998,1-v,.998,1-u)
-    tri(A,C,D,tint,plume|cut,.001,1-v,.998,1-u,.001,1-u)
+    let tint=shadeColor(c,1.23+.23*cos(a)+dir*.084+.123*v)
+    // Keep a transparent gutter so the central stem cannot wrap onto
+    // the other edge of the frond when sampled from a coarse mip.
+    const t=.981-.969*v,b=.981-.969*u
+    tri(A,B,C,tint,plume|cut,.009,t,.901,t,.901,b)
+    tri(A,C,D,tint,plume|cut,.009,t,.901,b,.009,b)
    }
   }
  }
-}
-// Two measured tree skeletons, four actual understory meshes and two rock
-// scans. Quantization and declustering happen in tools/botany.py at build
-// time. Decode once per prototype. Trees share their leaf origins across LOD.
-const specimenData=(()=>{
- if(typeof botanicalFile!=='string'||!botanicalFile.length)return null
- const bytes=Uint8Array.from(atob(botanicalFile),c=>c.charCodeAt(0))
- const view=new DataView(bytes.buffer),library=[]
- let offset=0
- function u16(){offset+=2;return view.getUint16(offset-2,true)}
- function metres(){offset+=2;return view.getInt16(offset-2,true)/8192}
- const pos=()=>[metres(),metres(),metres()]
- while(offset<bytes.length){
-  const n=u16(),m=u16(),uv=u16(),k=u16()
-  let xyz=Array.from({length:n},pos)
-  if(uv)for(let p of xyz)p.push(u16()/65535,u16()/65535)
-  const faces=Array.from({length:m},()=>[u16(),u16(),u16()])
-  const crown=Array.from({length:k},()=>[pos(),pos()])
-  library.push({xyz,faces,crown})
+ if(!distant&&!kind)for(let j=0;j<5;j++){
+  const p=polar(top,j*2.4,.022,-.026+R()*.023)
+  oval(...p,.012,.015,.012,j%2?0x888640:0x646536,5,3)
  }
- return library
-})()
+}
 const urbanKit=!!(specimenData&&specimenData.length>=28&&typeof landscapeAtlas!=='undefined'&&landscapeAtlas)
 const frontage=urbanKit?texture(9,(b,n)=>surfaceScan(b,n,13)):0
 function botanicalMesh(index,mat,col,scale=1,y=0){
  const item=specimenData[index]
- const points=item.xyz.map(v=>[v[0]*scale,v[1]*scale+y,v[2]*scale])
+ const trunk=mat===bark&&(index<4||index>=28&&index<=34)
+ // Slip the root flare below the grass, including the -.112 m field mesh.
+ const points=item.xyz.map(v=>[v[0]*scale,(trunk&&v[1]<.024?min(v[1],-.028):v[1])*scale+y,v[2]*scale])
  for(let [i,j,k] of item.faces){
   const a=points[i],b=points[j],c=points[k]
   const normal=unit(cross(sub(b,a),sub(c,a)))
   const intensity=.815+.18*normal[1]+.105*normal[2]-.1*normal[0]
   let u=[],v=item.xyz
-  if(v[i].length>3){
+  if(index===35||index===36){
+   const log=index===36
+   for(let p of [a,b,c])
+    u.push(log?(abs(normal[1])>.69?p[2]:p[1])*1.63:(abs(normal[2])>.69?p[0]:p[2])*1.73,
+     log?p[0]*.83:(abs(normal[1])>.69?p[2]:p[1])*1.34)
+  }else if(v[i].length>3){
    // glTF coordinates use the top-left origin of the atlas.
    for(let p of [v[i],v[j],v[k]])u.push(p[3],p[4])
   }else{
    let horizontal=abs(normal[1])>.78,side=abs(normal[2])<abs(normal[0])
-   for(let p of [a,b,c])u.push((horizontal||!side?p[0]:p[2])*(index<4?8:1.2),(horizontal?p[2]:p[1])*(index<4?5:1.2))
+   for(let p of [a,b,c])u.push((horizontal||!side?p[0]:p[2])*(trunk?8:1.2),(horizontal?p[2]:p[1])*(trunk?5:1.2))
   }
   tri(a,b,c,shadeColor(col,index<4||index>7?intensity:.84+.16*intensity),mat,...u)
  }
 }
 function scannedTree(kind,v,far){
  const R=randomStream(901+v*438+kind*613)
- const id=v*2+Number(far),{crown}=specimenData[id]
- const color=[0x85a641,0x4e8438,0xc2983c,0xc56827][kind]
- botanicalMesh(id,bark,0xe7c197)
+ const jacaranda=v===2&&kind%2===0,island=v===2&&!jacaranda
+ const id=(jacaranda?28:island?30:v*2)+Number(far),{crown}=specimenData[id]
+ const color=(v===0?[0x87a255,0x508054,0xb69959,0x9a5d3d]:
+              v===1?[0x76974c,0x57763e,0xab8741,0xb56839]:
+              [0x6e9547,0x6d8848,0x7c9356,0x718547])[kind]
+ botanicalMesh(id,bark,v===1?0xcfa789:0xd6b397)
  for(let j=0;j<crown.length;j++){
-  let [p,q]=crown[j]
-  const a=R()*tau,span=(v?.152:.134)*(.91+.25*R())
-  let t=clamp(p[1],.28,1)
-  if(!far&&j%2===1){
-   const mid=[q[0]*.55+p[0]*.45,(q[1]+t)*.5-.04,q[2]*.55+p[2]*.45]
-   line(q,mid,.007,0x574232);line(mid,[p[0],t,p[2]],.004,0x624834)
+  const [p,q]=crown[j]
+  const a=R()*tau,span=[.135,.149,.161][v]*(.81+.29*R())
+  const t=clamp(p[1],.244,1)
+  if((!far&&(j%2===1||v===2))||(far&&v===2&&j%4===0)){
+   const mid=[q[0]*.55+p[0]*.45,(q[1]+t)*.5-.049,q[2]*.55+p[2]*.45]
+   if(!far&&j%5===0){
+    line(q,mid,v===2?.007:.0052,0x574232)
+    line(mid,[p[0],t,p[2]],.0034,0x624834)
+   }else line(q,[p[0],t,p[2]],v===2?.0056:.0042,0x624834)
   }
   for(let i=0;i<4;i++){
-   const angle=a+i*2.4,s=sin(angle),c=cos(angle),rise=.79*R()-.288,tilt=R()-.5
-   const light=.58+.61*t+.25*R()+.16*c
+   const angle=a+i*2.4,s=sin(angle),c=cos(angle),rise=1.34*R()-.48,tilt=.91*(R()-.5)
+   const light=.61+.59*t+.24*R()+.13*c
    if(far&&i%2)continue
-   const radius=span*(far?1.32:1)
+   const radius=span*(far?1.35:1)
    function point(u,d){
     const reach=u*radius,width=d*radius*.87
     return [p[0]+s*reach+c*width,t+rise*reach+tilt*width-.033*u*u,p[2]+c*reach-s*width]
    }
-   quad(point(1,-1),point(1,1),point(-.44,1),point(-.44,-1),shadeColor(color,light),sprays[(i+j)%2?0:2]|cut)
+   const A=point(1,-1),B=point(1,1),C=point(-.44,1),D=point(-.44,-1)
+   if(woodland&&v===2&&i===2&&j%2===0){
+    const col=shadeColor(jacaranda?0xb5c485:0xb9c779,light)
+    const y=(jacaranda?3:131)/512
+    // The photographed shoot occupies a half tile, with the stem on
+    // the left. Keep the attachment at the inside of the crown.
+    tri(A,B,C,col,woodland|cut,.994,y,.994,y+.238,.506,y+.238)
+    tri(A,C,D,col,woodland|cut,.994,y,.506,y+.238,.506,y)
+   }else{
+    const flowering=jacaranda&&kind===2&&t>.46&&(i===0||i===1||j%3===0)
+    const tint=flowering?(j%3?0xbe8ad6:0xd5b4ee):color
+    quad(A,B,C,D,shadeColor(tint,light),sprays[(i+j)%2?0:2]|cut)
+   }
   }
  }
 }
 
 function oak(kind,model,distant=false){
- if(specimenData&&model<2)return scannedTree(kind,model,distant)
+ if(specimenData&&(model<2||woodland))return scannedTree(kind,model,distant)
  let R=randomStream(5134+kind*114+model*2221),green=[0x809e39,0x497f3a,0xbb9739,0xb85b24][kind]
  let ext=model===0?1:model===1?.76:1.13
  let x=R()*.064-.032,z=R()*.05-.025
@@ -318,6 +413,57 @@ function oak(kind,model,distant=false){
   }
  }
 }
+// Low bromeliads and a slatted crown ring occupy the tree pit, not the
+// walking lane. All main-avenue specimens sit on the 16.3 cm sidewalk.
+function gardenCrown(x,y,z,size,seed,far=false){
+ const P=[x,y,z]
+ for(let i=0;i<(far?7:14);i++){
+  const a=i*2.399+seed,angle=.11*sin(i+seed),d=size*(.53+.19*cos(3*i+seed)),h=size*(1-.038*i)
+  const mid=polar(P,a,d*.55,h*.62),tip=polar(P,a+angle,d,h*(.9+.31*cos(i)))
+  const bright=shadeColor(i%2?0x7b9640:0x5d844b,.84+.27*sin(a*.9))
+  const edge=s=>polar(mid,a+PI/2,s*d*.169,-.032*size)
+  tri(P,edge(1),edge(-1),shadeColor(bright,.58))
+  tri(edge(-1),edge(1),tip,bright)
+ }
+ if(far)return
+ const heart=[x,y+size*.7,z]
+ for(let j=0;j<8;j++){
+  const a=j*2.399+seed
+  tri(heart,polar(heart,a+.31,size*.112,size*.29),polar(heart,a-.36,size*.163,size*.39),
+    j%2===0?0xffab32:0xe45734)
+ }
+}
+function promenadeBeds(){
+ const treePit=far=>{
+  const n=far?10:22
+  for(let i=0;i<n;i++){
+   const v=(j,r,h)=>[r*cos(j*tau/n),h,r*sin(j*tau/n)]
+   quad(v(i,.81,.152),v(i+1,.81,.152),v(i+1,.81,.222),v(i,.81,.222),0x4c4f4a)
+   quad(v(i,.81,.222),v(i+1,.81,.222),v(i+1,.731,.216),v(i,.731,.216),0x79796b)
+   tri(v(i,.731,.212),v(i+1,.731,.212),[0,.175,0],0x725542,bark)
+  }
+  const nPlants=far?4:7
+  for(let i=0;i<nPlants;i++){
+   const a=i*tau/nPlants
+   gardenCrown(.522*sin(a),.187,.522*cos(a),.32+.089*sin(i),a,far)
+  }
+ }
+ const pit=prototypeMesh(()=>treePit(false),.4,1.14,-99)
+ pit.farStart=E.size();treePit(true);pit.farEnd=E.size()
+ const sandbed=prototypeMesh(()=>{
+  for(let s of [-1,1]){
+   for(let k of [-1,1])gardenCrown(s*1.36,.603,k*.48,.8,1.1+k)
+   const from=E.size()
+   botanicalMesh(39,woodland|cut,W)
+   E.pose(from,s*.743,.637,0,0,s*1.17)
+  }
+ },.97,2.85,-94)
+ for(let {x,z,a,turn} of forest){
+  if(a!==4)continue
+  if(z===-2786)place(sandbed,x,z)
+  else if(z>=-588&&z<166&&abs(abs(x)-12.04)<.002)place(pit,x,z,turn)
+ }
+}
 function buildForest(){
  for(let kind=0;kind<6;kind++){
   specimens[kind]=[]
@@ -341,6 +487,7 @@ function buildForest(){
   place(item,o.x,o.z,angle*tau/12,o.h)
   E.treeShadow((o.a*3+v)*12+angle,o.x,o.z,o.h)
  }
+ if(woodland)promenadeBeds()
 }
 function vegetation(A,B){}
 function pane(a,b,c,d,n){
@@ -782,6 +929,36 @@ const hedging=texture(8,(b,n)=>{
   b.fillStyle='hsl('+(67+R()*26)+' 39% '+(13+R()*27)+'%)';b.beginPath();b.ellipse(R()*n,R()*n,2.47,6,R()*3,0,tau);b.fill()
  }
 })
+// A hedge is clipped on top with a softer lip. UVs track physical metres
+// per face. End caps of long hedges used to repeat the texture 20 times.
+function clippedHedge(x,y,z,w,h,d,col){
+ const bevel=min(.267,w*.191,h*.207,d*.191)
+ const start=y+h-bevel
+ const layer=(height,inset)=>{
+  const l=x-.5*w+inset,r=x+.5*w-inset,a=z-.5*d+inset,b=z+.5*d-inset
+  return [[l,height,a],[r,height,a],[r,height,b],[l,height,b]]
+ }
+ const root=layer(y,bevel*.314),edge=layer(start,0),lip=layer(y+h,bevel)
+ const pitch=.674
+ for(let i=0;i<4;i++){
+  const j=(i+1)%4,u=pitch*(i%2?d:w)
+  const brightness=[.82,.79,1,.94][i]
+  quad(edge[i],edge[j],root[j],root[i],shadeColor(col,brightness*.92),hedging,u,(h-bevel)*pitch)
+  quad(lip[i],lip[j],edge[j],edge[i],shadeColor(col,.355+.65*brightness),hedging,u,1.41*bevel*pitch)
+ }
+ quad(...lip,col,hedging,(w-2*bevel)*pitch,(d-2*bevel)*pitch)
+ // A few irregular shoots break the ruler-straight outline. Keep inside
+ // the footprint to avoid clipping the adjacent roadway or footpath.
+ const lateral=w>d,t=lateral?w:d,n=min(11,ceil(t*.52))
+ for(let i=0;i<n;i++){
+  const seed=i*5.971+x+z*.374,phase=sin(seed),c=cos(seed)
+  const u=t*((i+.5+.162*phase)/n-.5),r=min(t/(2*n),.72),v=(lateral?d:w)*c*.316
+  const head=y+h+bevel*(.35+.47*(1+c))
+  const point=(a,b,k)=>lateral?[x+u+a,k,z+v+b]:[x+v+b,k,z+u+a]
+  quad(point(-r,-bevel*.47,head),point(r,bevel*.32,head-.075*phase),
+   point(r,bevel*.49,start),point(-r,-bevel*.29,start),phase<0?0x679249:0x527c3b,sprays[0]|cut)
+ }
+}
 function porch(x,z,s,Y,h,c,style){
  let r=z+s*6.63
  if(style>=3)front(x,Y+1.17,r,1.67,.699,0xeee0c9)

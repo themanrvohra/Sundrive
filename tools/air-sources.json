@@ -136,5 +136,31 @@
     "source": "https://sketchfab.com/3d-models/boeing-747-d234e311a36f475395ed44d3b9518ff5",
     "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-142/d234e311a36f475395ed44d3b9518ff5.glb",
     "sha256": "a9cca6a3e92d8ef09ef63b1f35ab5d5a1d306d96dd40d19a620974f693f25902"
+  },
+  {
+    "file": "United737MAX9.glb",
+    "author": "harshut",
+    "license": "CC-BY-4.0",
+    "source": "https://sketchfab.com/3d-models/united737max9-eb887a47cb5b4081bd0d36d2ab118d05",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-126/eb887a47cb5b4081bd0d36d2ab118d05.glb",
+    "sha256": "e085719324b6eee71add10df0dc7dea4a830b06fb2b2c018f2f996cc1dbeab9c"
+  },
+  {
+    "file": "UnitedDC10.glb",
+    "sha256": "1301cbb7544a7fef6399a560b827ba41492c49b00e65a7d625d09dd95397a7a4",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-100/252a20cb6f4743e48a7c9e3a9196318a.glb",
+    "author": "Avaiator",
+    "license": "CC-BY-4.0",
+    "source": "https://sketchfab.com/3d-models/dc-10-with-united-livery-old-free-252a20cb6f4743e48a7c9e3a9196318a",
+    "title": "DC-10 with United livery (old) Free!!!!"
+  },
+  {
+    "file": "B7879Mudkip.glb",
+    "sha256": "3172cccc9aa16738f21f45e12dea8e90d3d7511cf97aa03710be60f7254d9b42",
+    "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-107/d383b7e3b858407e8cff7365820cc4dd.glb",
+    "author": "mudkipz321",
+    "license": "CC-BY-4.0",
+    "source": "https://sketchfab.com/3d-models/boeing-787-9-singapore-airlines-d383b7e3b858407e8cff7365820cc4dd",
+    "title": "Boeing 787-9 Singapore Airlines"
   }
 ]

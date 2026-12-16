@@ -149,6 +149,10 @@ const Peninsula=(()=>{
     b.font='bold 38px Arial';b.fillText(s,x+128,y+41,235)
     b.fillRect(x+7,y+49,242,1)
    })
+   // The unused bottom strip supplies two-digit hole plates in Aurelia.
+   b.fillStyle='#1d4238';b.fillRect(0,956,1024,68)
+   b.font='bold 35px Arial';b.fillStyle='#f0d69b'
+   for(let k=0;k<18;k++)b.fillText(pad(k+1),28+56*k,1001,47)
   })
   curbs=texture(7,(b,n)=>{
    for(let k=0;k<2;k++){
@@ -173,18 +177,109 @@ const Peninsula=(()=>{
     b.fillStyle=['#d7c4a9','#cfbaa2','#a89c8a','#baa384'][j%4];b.fillRect(x,y,2.3,2)
    }
   })
-  crowd=texture(8,(b,n)=>{
-   b.fillStyle='#42424a';b.fillRect(0,0,n,n)
-   for(let j=0;j<5;j++)for(let i=0;i<15;i++){
-    const X=i*17,Y=j*52
-    b.fillStyle='#22566b';b.fillRect(X,Y+10,15,34)
-    if(R()<.18)continue
-    b.fillStyle=['#e8e6e1','#c94e3c','#504450','#a79049','#1e354c','#17467e'][floor(6*R())]
-    b.fillRect(X+3,Y+12,10,25);b.fillRect(X+1,Y+16,14,9)
-    b.fillStyle=R()<.5?'#e0ab85':'#986148';b.fillRect(X+5,Y+6,6,8)
-    b.fillStyle='#252634';b.fillRect(X+4,Y+3,8,6);b.fillRect(X+2,Y+34,4,14);b.fillRect(X+9,Y+34,4,14)
+  // One shared fabric and garage sheet. The top half is a 12 m bleacher
+  // section; the bottom contains the workbenches and live timing consoles.
+  crowd=texture(9,(b,n)=>{
+   function tile(x,y,w,h,c){b.fillStyle=c;b.fillRect(x,y,w,h)}
+   function disc(x,y,w,h,c){
+    b.fillStyle=c;b.beginPath();b.ellipse(x,y,w,h,0,0,tau);b.fill()
    }
+   const shirts=['#eeede5','#286097','#c73c29','#f2a035','#c4d0e2','#293341','#973742','#516f8a']
+   tile(0,0,n,n,'#1a2734')
+   for(let j=0;j<6;j++){
+    const y=j*42
+    tile(0,y+6,n,2,'#586276')
+    for(let i=0;i<20;i++){
+     const x=i*25.6+13+R()*3-1.5
+     disc(x,y+24,11,15,'#354b5f')
+     tile(x-11,y+19,22,13,'#415c73')
+     if(R()<.17)continue
+     b.save();b.translate(x,y+R()*4);b.rotate(.24*(R()-.5))
+     const col=shirts[floor(R()*shirts.length)],skin=['#d9a780','#90543d','#f1c5a2','#945c40'][floor(4*R())]
+     disc(0,22,11,10,col);tile(-8,20,16,13,col)
+     for(let s of [-1,1]){
+      disc(9*s,27,2.7,6,skin);disc(4.6*s,35,3.5,6,'#202838')
+      disc(5.8*s,33,3.8,2.8,'#39435a')
+     }
+     if(R()>.5)tile(-4,19,8,2,'#ffffff93')
+     disc(0,9,5.2,6.7,skin);disc(0,5,5.6,3.9,R()>.6?col:'#231e20')
+     if(R()>.5)tile(-5,9,10,2,'#342d32')
+     tile(-10,28,20,8,'#0611272a')
+     b.restore()
+    }
+   }
+   tile(0,256,512,256,'#313949')
+   tile(0,258,512,14,'#121c29')
+   for(let i=0;i<8;i++){
+    const x=i*64
+    tile(x,272,63,144,'#b4bbc2')
+    tile(x+2,274,59,140,'#74818e');tile(x+2,284,59,14,'#172033')
+    tile(x,380,63,26,'#59697e')
+    tile(x+5,309,56,43,'#0a0e17');tile(x+7,311,52,39,'#152133')
+    for(let k=0;k<12;k++){
+     for(let j=0;j<4;j++)tile(x+9+j*12,313+k*3,4+R()*7,1.3,['#a5e7ff','#b8cde5','#96dbad','#ddc46a'][(k+i+j)%4])
+    }
+    for(let k=0;k<6;k++)tile(x+5,418+k*10,54,3,'#a6b3bd')
+    for(let k=0;k<7;k++)tile(x+3+8*k,389-R()*9,5,13,['#c2ba70','#6c7496','#d0cfd6','#ce6b5c'][k%4])
+   }
+   tile(0,400,n,5,'#c4cfd6')
+   tile(0,480,n,32,'#0e1724')
   })
+ }
+ function crowdPanel(a,b,c,d,bay=false){
+  const lo=bay?.51:.007,hi=bay?.99:.49
+  tri(a,b,c,W,crowd,0,lo,1,lo,1,hi)
+  tri(a,c,d,W,crowd,0,lo,1,hi,0,hi)
+ }
+ function grandKit(){
+  const seat=prototypeMesh(()=>{
+   const point=(a,k,y=0)=>[a,3.032+7.6*k+y,-8+17*k]
+   for(let s of [-1,1]){
+    const v=13.67*s
+    line(point(v,0,1.02),point(v,1,1.02),.047,cream)
+    for(let j=0;j<=4;j++)line(point(v,j/4),point(v,j/4,1.02),.049,darkSteel)
+    for(let j=0;j<18;j++){
+     const f=j/18,t=(j+1)/18
+     quad(point(v,f),point(s*15,f),point(s*15,t,-.42),point(v,t,-.42),0x7d8286)
+     quad(point(v,t),point(s*15,t),point(s*15,t,-.42),point(v,t,-.42),j%3?0x434850:amber)
+    }
+   }
+   // Front balustrade and tubular roof truss.
+   for(let k=0;k<2;k++)line(point(-15,0,.3+k*.73),point(15,0,.3+k*.73),.06,cream)
+   for(let i=-15;i<=15;i+=3)line(point(i,0),point(i,0,1.03),.055,0x59646e)
+   for(let i=-15;i<15;i+=3)line([i,i%6?12.1:13.33,-11.6],[i+3,i%6?13.33:12.1,-11.6],.09,0x87929e)
+   box(0,12.04,-11.6,30,.18,.18,0x74828e)
+   for(let j=-2;j<=2;j++)box(j*6,12.02,-11.71,3.32,.19,.2,cream,solid)
+  },7,22,-175)
+  return seat
+ }
+ function pitKit(){
+  // Modular work bays share one set of geometry and keep their own
+  // physical depth so lighting, tire racks and gantries show parallax.
+  return prototypeMesh(()=>{
+   rect(0,-3.5,12,7,.067,0x707984,paving,2,1)
+   crowdPanel([5.89,3.94,-6.85],[-5.89,3.94,-6.85],[-5.89,.092,-6.85],[5.89,.092,-6.85],true)
+   rect(0,-3.12,12,7,4.46,0x263141)
+   for(let s of [-1,1]){
+    side(s*5.94,.065,-3.45,7,4.42,0x414c58)
+    side(s*5.93,1.88,-3.45,7,.17,0x8894a1)
+    box(s*4.87,.073,-5.36,1.95,2.2,1.48,0x222c38)
+    for(let j=0;j<6;j++)front(s*4.87,.26+j*.318,-4.61,1.68,.042,0xb1bfc6)
+    for(let j=0;j<3;j++){
+     if(s===1)box(0,4.34,-1.12-j*2.33,10,.12,.23,0xeaffff,solid)
+     front(s*5.63,1.06+j*.98,.063,.12,.71,0xd6f2fc,solid)
+    }
+    box(s*3.56,.064,-4.95,.29,3.83,.41,amber)
+    box(s*3.56,.074,-3.42,.34,.13,3.38,darkSteel)
+    for(let j=0;j<3;j++){
+     let u=s*4.89,d=-1.23
+     shell([[.071+j*.304,.351,.351,u,d],[.124+j*.304,.405,.405,u,d],[.341+j*.304,.4,.4,u,d],[.369+j*.304,.344,.344,u,d],[.369+j*.304,.239,.239,u,d]],0x171a20,10)
+    }
+   }
+   box(0,3.84,-4.94,7.43,.27,.42,0x39434c)
+   for(let j=-2;j<=2;j++)box(j*2.2,3.99,-.036,1.88,.073,.23,0xedf6fa,solid)
+   for(let s of [-1,1])rect(2*s,2.45,.14,7,.092,cream,256)
+  },2,10,-126)
  }
  function placard(k,X,y,Z,w,h,a=0){
   const u=(k%4)*.25+.003,v=(floor(k/4)*56+2)/1024,U=u+.244,V=v+.051
@@ -192,6 +287,12 @@ const Peninsula=(()=>{
   let A=pt(-.5,h),B=pt(.5,h),C=pt(.5,0),D=pt(-.5,0)
   tri(A,B,C,W,atlas|solid,u,v,U,v,U,V)
   tri(A,C,D,W,atlas|solid,u,v,U,V,u,V)
+ }
+ function holePlate(number,X,Y,Z){
+  const u=(56*(number-1)+1)/1024,v=u+54/1024
+  const a=[X-.49,Y+.99,Z],b=[X+.49,Y+.99,Z],c=[X+.49,Y,Z],d=[X-.49,Y,Z]
+  tri(a,b,c,W,atlas|solid,u,.94,v,.94,v,.997)
+  tri(a,c,d,W,atlas|solid,u,.94,v,.997,u,.997)
  }
  function field(X,Z,w,d,c=0x9dab72){
   const count=ceil(d/(Z<1110?58:13))
@@ -270,13 +371,18 @@ const Peninsula=(()=>{
    })
   }
  }
- function grandstand(X,Z,count){
+ function grandstand(X,Z,count,kit){
   for(let k=0;k<count;k++){
    const u=X+30*k
+   place(kit,u,Z)
    group(u,7,Z,29,1460,()=>{
     box(u,-.28,Z,30,3.4,18,0x607380,paving,4,1)
     const step=(x,n)=>[u+x,2.98+7.6*n,Z-8+17*n]
-    quad(step(-15,1),step(15,1),step(15,0),step(-15,0),W,crowd,3.8,3)
+    for(let s of [-1,1])for(let j=0;j<3;j++){
+     const a=s<0?-13.69:0,b=s<0?0:13.69
+     crowdPanel(step(a,(j+1)/3),step(b,(j+1)/3),step(b,j/3),step(a,j/3))
+    }
+    for(let s of [-1,1])quad(step(s*15,1),step(s*13.69,1),step(s*13.69,0),step(s*15,0),0x676d75)
     for(let side of [-1,1]){
      const v=u+side*14.8
      box(v,0,Z+8,.57,15.2,.57,0x89939a)
@@ -293,16 +399,22 @@ const Peninsula=(()=>{
   }
  }
  function grounds(){
-  grandstand(-3035,1150,12);grandstand(-2510,1150,5)
+  const seat=grandKit(),bay=pitKit()
+  grandstand(-3035,1150,12,seat);grandstand(-2510,1150,5,seat)
   for(let i=0;i<24;i++){
    const X=-2982+14*i
+   place(bay,X,1071)
    group(X,6,1060,28,1240,()=>{
     const m=i%3
-    box(X,-.2,1059,14,12,24,0xbab5af,paving,2,2)
+    box(X,4.54,1059,14,7.27,24,0xbab5af,paving,2,1)
+    box(X,-.2,1055.5,14,4.82,17,0x1a2332)
+    for(let j of [-1,1])box(X+6.51*j,-.11,1067.53,1.04,4.77,7.03,0x747c89,paving)
     box(X,10.35,1061,14,1,28,cream)
     box(X,4.56,1060,14,.64,26,0x414552)
     front(X,5.3,1071.06,14,4.7,W,glass[7]|suite,.34,.17)
-    front(X,.03,1071.08,11.9,4.42,0x161d2c)
+    front(X,.03,1064.08,11.9,4.42,0x171b27)
+    front(X,4.09,1071.07,11.91,.44,0x464e56)
+    front(X,5.27,1071.16,13.86,.21,[0xa5261d,0x156d93,0xed970f][m])
     placard(44+i,X,4.72,1073.08,6.33,1.42,PI)
     box(X+6.86,-.14,1071,.26,10.48,.24,0xe2ded5)
     box(X,12.1,1058,5.4,1.17,4.1,0x79848e)
@@ -312,7 +424,8 @@ const Peninsula=(()=>{
      box(X+5.85*side,.06,1071.79,.22,4.41,.22,m===1?coral:0x4396b7)
     }
    })
-   wallContact(X,1059,14,24)
+   wallContact(X,1056.2,14,18.4)
+   for(let j of [-1,1])wallContact(X+j*5.73,1068.11,2.54,6.52)
   }
   group(-2640,14,1056,60,1670,()=>{
    box(-2631,0,1058,24,26,27,0x454e55,glass[4],.77,1.3)
@@ -347,7 +460,14 @@ const Peninsula=(()=>{
     box(X,6.7,straight,2,2.31,22,indigo)
     placard(label,X-1.01,6.86,straight,20,2.03,PI/2)
     front(X,5.9,straight,.1,.1,cream)
-    if(X===startX)box(X,5.44,straight,.51,1.28,4.3,darkSteel)
+    if(X===startX){
+     box(X-.82,5.44,straight,.51,1.28,4.3,darkSteel)
+     for(let i=-2;i<=2;i++){
+      const v=straight+i*.77
+      box(X-1.127,6.41,v,.27,.09,.69,0x121b21)
+      box(X-1.117,5.73,v+.335,.18,.68,.084,0x141820)
+     }
+    }
    })
   }
   group(startX-82,1,straight,107,650,()=>{
@@ -460,7 +580,7 @@ const Peninsula=(()=>{
    wallContact(-1744,831,55,15)
   })
   group(-1630,8,689,214,1220,()=>{
-   rect(-1625,678,139,283,-.09,0x98bc74,lawn,13,35)
+   rect(-1625,678,139,283,-.09,0x8fb96e,fieldTex,13,35)
    rect(-1625,835,139,34,-.081,0xb8b3a0,paving|256,29,7)
    box(-1625,5,827,136,.34,16,cream)
    for(let i=-7;i<=7;i++){
@@ -540,7 +660,149 @@ const Peninsula=(()=>{
  }
 
 
+ // Keep the long sight lines of a links course, with isolated windbreaks
+ // and dunes curving around the greens. None cross the surveyed cart path.
+ function linksKit(){
+  const R=randomStream(4487)
+  const dune=prototypeMesh(()=>{
+   const point=(i,t)=>{
+    let a=tau*i/14,w=1+.12*sin(a*3)+.18*cos(a*2+.6)
+    return [cos(a)*8.5*w*t,(1-t*t)*.92-.185,sin(a)*3.96*w*t]
+   }
+   for(let i=0;i<14;i++){
+    const outer=point(i,1),next=point(i+1,1),a=point(i,.58),b=point(i+1,.58)
+    const tint=i<7?0xaccb7d:0x8aa268
+    quad(a,b,next,outer,tint,fieldTex|256,.42,.55)
+    tri([0,.735,0],a,b,tint,fieldTex|256)
+   }
+  },.55,10.4,-389)
+  const clump=prototypeMesh(()=>{
+   if(woodland&&specimenData?.length>47)for(let j=0;j<4;j++){
+    const start=E.size()
+    botanicalMesh(j===3?46:43,woodland|cut,0xffefb7,4.11,-.11)
+    E.pose(start,sin(j*2.4)*.293,0,cos(j*2.4)*.293,sin(j*2.12),cos(j*2.12))
+   }else gardenCrown(0,.042,0,.55,.31,true)
+  },.38,1.31,-97)
+  const tee=prototypeMesh(()=>{
+   for(let s of [-1,1]){
+    oval(1.8,.053,s*3.1,.194,.154,.194,s<0?coral:W,6,3)
+    rod([0,0,s*2.69],[0,.09,s*2.69],.12,.09,amber,6)
+   }
+  },.2,4.21,-192)
+  const bench=prototypeMesh(()=>{
+   rect(0,0,3,.93,-.028,0x736558,gravel|256)
+   for(let s of [-1,1]){
+    box(s*.846,-.087,0,.092,.52,.496,darkSteel)
+    box(s*.846,-.064,.236,.085,.97,.075,darkSteel)
+   }
+   for(let j=0;j<3;j++){
+    box(0,.43,.166*(j-1),2.21,.064,.151,0xb17645,cedar)
+    box(0,.548+j*.115,.219,2.21,.101,.044,0xc38251,cedar)
+   }
+   rod([1.33,-.089,0],[1.33,.72,0],.216,.235,0x2b4641,9)
+   rod([1.33,.736,0],[1.33,.782,0],.255,.261,0x9b8968,9)
+   rod([1.33,.787,0],[1.33,.797,0],.179,.181,0x182124,9)
+  },.56,2.06,-108)
+  const cartBuffer=(a,b,margin)=>{
+   const {d,s}=closestRoad(a,b)
+   return !s||d>margin+s.half
+  }
+  for(let h of fairways){
+   const [X,Z]=h.tee
+   place(tee,X,Z,h.sign>0?0:PI)
+   place(bench,X+h.sign*2.6,Z+9,h.sign*PI/2)
+   const scatter=randomStream(h.id*93)
+   for(let m=1;m<20;m+=2){
+    const side=scatter()<.5?1:-1
+    const [u,v]=plot(h,m,side*(21.9+scatter()*4.96))
+    if(!cartBuffer(u,v,3.2)||v<515||u< -3701||hazards.some(q=>((u-q.x)/(q.w+4.1))**2+((v-q.z)/(q.d+3.4))**2<1.1))continue
+    tree(u,v,7.8+scatter()*6.63,m===1?1:scatter()<.32?5:floor(scatter()*2))
+    if(m!==3&&m!==7&&m!==13)continue
+    if(cartBuffer(u+4.3,v,3.2))tree(u+4.3,v,6.27+scatter()*4.73,1)
+   }
+   for(let k=0;k<3;k++){
+    const v=Z+10.34+R()
+    place(clump,X+h.sign*(k*1.13-1.3),v,k*2.4,.95+R()*.36)
+   }
+   // Three staggered plantings around each hole, outside the putting apron.
+   for(let j=0;j<3;j++){
+    const side=j===1?-1:1
+    const [a,b]=plot(h,[3,11,18][j],(23.6+R()*5.2)*side)
+    if(!cartBuffer(a,b,6.6)||b<512||hazards.some(q=>((a-q.x)/(q.w+5))**2+((b-q.z)/(q.d+3))**2<1.21))continue
+    place(dune,a,b,.39*sin(j*1.34+h.id),.86+R()*.39)
+    for(let k=0;k<6;k++)place(clump,a+R()*9-4.5,b+side*(2.4+R()*2.1),R()*tau,.87+R()*.64)
+    if((j+h.id)%3===0)continue
+    for(let m of [-1,1]){
+     const u=a+m*(4+R()*2),v=b+(R()-.5)*3
+     if(cartBuffer(u,v,2.87))tree(u,v,7.1+R()*6,(h.id+j)%5===0?5:1+floor(R()*2))
+    }
+   }
+  }
+  // A planted collar along each pond and an uneven sandy lip. The outer
+  // control points use the same harmonic profile as the hazard's flat bed.
+  for(let h of hazards){
+   if(h.type){
+    for(let i=0;i<29;i++){
+     let a=tau*i/29,r=1.09+.22*(.62*sin(3*a+h.id)+.38*sin(5*a-h.id))
+     place(clump,h.x+h.w*r*cos(a),h.z+h.d*r*sin(a),R()*tau,1.27+R()*.91)
+    }
+   }
+   group(h.x,.28,h.z,h.w+h.d+2,288,()=>{
+    function edge(k,r,y){
+     const a=k*tau/19,f=1+.22*(.62*sin(3*a+h.id)+.38*sin(5*a-h.id))
+     return [h.x+(h.w*f+r)*cos(a),y,h.z+(h.d*f+r)*sin(a)]
+    }
+    for(let k=0;k<19;k++){
+     const a=.11+.085*cos(k*tau/19*3+h.id),b=.11+.085*cos((k+1)*tau/19*3+h.id)
+     const A=edge(k,.13,a),B=edge(k+1,.13,b)
+     quad(edge(k,-.49,-.042),edge(k+1,-.49,-.042),B,A,h.type?0xa29371:0xd8b580,beachSand|256,.47,.093)
+     quad(A,B,edge(k+1,1.43,-.11),edge(k,1.43,-.11),0x83a365,fieldTex|256,.54,.26)
+    }
+   })
+  }
+  // Shaded hitting stalls at the driving range, with dividers and a
+  // row of wire ball baskets. The practice fairway has surveyed targets.
+  const stall=prototypeMesh(()=>{
+   box(0,.04,0,.108,.84,3.65,0x2a594f)
+   box(0,.883,0,.122,.051,3.67,0xcc9f54)
+   for(let i=0;i<6;i++)box(.684+.086*i,.046,.29,.073,.33,.44,0x526772)
+   for(let i=0;i<7;i++)oval(.72+.144*(i%3),.384,.177+.103*floor(i/3),.058,.058,.058,cream,4,2)
+   box(4.1,.042,-.54,.035,.041,1.95,cream)
+  },.6,6,-98)
+  for(let j=0;j<15;j++)place(stall,-1688+j*9,822)
+  for(let j=0;j<5;j++){
+   const u=-1625+sin(4*j)*26,v=590+j*40
+   group(u,1,v,14,489,()=>{
+    turf(u,v,10,8,-.044,j%2?0x318a91:0xec9b46,0,0,18)
+    turf(u,v,8.96,7.02,-.029,0x9cc578,fieldTex,0,18)
+    turf(u,v,3.44,3.15,-.007,0xeac368,0,0,18)
+    turf(u,v,2.7,2.51,.003,0x557345,lawn,0,18)
+   })
+  }
+  // A central clock over the entry and two sheltered garden terraces.
+  group(-1787,9,722,63,446,()=>{
+   for(let q of [-1,1]){
+    for(let j=0;j<7;j++){
+     const V=722+q*(22+j*4.54)
+     box(-1795,4.77,V,.09,1.14,.111,cream)
+     box(-1795,5.91,V+q*2.26,.108,.09,4.55,cream)
+     box(-1795,4.92,V+q*2.26,.083,.63,4.48,0x64828d,glass[3],.25,.125)
+    }
+    box(-1795.03,.013,722+q*12.98,6,.65,3,0xa38461,stone)
+    for(let j=-1;j<=1;j++)gardenCrown(-1795+j*1.64,.724,722+q*12.98,1.18,j+3,true)
+   }
+   const pos=(r,a,X)=>[X,15.85+r*cos(a),722+r*sin(a)]
+   for(let j=0;j<24;j++){
+    const a=tau*j/24,b=tau*(j+1)/24
+    tri(pos(0,0,-1764.77),pos(1.55,a,-1764.77),pos(1.55,b,-1764.77),0x263836)
+    quad(pos(1.63,a,-1764.78),pos(1.63,b,-1764.78),pos(1.54,b,-1764.78),pos(1.54,a,-1764.78),0xb3a17d)
+    if(j%2===0)line(pos(1.24,a,-1764.83),pos(1.42,a,-1764.83),.06,cream)
+   }
+   for(let [a,r] of [[-.927,.742],[.94,1.166]])line(pos(0,0,-1764.95),pos(r,a,-1764.95),.048,cream)
+  })
+ }
  function landscape(){
+  linksKit()
   for(let h of fairways){
    let [X,Z]=h.tee,[Y,V]=h.green,sign=h.sign
    group((X+Y)/2,.4,(V+Z)/2,h.run*.5+47,1080,()=>{
@@ -549,25 +811,19 @@ const Peninsula=(()=>{
     }
     for(let n=0;n<20;n++){
      let p=(i,s)=>{let [u,v]=verge(i,s);return [u,-.069,v]}
-     quad(p(n,-1),p(n,1),p(n+1,1),p(n+1,-1),n%2?0xb2c680:0xa4bc7b,lawn|256,3,1.72)
+     quad(p(n,-1),p(n,1),p(n+1,1),p(n+1,-1),n%2?0xabc978:0x92b765,fieldTex|256,3.2,h.run/160)
     }
-    rect(X,Z,16,9,-.021,0xb4d085,lawn,1.5,1)
-    for(let s of [-1,1]){
-     box(X+sign*1.8,0,Z+s*3.1,.41,.24,.41,s<0?coral:W)
-     rod([X,0,Z+s*2.69],[X,.09,Z+s*2.69],.12,.09,amber,6)
-    }
+    rect(X,Z,16,9,-.021,0xaacd7f,fieldTex,1.5,1)
     box(X-.33*sign,-.12,Z+9,.21,1.66,1.44,0x5d4533,cedar)
     placard(25+h.id,X-.48*sign,.61,Z+9,2.4,.89,sign*PI/2)
-    turf(Y,V,21.6,16.4,-.053,0x78a053,lawn,h.id,24,.117)
-    turf(Y,V,18,13.33,-.029,0xb7d989,lawn,h.id,24,.119)
+    turf(Y,V,21.6,16.4,-.053,0x76a44e,fieldTex,h.id,24,.117)
+    turf(Y,V,18,13.33,-.029,0xb5d986,fieldTex,h.id,24,.119)
     turf(Y,V,.129,.129,.005,0x15251c,0,h.id,9)
     box(Y,0,V,.059,2.93,.062,cream)
    })
   }
   for(let h of hazards){
    group(h.x,.1,h.z,h.w+h.d,975,()=>{
-    const c=h.type?0x6f935a:0x82955b
-    turf(h.x,h.z,h.w+1.66,h.d+1.26,-.023,c,lawn,h.id,19,.22)
     turf(h.x,h.z,h.w,h.d,-.002,h.type?0x488ea1:0xf3d499,h.type?lagoon:beachSand,h.id,19,.22)
     if(h.type)for(let k=-1;k<=1;k++){
      let v=h.z+h.d*1.01
@@ -602,7 +858,7 @@ const Peninsula=(()=>{
   for(let [label,w,points] of [['Meridian Parkway',7.1,scenic],['Pit Lane',5.3,pit],['East Paddock',5.65,lane],['Service Road',4.2,pitService],['Meridian Links',2.25,cartWay],['Club Drive',6.3,courier],['Valet',4.4,parking]])highway(label,w,points)
   for(let j=south;j<north;j+=200){
    const h=min(north-j,200)
-   for(let i=west;i<-1500;i+=250)field(i+125,j+.5*h,250,h,j<1000?0x819e62:0x93a878)
+   for(let i=west;i<-1500;i+=250)field(i+125,j+.5*h,250,h,j<1000?0x94b16b:0x93a878)
    seawall(west,j+h/2,.96,h)
   }
   for(let z of [south,north])for(let x=west;x< -1500;x+=150)seawall(x+75,z,150,.86)
@@ -679,7 +935,7 @@ const Peninsula=(()=>{
   b.restore()
  }
  function surface(X,Z){
-  return X>=-3148&&X<-2422&&Z>=1015&&Z<=1047||X>=-2990&&X<=-2652&&Z>1071&&Z<1085||
+  return X>=-3148&&X<-2422&&Z>=1015&&Z<=1047||X>=-2990&&X<=-2652&&Z>1064&&Z<1085||
    X>=-1841&&X<=-1721&&Z>=628&&Z<=816||X>=-1816&&X<=-1710&&Z>=863&&Z<=915||
    X>=-1696&&X<=-1555&&Z>=818&&Z<=852
  }
@@ -743,7 +999,7 @@ const Peninsula=(()=>{
    const phase=race?.c.meridian?race.time:99
    for(let i=0;i<5;i++){
     const light=phase<0&&phase>=(i-5)*.8?0xff1904:phase>=0&&phase<2?0x31ff7f:0x30242c
-    side(startX-1.04,5.82,straight+(i-2)*.77,.554,.57,light,light===0x30242c?0:solid)
+    side(startX-1.10,5.82,straight+(i-2)*.77,.554,.57,light,light===0x30242c?0:solid)
    }
   }
   if(abs(z-1147)>143||x< -3175||x> -2220)return
@@ -752,7 +1008,7 @@ const Peninsula=(()=>{
    const r=((i*7+j*3)%16)/16,v=1142+r*17,h=3.37+r*7.6
    if(hypot(a-x,v-z)>112)continue
    const col=[0xe4e3db,0xc81d31,0x156791,0xf1b546,0x255348][(i+j)%5],t=4.11*clock+i*1.42-j
-   box(a,h,v,.431,.67,.279,col)
+   oval(a,h+.333,v,.231,.376,.186,col,5,3)
    oval(a,h+.78,v,.143,.165,.136,i%3?0xca9874:0x9a6849,5,3)
    for(let s of [-1,1])line([a+.217*s,h+.53,v],[a+s*(.57+.19*sin(t)),h+.716+.441*cos(t+s*.34),v-.19],.061,col)
   }
@@ -1007,6 +1263,6 @@ const Peninsula=(()=>{
   label()
  }
  return {build,bounds,surface,layouts,main,pit,cartWay,fairways,hazards,yards,trace,sample,scenic,lane,courier,parking,pitService,
-  config,launch,advance,objects,display,results,map,overlay,bind,label,cart,motion}
+  config,launch,advance,objects,display,results,map,overlay,bind,label,cart,motion,holePlate}
 })()
 

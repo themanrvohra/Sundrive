@@ -29,7 +29,7 @@ function makeTraffic(){
  }
  for(let [X,Z,h,w] of [...streets,...trailheads.flatMap(([x,z])=>[[x,z-36,true,11,1],[x,z+36,true,11,1],[x-36,z,false,11,1],[x+36,z,false,11,1]])]){
   let n=Z>1027?5:w>15?3:1
-  for(let i=0;i<n;i++)people.push({X,Z,h,w,cross:i===2&&w===20&&Z<145&&Z> -575&&abs(X)<486&&(abs(X+Z)/42)%3===1,s:rnd()<.5?-1:1,phase:rnd()*114,rate:1.05+.6*rnd(),size:.91+rnd()*.16,shirt:pick([0xcb6846,0x3b4e60,0x38685f,0xebe5de,0x342c43,0xd7b34c,0xc7dafa]),skin:pick([0x87543e,0xce8f6b,0xf4c7a3,0x754536]),pants:pick([0x31344b,0x222a2c,0x466688,0x725453])})
+  for(let i=0;i<n;i++)people.push({X,Z,h,w,cross:i===2&&w===20&&Z<145&&Z> -575&&abs(X)<486&&(abs(X+Z)/42)%3===1,s:rnd()<.5?-1:1,phase:rnd()*114,rate:1.05+.6*rnd(),size:.91+rnd()*.16,shirt:pick([0xcb6846,0x3b4e60,0x38685f,0xebe5de,0x342c43,0xd7b34c,0xc7dafa,0x3c576e,0x843747,0x8a7054,0x234643,0xc1988e,0x935349,0x677977,0x9eacaf,0x272632]),skin:pick([0x87543e,0xce8f6b,0xf4c7a3,0x754536,0xc37e53,0xe5b78d,0x623927,0x995e48]),pants:pick([0x31344b,0x222a2c,0x466688,0x725453,0x292929,0x705d43,0x47514c,0x423740])})
  }
 }
 function locate(b){
@@ -164,60 +164,140 @@ function animateTraffic(dt){
  }
  localTraffic=movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28)
 }
-// Pose samples come from the two CC0 skinned walkers. Cache one writable
-// scratch buffer per rig/LOD, shared across the entire crowd.
-const townRig=streetClips.map(pair=>pair.map(raw=>{
+// Sam and Maya, CC0 by Innerscene. Each rig carries the original joint
+// weights, two garment LODs and one palette per unique animation frame.
+// Both resolutions use the same phase and joints, including for shadows.
+const sidewalkClips=[
+ // offset, frame count, distance per stride (metres)
+ [0,10,0], [10,15,1.306], [25,13,1.47], [38,22,1.998], [60,10,2.24], [70,16,1.296]
+]
+const townRig=streetClips.map(raw=>{
  const src=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer
- const [n,count]=new Uint16Array(src,0,2),end=4+n*6*29
- return {points:new Int16Array(src,4,n*3*29),idx:new Uint16Array(src,end,count*3),mat:new Uint8Array(src,end+6*count,count),p:new Float32Array(n*3)}
-}))
-function stepRig(b,close,distance,style,hair,progress,motion){
- let {points,idx,mat,p}=townRig[(floor(b.phase*11)%2)][close?0:1]
- let u=progress*(b.jog?3.74:4.72)%14,j=floor(u),f=u-j,base=b.jog?15:1
- let o1=p.length*(base+j),o2=p.length*(base+(j+1)%14)
- for(let i=0;i<p.length;i++)p[i]=.001*(points[i]*(1-motion)+motion*(points[o1+i]*(1-f)+points[o2+i]*f))
- const colors=[b.shirt,b.pants,b.skin,hair,style%2?0xe4ded4:0x232029,0x211812]
+ const stride=12*56+16*3
+ const frames=new Int16Array(src,0,86*stride)
+ let pos=frames.byteLength
+ const lod=[0,1].map(()=>{
+  const [n,count]=new Uint16Array(src,pos,2)
+  const rest=Float32Array.from(new Int16Array(src,pos+4,n*3),x=>x/16384)
+  const joints=Uint16Array.from(new Uint8Array(src,pos+4+6*n,n*4),x=>x*12)
+  const weight=Float32Array.from(new Uint8Array(src,pos+4+10*n,n*4),x=>x/255)
+  pos+=4+14*n
+  const faces=Uint16Array.from(new Uint16Array(src,pos,count*3),x=>x*3)
+  const mat=new Uint8Array(src,pos+count*6,count)
+  pos+=7*count+(count%2)
+  return {rest,joints,weight,faces,mat,p:new Float32Array(n*3)}
+ })
+ const bones=new Float32Array(stride),joint=i=>bones.subarray(672+i*3,675+i*3)
+ const limbs=[0,6].map(i=>({ankle:joint(i),knee:joint(i+1),hip:joint(i+2),shoulder:joint(i+3),elbow:joint(i+4),hand:joint(i+5)}))
+ limbs.spine=[joint(12),joint(13),joint(14),joint(15)]
+ return {stride,frames,lod,bones,limbs}
+})
+function poseWalker(rig,detail,clip,phase,breath,motion,girth){
+ const {frames,lod,stride,bones:k,limbs}=rig
+ const [start,count]=sidewalkClips[clip]
+ const u=phase*count,j=floor(u),f=u-j
+ const a=(start+j)*stride,b=(start+(j+1)%count)*stride
+ const v=breath*10,i=floor(v),mix=v-i,d=i*stride,e=((i+1)%10)*stride
+ // Blend out of locomotion before pivoting at the curb. Idle is a real
+ // animated stance from the same rig, not a snapshot held indefinitely.
+ const fa=(1-f)*motion/16384,fb=f*motion/16384,fd=(1-mix)*(1-motion)/16384,fe=mix*(1-motion)/16384
+ for(let q=0;q<stride;q++)k[q]=frames[q+a]*fa+frames[q+b]*fb+frames[q+d]*fd+frames[q+e]*fe
+ const mesh=lod[detail?0:1],{p,rest,joints,weight}=mesh
+ let ground=2
+ for(let j=0,h=0;j<p.length;j+=3,h+=4){
+  const x=rest[j],y=rest[j+1],z=rest[j+2]
+  let X=0,Y=0,Z=0
+  for(let u=h;u<h+4;u++){
+   const l=joints[u],r=weight[u]
+   if(!r)continue
+   X+=r*(k[l]*x+k[l+1]*y+k[l+2]*z+k[l+3])
+   Y+=r*(k[l+4]*x+k[l+5]*y+k[l+6]*z+k[l+7])
+   Z+=r*(k[l+8]*x+k[l+9]*y+k[l+10]*z+k[l+11])
+  }
+  ground=min(ground,Math.fround(Y))
+  p[j]=X*girth;p[j+1]=Y;p[j+2]=Z
+ }
+ // Plant the support foot at the pavement. Preserve the airborne interval
+ // in the running cycle when the imported clip lifts both soles.
+ if(clip===4)ground-=Math.max(0,min(.05,ground-.003))*motion
+ for(let t=1;t<p.length;t+=3)p[t]-=ground
+ for(let t=672;t<stride;t+=3){k[t]*=girth;k[t+1]-=ground}
+ return mesh
+}
+const walkerTones=new Map()
+function fabricTone(rgb){
+ let ramp=walkerTones.get(rgb)
+ if(!ramp){
+  ramp=Uint32Array.from({length:16},(_,i)=>shadeColor(rgb,.42+.05*i))
+  walkerTones.set(rgb,ramp)
+ }
+ return ramp
+}
+function stepRig(b,close,style,hair,progress,motion,crossing){
+ const seed=floor(b.phase*59),rig=townRig[floor(b.phase*11)%2]
+ const carry=!rain&&!b.jog&&!crossing&&seed%5===0
+ const clip=b.jog?(b.rate>=2.9?4:3):rain||carry?5:crossing||b.rate>1.51?2:1
+ const phase=(progress/(sidewalkClips[clip][2]*b.size)+b.phase*.19)%1
+ const breath=(clock*(.29+.011*(seed%8))+b.phase)%1
+ const {p,faces,mat}=poseWalker(rig,close,clip,phase,breath,motion,.91+(seed%13)*.017)
+ const colors=[b.shirt,b.pants,b.skin,hair,style%2?0xe4ded4:0x232029,0x211812,0x1a202e,0x7a92ab,0xb7aba0,shadeColor(b.shirt,style%2?.63:1.13)].map(fabricTone)
  for(let i=0,h=0;i<mat.length;i++,h+=3){
-  let a=idx[h]*3,c=idx[h+1]*3,d=idx[h+2]*3
-  E.tri(p[a],p[a+1],p[a+2],0,0,p[c],p[c+1],p[c+2],1,0,p[d],p[d+1],p[d+2],1,1,colors[mat[i]],0,0,0,0)
+  const material=mat[i]&15
+  if(!carry&&(material===6||material===7))continue
+  const a=faces[h],c=faces[h+1],d=faces[h+2]
+  E.tri(p[a],p[a+1],p[a+2],0,0,p[c],p[c+1],p[c+2],1,0,p[d],p[d+1],p[d+2],1,1,colors[material][mat[i]>>4],0,0,0,0)
  }
- const limbs=[]
- if(distance<60||rain)for(let offset=p.length-36;offset<p.length;offset+=18){
-  const v=i=>p.subarray(offset+i*3,offset+i*3+3)
-  limbs.push({ankle:v(0),knee:v(1),hip:v(2),shoulder:v(3),elbow:v(4),hand:v(5)})
- }
- return limbs
+ return rig.limbs
+}
+// A smooth velocity ramp with its analytic integral. Progress advances
+// in metres so foot motion slows exactly when horizontal travel slows.
+function curbVelocity(t){return t*t*(3-2*t)}
+function curbDistance(t,length,ramp){
+ if(t<=0)return 0
+ if(t>=length)return length
+ const v=min(t,length-t),q=v/ramp
+ const d=(v>=ramp?v-.5*ramp:ramp*q*q*q*(1-.5*q))*length/(length-ramp)
+ return t>length*.5?length-d:d
 }
 function pedestrian(b){
- const timer=(clock*b.rate+b.phase)%118
- let progress=min(timer,56)+clamp(timer-59,0,56)
- let motion=clamp((timer%59<56?min(timer%59,56-timer%59):0)*2.4,0,1)
+ const timer=(clock*b.rate+b.phase)%118,segment=timer%59,returning=timer>=59
+ const ramp=.67*b.rate
+ let progress=curbDistance(segment,56,ramp)
+ let motion=curbVelocity(clamp(min(segment,56-segment)/ramp,0,1))
+ let t=(returning?-1:1)*(progress-28)
+ const turn=curbVelocity(clamp((segment-56.58)/1.84,0,1))
+ let a=(b.h?PI/2:0)+PI*(returning?1+turn:turn)
+ // Keep right when passing. Stay on the concrete apron around shops.
+ const lane=(b.h?-1:1)*(returning?-1:1)*(.34+.09*sin(b.phase*5))*motion
  const side=b.beach?0:b.pier?(b.jog?-20.1:-18.23):b.Z>1027?b.s*13:b.s*(b.w>15?13.17:9.01)
- let t=28-abs(56-progress),X=b.X+(b.h?t:side),Z=b.Z+(b.h?side:t)
- let turn=.5+.5*clamp((timer-57.5)/1,-1,1)-.5-.5*clamp((timer-116.5)/1,-1,1)
- let a=(b.h?PI/2:0)+PI*turn
- if(b.cross){
-  // Walk parallel to green traffic, wait at the curb on the other phase.
-  const phase=(clock+(b.h?0:12))%48,elapsed=phase%24
-  const sign=phase<24?1:-1,q=clamp((elapsed-.22)/10.85,0,1)
-  t=sign*(q-.5)*23.8
+ let X=b.X+(b.h?t:side+lane),Z=b.Z+(b.h?side+lane:t)
+ const crossing=b.cross&&!b.outer
+ if(crossing){
+  // Keep the entire crossing inside the green and amber clearance window.
+  const phase=(clock+(b.h?0:12))%48,elapsed=phase%24,sign=phase<24?1:-1
+  const start=.08+(b.phase%1)*.22,dt=elapsed-start,duration=10.19
+  progress=23.8*curbDistance(dt,duration,.49)/duration
+  motion=curbVelocity(clamp(min(dt,duration-dt)/.49,0,1))
+  t=sign*(progress-11.9)
   X=b.X+(b.h?b.s*29.98:t);Z=b.Z+(b.h?t:b.s*29.98)
-  progress=(sign>0?q:1+q)*23.8;motion=clamp(min(q,1-q)*18,0,1)
-  a=(b.h?0:PI/2)+(sign>0?0:PI)+clamp((elapsed-21)/1.7,0,1)*PI
+  a=(b.h?0:PI/2)+(sign>0?0:PI)+curbVelocity(clamp((elapsed-21)/1.7,0,1))*PI
  }
  if((X-x)**2+(Z-z)**2>(superUltra?185:ultra?150:102)**2||!b.outer&&Z<1027&&(abs(X)>512||abs(Z)>1026||Z< -597||Z>177&&Z<510))return
  let distance=hypot(X-x,Z-z),near=distance<(low?20:ultra?70:49),close=distance<(low?13:ultra?38:28)
  let shift=clamp((7-distance)*.19,0,.87)*b.s
- if(!b.cross){if(b.h)Z+=shift;else X+=shift}
+ if(!crossing){if(b.h)Z+=shift;else X+=shift}
  let q=progress*4.47,bob=.02*sin(2*q)*motion,k=b.size
- let first=E.size(),style=floor(b.phase)%4,hair=[0x322420,0x824935,0x221922,0xb78047][style]
- let gait=stepRig(b,close,distance,style,hair,progress,motion)
- if(rain){
-  const hand=gait[0].hand
-  line(hand,[.19,1.99,.061],.012,metal)
+ let first=E.size(),style=floor(b.phase*23)%4,hair=[0x201a1a,0x5a3426,0x18141a,0x835530][floor(b.phase*7)%4]
+ let gait=stepRig(b,close,style,hair,progress,motion,crossing)
+ gait.canopy=null
+ if(rain&&!b.jog){
+  // Walk_Carry keeps the right wrist near the chest. The canopy follows
+  // that wrist instead of stretching to a freely swinging left hand.
+  const hand=gait[1].hand,canopy=gait.canopy=[hand[0]*.72,1.988+.03*(hand[1]-1.1),.13+hand[2]*.32]
+  line(hand,canopy,.012,metal)
   let k=near?32:12,color=[0x30415c,0xd68027,0xb83e38,0x165766][style]
   for(let j=0;j<k;j++){
-   let pt=(a,t)=>[.184+.666*t*cos(a),1.833+.263*(1-t*t)+.035*t*cos(a*8),.061+.656*t*sin(a)]
+   let pt=(a,t)=>[canopy[0]+.666*t*cos(a),canopy[1]+.045-.231*t*t+.024*t*cos(a*8),canopy[2]+.656*t*sin(a)]
    let a=j*tau/k,c=(j+1)*tau/k
    for(let i=0;i<(near?4:1);i++){
     let t=i/(near?4:1),u=(i+1)/(near?4:1)
@@ -227,7 +307,7 @@ function pedestrian(b){
   }
  }
  a+=.033*sin(q+.7)*motion+.05*(1-motion)*sin(clock*1.29+b.phase)
- let floorY=b.cross?.027+.137*clamp((abs(t)-9.89)*2,0,1):b.beach?-.064:b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
+ let floorY=crossing?.027+.137*clamp((abs(t)-9.89)*2,0,1):b.beach?-.064:b.pier?.029:b.outer?(Z>509?-.103:.065):Z>1027?-.02:Z>509?.18:.164
  E.pose(first,X,floorY,Z,sin(a)*k,cos(a)*k)
  if(distance<60)walkerShade(X,Z,a,k,gait,bob,distance)
 }
@@ -428,9 +508,17 @@ function walkerShade(X,Z,a,k,legs,bob,distance,bike=false){
   capsule(elbow,point(leg.hand),.056,density*.75,.87)
  }
  if(density>=.025){
-  capsule(point([0,.83+bob,0]),point([0,1.32+bob,.018]),.192,density,.83)
-  capsule(point([0,1.46+bob,.03]),point([0,1.61+bob,.03]),.118,density*.87,.94)
-  if(rain&&!bike) capsule(point([.18,1.98,.06]),point([.18,1.98,.06]),.58,.095,1.21)
+  if(legs.spine){
+   const [hip,chest,neck,head]=legs.spine
+   capsule(point(hip),point(chest),.164,density,.68)
+   capsule(point(chest),point(neck),.148,density,.8)
+   capsule(point(legs[0].shoulder),point(legs[1].shoulder),.089,density*.95,.77)
+   capsule(point(head),point([head[0],head[1]+.144,head[2]+.036]),.119,density*.92,.92)
+  }else{
+   capsule(point([0,.83+bob,0]),point([0,1.32+bob,.018]),.192,density,.83)
+   capsule(point([0,1.46+bob,.03]),point([0,1.61+bob,.03]),.118,density*.87,.94)
+  }
+  if(rain&&!bike&&legs.canopy) capsule(point(legs.canopy),point(legs.canopy),.58,.095,1.21)
  }
 }
 
@@ -499,9 +587,10 @@ function rollTraffic(b,prevX,prevZ,prevA,dt){
  b.turn=(b.turn||0)+(clamp(curve,-.27,.27)-(b.turn||0))*(1-Math.exp(-dt*19))
  // Inner tires take the shorter path. Integrate travel so braking freezes the rim.
  const rolls=b.rolls||(b.rolls=[0,0,0,0])
+ const track=b.donor?.hub??.864,wb=b.donor?.wb??2.886
  for(let i=0;i<4;i++){
   let k=i%2?1:-1
-  rolls[i]=(rolls[i]+hypot(d-k*.864*delta,i>=2?2.886*delta:0)/.338)%tau
+  rolls[i]=(rolls[i]+hypot(d-k*track*delta,i>=2?wb*delta:0)/.338)%tau
  }
 }
 function trafficWheel(b,i){
