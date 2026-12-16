@@ -22547,12 +22547,60 @@ mute=savedLevel('muted',0)===1
 // Public distributions accept a player-owned file. The private build
 // has a separately streamed runtime payload for the same rig.
 const ownedCabin=true
-const initialCabinLabel=ownedCabin?'Choose your BMW X7 M60i ZIP from Sketchfab. The file stays on this device.':'Free Roam · 523 hp · V8 · AWD · 8.8 MB'
+const initialCabinLabel=ownedCabin?'Import once on this browser. Your BMW ZIP stays on this device.':'Free Roam · 523 hp · V8 · AWD · 8.8 MB'
 const initialCabinButton=ownedCabin?'Load ZIP':'Drive'
 const localDriver={source:null,rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},busy:false,idle:null}
 const seatFields=['seatX','seatY','seatZ']
 const originalStatus=$('originalStatus')
 originalStatus.textContent=initialCabinLabel
+// Use browser storage only for the player-supplied edition.
+async function cabinStore(action,file){
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open('sundrive.garage',1)
+  request.onupgradeneeded=()=>request.result.createObjectStore('vehicles')
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error)
+ })
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('vehicles',action==='get'?'readonly':'readwrite')
+   const store=tx.objectStore('vehicles')
+   const req=action==='save'?store.put(file,'x7'):action==='forget'?store.delete('x7'):store.get('x7')
+   tx.oncomplete=()=>resolve(req.result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ }finally{db.close()}
+}
+let cabinGeneration=0
+if(ownedCabin&&typeof indexedDB!=='undefined'){
+ const forget=document.createElement('button')
+ forget.textContent='Forget saved BMW'
+ forget.hidden=true
+ forget.style.cssText='font-size:12px;margin-top:6px;height:32px'
+ originalStatus.after(forget)
+ forget.onclick=async()=>{
+  cabinGeneration++
+  try{
+   await cabinStore('forget')
+   localDriver.source=null;forget.hidden=true
+   if(!localDriver.car)$('originalOpen').textContent=initialCabinButton
+   originalStatus.textContent='Saved copy removed. Reload to clear the current session.'
+  }catch{originalStatus.textContent='Could not remove saved copy. Clear site storage to remove it.'}
+ }
+ cabinStore('get').then(file=>{
+  if(!file||cabinGeneration||localDriver.busy||localDriver.source)return
+  localDriver.source=file
+  $('originalOpen').textContent='Drive'
+  originalStatus.textContent='Saved on this browser · Original interior · MPH'
+  forget.hidden=false
+ }).catch(()=>{})
+ localDriver.remember=file=>{
+  const generation=++cabinGeneration
+  cabinStore('save',file).then(()=>{
+   if(generation===cabinGeneration)forget.hidden=false
+  }).catch(()=>{originalStatus.textContent='Session only · Browser storage unavailable.'})
+ }
+}
 function localSelection(){
  const active=!!edition?.original
  clearTimeout(localDriver.idle)
@@ -22669,6 +22717,7 @@ async function loadCabin(file){
   let renderer
   try{renderer=api.create()}catch{throw Error('The X7 needs WebGL 2. Enable graphics acceleration to view its original interior.')}
   renderer.set(rig)
+  if(ownedCabin&&file&&file!==localDriver.source)localDriver.remember?.(file)
   Object.assign(localDriver,{rig,renderer,car:originalCar(rig),source:file})
   rig=null
   driveLocal(true)
