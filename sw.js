@@ -1,5 +1,5 @@
 // A network-first shell. Never cache authentication redirects or outside pages.
-const cacheName='sundrive-islands-v28-x7'
+const cacheName='sundrive-designer-v29'
 const root=new URL('./',self.location.href)
 const assets=['','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','favicon.ico','favicon.svg'].map(p=>new URL(p,root).href)
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
@@ -15,7 +15,7 @@ async function valid(r){
   const header=new Uint8Array(await r.clone().arrayBuffer()).subarray(0,4)
   return header[0]===83&&header[1]===70&&header[2]===88&&header[3]===49
  }
- if(r.url.endsWith('/coach/x7.sdc'))return (await r.clone().arrayBuffer()).byteLength>8000000
+ if(r.url.endsWith('.sdc')){const bytes=new Uint8Array(await r.clone().arrayBuffer());return bytes.length>100000&&bytes[0]===31&&bytes[1]===139}
  if(r.url.endsWith('/coach/driver.js'))return (r.headers.get('Content-Type')||'').includes('javascript')
  if(r.url.endsWith('.bin'))return (await r.clone().arrayBuffer()).byteLength>20000&&!(r.headers.get('Content-Type')||'').includes('html')
  if(!assets.slice(0,2).includes(r.url))return /image|json|manifest/.test(r.headers.get('Content-Type')||'')

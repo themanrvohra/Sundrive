@@ -37,7 +37,7 @@ const roadPack=(function(){
  }
 })()
 """
-assert index.count('await fetch(')==4
+assert index.count('await fetch(')==5
 index=index.replace('await fetch(','await roadPack(').replace('<script>','<script>'+shim+';\n',1)
 index=index.replace("if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})",'')
 for f in sorted(dist.rglob('*')):

@@ -21,7 +21,7 @@ async function check(){
  const btn=[...$('dispatch').querySelectorAll('button')].find(s=>s.textContent.startsWith('Free Roam'))
  if(btn)btn.click()
  if(process.env.PROBE){
-  const p=A.start(8,0,false,0)
+  const p=A.start(5,0,false,0)
   console.log("static",test.getDynamic())
   for(const u of [-2120,-1640,-485,0,1360,1800,2000,2220,2414,2610,2840,3200,3860,4500,5120,6220,6490,6820,7100]){
    let peaks=[]
@@ -74,7 +74,7 @@ async function check(){
    F.draw(p,false)
    cost+=performance.now()-time
    tris=E.size()-start
-   assert(tris>2500&&tris<(id===7||id===12||id===14?53000:23000),m.name+' unexpected triangle budget '+tris)
+   assert(tris>2500&&tris<65536,m.name+' unexpected triangle budget '+tris)
   }
   test.stage(p)
   assert(E.size()<1790000)

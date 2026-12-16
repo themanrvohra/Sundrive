@@ -5,29 +5,21 @@ const Aviation=(()=>{
  const clip=(n,a,b)=>min(b,max(a,n)),wrap=a=>atan2(sin(a),cos(a)),rad=PI/180
  // mass, area, span, length, static thrust, cruise, empty drag, fuel kg, burn kg/s, price
  const types=[
- ['Piperfin 4','Trainer',1070,16.4,11,8.5,3350,66,.032,128,.010,0],
- ['Swift 22','Sport piston',1490,13.7,11.7,8,4750,94,.022,225,.017,54000],
- ['Mistral','Turboprop',4570,25.8,16.4,14.5,14300,145,.021,1100,.101,160000],
- ['Kestrel Twin','Twin prop',6400,28.2,17.7,15.2,20900,158,.023,1500,.153,218000],
- ['Nova 4','Light jet',7320,30.7,15.4,16.3,32000,191,.020,2480,.22,360000],
- ['Meridian 7','Private jet',42100,119,31.4,33.5,157000,246,.019,16400,.76,3600000],
- ['Arrow 320','Narrow body',69000,123,35.8,37.6,238000,232,.019,17600,1.06,5800000],
- ['United 737 MAX 9','Boeing · Airliner',73500,127,35.9,42.11,256000,237,.020,18400,1.12,6400000],
- ['Cascade 77','Wide body',268000,427,65,73.8,904000,245,.019,96000,3.55,9800000],
- ['Horizon 35','Long haul',236000,443,64.7,66.8,768000,254,.018,93000,3.2,12000000],
- ['Regent 47','Jumbo',368000,541,68,75,1140000,246,.021,140000,5.3,16400000],
- ['Atlas 80','Double deck',522000,845,79.75,72.7,1260000,250,.019,186000,7.4,20100000],
- ['United 787-9','Boeing · Dreamliner',223000,377,60.1,62.8,640000,249,.017,82200,2.85,11700000],
- ['Coastal 20','Short haul',66200,122.6,35.8,37.57,220000,229,.02,16400,1.02,5520000],
- ['United DC-10-10','McDonnell Douglas · Trijet',174000,329.8,47.3,55.5,534000,242,.021,67000,2.78,8100000]
- ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<4,level:id===0?18:id===1?20:id===5?30:id>=6?25:20}))
+ ['Cessna 172','Single piston',1070,16.4,11,8.28,3350,66,.032,128,.010,0],
+ ['ATR 72-600','Twin turboprop',19300,61,27.05,27.166,56700,142,.024,4600,.209,218000],
+ ['Embraer ERJ-135','Regional jet',16600,51.2,20.04,26.33,62600,229,.023,5100,.39,790000],
+ ['F-15E Strike Eagle','Twin jet',21600,56.5,13.05,19.43,158000,315,.027,6100,1.37,3600000],
+ ['Air France A318-100','Airbus',61100,122.6,34.1,31.44,221000,229,.02,16400,1.02,5520000],
+ ['Delta A350-900','Airbus',236000,443,64.75,66.8,768000,254,.018,93000,3.2,12000000],
+ ['Airbus A380-800','Double deck',522000,845,79.75,72.72,1260000,250,.019,186000,7.4,20100000]
+ ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<2,level:[18,20,21,24,25,28,30][id]}))
  const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
   return (from?'27':'09')+['C',from?'L':'R',from?'R':'L','S'][id]
  }
  // Use the same strip at both fields. Shorter strips restrict heavy jets.
  function allowed(id,lane){
-  return runways[lane]&&runways[lane][1]>=[1,1,1,1,1,2400,2750,2750,3450,3450,4000,4200,3400,2750,3400][id]
+  return runways[lane]&&runways[lane][1]>=[1,1300,1700,2200,2450,3450,4200][id]
  }
  function runway(x,z){
   for(let i=0;i<2;i++)for(const [offset,length,width] of runways)if(abs(x-field(i))<length/2&&abs(z-Z-offset)<=width/2)return i
@@ -106,9 +98,9 @@ const Aviation=(()=>{
   s.elapsed+=dt
   // Engine-driven pumps move control surfaces continuously under load.
   const pressure=s.battery||s.spool>.21?1:0
-  const gearRate=dt*pressure/(m.id>=6?6.1:3.55)
+  const gearRate=dt*pressure/(m.id>=4?6.1:3.55)
   s.gearDown=clip(s.gearDown+clip(+s.gear-s.gearDown,-gearRate,gearRate),0,1)
-  const flapRate=dt*pressure/(m.id>=6?4.6:2.9)
+  const flapRate=dt*pressure/(m.id>=4?4.6:2.9)
   s.flapTravel+=clip(s.flaps-s.flapTravel,-flapRate,flapRate)
   s.fan=(s.fan+dt*(prop?168:354)*s.spool)%(PI*2)
   const gust=weather*(1.7*sin(s.elapsed*1.91)+1.1*sin(s.elapsed*3.9))

@@ -60,7 +60,7 @@ function createPowertrain(ac,out,noise,routes={},field=null){
  const tail=layer(pipe),bank=layer(intake),breath=layer(intake,true),rush=layer(hiss,true),whistle=layer(boostOut),gears=layer(boxOut)
  const tones=[layer(out),layer(out),layer(out),layer(out)]
  const waves=new Map()
- let car=-1,last=-1,gear=0,pedal=0,rpm=0,boost=0,cut=0,blip=0,previousRev=0,lastEvent=-2
+ let car=-1,lastBrake=0,last=-1,gear=0,pedal=0,rpm=0,boost=0,cut=0,blip=0,previousRev=0,lastEvent=-2
  function burst(time,hz,length,level,air=false,route=tailOut){
   const src=air?ac.createBufferSource():ac.createOscillator(),g=ac.createGain()
   if(air){
@@ -100,6 +100,11 @@ function createPowertrain(ac,out,noise,routes={},field=null){
   if(!active||!n){
    for(const voice of [tail,bank,breath,rush,whistle])target(voice.g,0,t,.014)
   }
+  if(key==='designer-scania'&&!fresh&&brake<.09&&lastBrake>.32){
+   burst(t,2100,.44,.182,true,boxOut)
+   burst(t+.078,680,.29,.107,true,boxOut)
+  }
+  lastBrake=brake
   const hybrid=n&&(/hybrid|phev/i.test(p[0])||key==='nsx')
   if(!active||n)for(let j=active&&hybrid?2:0;j<tones.length;j++)target(tones[j].g,0,t,.013)
   if(!active){last=-1;target(gears.g,0,t,.021);return}
@@ -130,7 +135,7 @@ function createPowertrain(ac,out,noise,routes={},field=null){
     field?.shot('contact',up?'shift':'select',boxOut,.094+.086*pedal,up?1.14+.18*pedal:1.06)
     burst(t,142,.14,.084+.09*pedal,false,boxOut);burst(t,920,.09,.091,true,boxOut)
    }
-   if((lift||shift&&ratio>gear)&&boost>.18){
+   if(key!=='designer-rtr'&&(lift||shift&&ratio>gear)&&boost>.18){
     burst(t,3400,.34,.158*boost,true,boostOut)
     field?.shot('contact','gate',boostOut,.172*boost,1.07+.18*boost)
     if(turbo>1)for(let j=1;j<=3;j++)burst(t+j*.058,2800-j*300,.08,.113*boost/j,true,boostOut)
@@ -146,12 +151,13 @@ function createPowertrain(ac,out,noise,routes={},field=null){
    rpm=fresh?wanted:smooth(rpm,wanted,wanted>rpm?17:12,dt)
    const norm=rpm/limit,flutter=1+(.003+.006*uneven)*(Math.sin(t*31)+.6*Math.sin(t*49))
    const cycle=rpm/120*flutter,limiter=norm>.989&&Math.sin(t*78)<0?.34:1
-   const level=(.089+.091*norm+.196*load)*(t<cut?.37:1)*limiter
+   const quiet=key==='designer-ghost'?.51:key==='designer-may'?.63:key==='designer-lin'?.81:1
+   const level=(.089+.091*norm+.196*load)*(t<cut?.37:1)*limiter*quiet
    target(tail.o.frequency,cycle,t,.017);target(bank.o.frequency,cycle*1.0017,t,.02)
    target(pipe.frequency,245+bright*norm*2200+load*510,t,.043)
    target(intake.frequency,res*(.68+norm*.91)+load*147,t,.04)
    target(tail.g,level*(exhaust?1.22:1),t,.014);target(bank.g,level*(.41+bright*.47),t,.026)
-   target(breath.g,.018+.054*norm+.091*load,t,.035)
+   target(breath.g,quiet*(.018+.054*norm+.091*load),t,.035)
    boost=smooth(boost,turbo*load*clamp((norm-.26)*1.6,0,1),load>boost?4.2:10,dt)
    field?.motor(key,p,rpm,load,speed,boost,t<cut||limiter<1)
    // A hybrid's electrical fundamental follows the axle and stays smooth
@@ -166,7 +172,7 @@ function createPowertrain(ac,out,noise,routes={},field=null){
    }
    const blower=key==='trackhawk'||key==='ftype'||/supercharg/i.test(p[0])
    target(whistle.o.frequency,blower?190+norm*1790:760+boost*1320+norm*235,t,.047)
-   target(whistle.g,blower?(.004+.019*load)*norm:.017*boost,t,.045);target(rush.g,.102*boost,t,.038)
+   target(whistle.g,blower?(.005+.025*load)*norm:quiet*.017*boost,t,.045);target(rush.g,quiet*.102*boost,t,.038)
    target(hiss.frequency,1000+boost*1600,t,.064)
   }
   pedal=gas;gear=ratio;last=t;previousRev=rev

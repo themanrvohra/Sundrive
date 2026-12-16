@@ -34,6 +34,16 @@ const Dispatch=(()=>{
  function valid(v){
   if(!v||v.format!==1||![0,1].includes(v.island)||v.island===1&&!v.unlocked||!Array.isArray(v.position)||v.position.length!==3||!v.position.every(Number.isFinite))throw Error('Invalid location')
   if(![v.cash,v.xp,v.car,v.earn,v.miles,v.stars].every(a=>Number.isFinite(a)&&a>=0)||!Number.isInteger(v.car)||v.car>19)throw Error('Invalid balance or car')
+  if(!v.fleet29&&Array.isArray(v.planes)&&v.planes.every(k=>Number.isInteger(k)&&k>=0&&k<15)){
+   const reassign=[0,0,1,1,2,3,4,4,5,5,6,6,5,4,5]
+   const converted={},owned=new Set()
+   for(const oldId of v.planes){
+    const id=reassign[oldId],q=v.planeFuel?.[oldId]
+    owned.add(id)
+    if(Number.isFinite(q)&&q>=0)converted[id]=max(converted[id]||0,min(A.types[id].tank,q))
+   }
+   v.planes=[...owned];v.fleet29=true;v.planeFuel=converted
+  }
   if(!Array.isArray(v.owned)||!v.owned.every(k=>Number.isInteger(k)&&k>=0&&k<20)||!Array.isArray(v.planes)||!v.planes.every(k=>A.types[k]))throw Error('Invalid fleet')
   if(typeof v.free!=='boolean'||typeof v.unlocked!=='boolean'||typeof v.trained!=='boolean'||v.planes.some(k=>!Number.isInteger(k)))throw Error('Invalid profile')
   if(v.leases)for(const [id,t] of Object.entries(v.leases)){
@@ -107,7 +117,7 @@ const Dispatch=(()=>{
   if(mods.includes('Suspension'))models[base].height*=.85
   loadVehicle(base);speed=0;clearDynamics();damageLast=0;doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
-  describeCar();$('launchInfo').hidden=base!==3;dirty=true
+  describeCar();$('launchInfo').hidden=base!==3&&!models[base].coldGas;dirty=true
   return true
  }
  function startMenu(){
@@ -119,7 +129,7 @@ const Dispatch=(()=>{
   overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia</div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
-  ${button('Fly United <span>737 &nbsp; / &nbsp; 787 &nbsp; / &nbsp; DC-10</span>',departures,'flightQuick')}
+  ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
   ${button('New Career <span>$15,000</span>',()=>{page='starter';render()})}
   ${button('Continue Career <span>'+(save?'Lv '+T.level(save):'No save')+'</span>',()=>begin(save),'',!save)}</div>
   ${button('Import career',importSave)} </div><div class="caption"><small>FERRARI F40 &nbsp; / &nbsp; PACIFICA</small>BAY BRIDGE &nbsp; · &nbsp; SUNSET</div>`
@@ -128,7 +138,7 @@ const Dispatch=(()=>{
   const coast=read(true)?.island||0
   const route=T.code(coast)+' &nbsp;→&nbsp; '+T.code(1-coast)
   choices=[];page='departures';overlay.className='front departures'
-  const ids=[7,12,14]
+  const ids=[5,4,6,2,1,0,3]
   let active=0
   function preview(i){
    active=i
@@ -136,19 +146,17 @@ const Dispatch=(()=>{
    overlay.dataset.preview=ids[i]
    const tag=overlay.querySelector('.planePreview')
    tag.setAttribute('aria-label',plane.name+' · '+plane.span.toFixed(1)+' m span · Preview next aircraft')
-   tag.querySelector('strong').textContent=plane.name.slice(7)
+   tag.querySelector('strong').textContent=plane.name
    tag.querySelector('small').textContent=plane.span.toFixed(1)+' m span'
    for(const [index,option] of [...overlay.querySelectorAll('.menu button')].entries())
     option.classList.toggle('sunButton',index===i)
   }
   overlay.innerHTML=`<div class="intro">
    <div class="islands"><svg viewBox="0 0 48 48"><path fill="currentColor" d="M21 19V6q3-10 6 0v13l19 11v4l-19-5v11l6 4v3l-9-2-9 2v-3l6-4V29L2 34v-4Z"/></svg>${route} &nbsp; / &nbsp; 5.0 MI</div>
-   <h1>UNITED<i>SELECT AIRCRAFT</i></h1>
-   <div class="menu">${button('737 MAX 9 <span>Boeing</span>',()=>quickJet(7),'sunButton')}
-   ${button('787-9 <span>Dreamliner</span>',()=>quickJet(12),'dreamliner')}
-   ${button('DC-10-10 <span>McDonnell Douglas</span>',()=>quickJet(14),'trijet')}</div>
+   <h1>FLIGHT<i>SELECT AIRCRAFT</i></h1>
+   <div class="menu">${ids.map(id=>button(A.types[id].name+' <span>'+['Piston','Turboprop','Regional','Twin jet','Airbus','Widebody','Four jets'][id]+'</span>',()=>quickJet(id))).join('')}</div>
    ${button('Back to SunDrive',startMenu)}
-   </div>${button('<strong></strong><small></small><span aria-hidden="true">›</span>',()=>preview((active+1)%3),'planePreview')}<div class="caption"><small>FREE FLIGHT &nbsp; / &nbsp; RUNWAY ${A.runwayName(0,coast)}</small>${coast?'AURELIA':'PACIFICA'} &nbsp; · &nbsp; DEPARTURES</div>`
+   </div>${button('<strong></strong><small></small><span aria-hidden="true">›</span>',()=>preview((active+1)%ids.length),'planePreview')}<div class="caption"><small>FREE FLIGHT &nbsp; / &nbsp; RUNWAY ${A.runwayName(0,coast)}</small>${coast?'AURELIA':'PACIFICA'} &nbsp; · &nbsp; DEPARTURES</div>`
   const cycle=overlay.querySelector('.planePreview')
   cycle.setAttribute('title','Preview next aircraft')
   for(const [i,b] of [...overlay.querySelectorAll('.menu button')].entries()){
@@ -666,7 +674,7 @@ const Dispatch=(()=>{
  const gates=[18,20,25,25,30,20,20,20,25,20]
  let lane=0,longTaxi=true,airway=0
  function loadPlan(m){
-  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,172,516,774,516,1118,14620,15500,28400,28500,41400,52600,27100,14800,21672][m.id]):0
+  const payload=contract===2?round(m.mass*.055):[3,4,9].includes(contract)?min(round(m.mass*.051),[172,6192,3182,86,11180,27950,50568][m.id]):0
   const label=contract===2?payload+' kg cargo':payload?max(1,floor(payload/86))+' passengers':contract===8?'Ferry flight · empty cabin':'Pilot only'
   return {payload,label}
  }
@@ -798,7 +806,7 @@ const Dispatch=(()=>{
   if(near(here())>60||abs(speed)>1||s.job||s.rental||trial||race||!floorLevel(A.types[id].level)||!s.free&&!s.planes.includes(id))return
   if(!A.allowed(id,lane)||!floorLevel(gates[contract]))return flash('Check runway and license')
   if(!s.trained&&!s.free&&contract!==0)return flash('Complete flight training first')
-  if(contract===4&&id!==5&&id!==4)return flash('Choose a private jet')
+  if(contract===4&&id!==2)return flash('Choose the ERJ-135')
   if([2,3].includes(contract)&&id<2)return flash('Select a turbine aircraft')
   const cost=s.hangars.includes(s.island)?0:(A.types[id].tank-(s.planeFuel[id]??A.types[id].tank))*.68
   if(!T.spend(s,cost))return flash('Cannot refuel · '+money(cost))
@@ -935,7 +943,7 @@ const Dispatch=(()=>{
    face([u,v,d],[u+3,v-3,d+.053],[u+r+3,v-3,d+.053],[u+r,v,d],0x626e78)
    face([u+r,v,d],[u+r+3,v-3,d+.053],[u+r+3,v+t-3,d+.053],[u+r,v+t,d],0x151c24)
   }
-  const lit=p.battery&&p.lights,c=p.id<4?0x303945:0x32393f
+  const lit=p.battery&&p.lights,c=p.id<2?0x303945:0x32393f
   for(const s of [-1,1]){
    face([377*s,-178,1],[523*s,-720,.63],[634*s,-720,.62],[420*s,-155,.92],0x18202c)
    face([383*s,-180,1],[531*s,-720,.66],[555*s,-720,.63],[395*s,-180,.94],lit?0x4a5358:0x303642)
@@ -1008,7 +1016,7 @@ const Dispatch=(()=>{
   const p=plane,m=Aviation.types[p.id],L=m.length
   let a=p.yaw,d=L*1.18+6,up=.38*L+3.5,tilt=.187-p.pitch*.58
   if(p.camera===0){d=-L*.29;up=L*.19;tilt=-p.pitch+.143}
-  const R=L*(p.id===10?.056:p.id<2?.087:.062),ax=sin(a),az=cos(a)
+  const R=L*(p.id===0?.087:.062),ax=sin(a),az=cos(a)
   let X=x-ax*d,V=z-az*d,Y=p.y+up
   // Body-fixed cameras follow the same local axes as the wing and fuselage.
   function mount(right,height,fore,bearing,dip){
@@ -1018,7 +1026,7 @@ const Dispatch=(()=>{
    a+=bearing;tilt=dip-p.pitch*cos(bearing)+p.roll*sin(bearing)
   }
   if(p.camera===2)mount(R*1.024,R*(p.id===0?.31:.29),L*.12,2.13,p.id===0?-.032:.25)
-  if(p.camera===3)mount(m.span*.515,R*1.63,-L*(p.id>3?.34:.2),-1.055,.17)
+  if(p.camera===3)mount(m.span*.515,R*1.63,-L*(p.id>=3?.34:.2),-1.055,.17)
   if(p.camera===4)mount(0,0,L*.531,0,.035)
   if(p.camera===5)mount(R*2.89,-R*.978,-.266*L,-.384,.237)
   if(p.camera===6){

@@ -1,14 +1,14 @@
 # Sundrive • Coast to Coast
 
-Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 builds from 35 makes and the separate BMW X7 M60i entry. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
+Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
 ![F40 at Bay Bridge, captured from the game](src/pacifica.webp)
 
-[Version 28 and verification](docs/Coast-28.md) · [Pilot and career guide](docs/Islands.md) · [Raceway and golf](docs/Meridian.md) · [Car credits](docs/Real-Cars.md) · [Vehicle dynamics](docs/Dynamics.md) · [Audio](docs/Sound.md) · [Aircraft](docs/Aircraft.md) · [Landscape](docs/Landscape.md)
+[Version 29 and Designer credits](docs/Designer.md) · [Pilot and career guide](docs/Islands.md) · [Raceway and golf](docs/Meridian.md) · [Car credits](docs/Real-Cars.md) · [Vehicle dynamics](docs/Dynamics.md) · [Audio](docs/Sound.md) · [Aircraft](docs/Aircraft.md) · [Landscape](docs/Landscape.md)
 
-Select **Fly United** to line up in a 737 MAX 9, 787-9 or DC-10-10. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
+Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
-Choose **Free Roam → Esc or Pause → Garage → BMW X7 M60i → Drive**. The game loads the original cabin automatically. WebGL 2 is required. Press C to change views.
+Choose **Free Roam → Esc or Pause → Garage → Designer** to choose an imported car. Try **Driver view** and drag to see the cabin. WebGL 2 is required. Press C to change views.
 
 Use `bash build.sh` to assemble the hosted edition. Serve the entire `dist` folder, including its vehicle, aircraft, audio and coach directories. To play from disk, run `python3 tools/offline.py /path/to/empty-folder`, then open `SunDrive.html` in that folder. Keep all the folders beside the HTML. The on-demand loader avoids expanding the entire collection on startup.
 

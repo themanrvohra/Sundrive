@@ -25,13 +25,15 @@ for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet
 data=data.replace('/*local-controls*/',Path('src/x7.js').read_text())
 data=data.replace('@audio-credits.html',Path('src/audio-credits.html').read_text())
 data=data.replace('@transport.css',Path('src/transport.css').read_text())
-for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp','src/jet12.webp','src/jet14.webp']:
+for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/designer.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp',*[f'src/fleet{i}.webp' for i in (0,1,2,3,4,6)]]:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 assert Path('dist/coach/x7.sdc').is_file(), 'Missing BMW X7 game asset'
 Path('dist/index.html').write_text(data)
 import json,os
 if os.environ.get('STANDALONE'):
- for token,name in [('sdc-data','x7.sdc'),('sdc-driver','driver.js')]:
+ cars={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/coach').glob('*.sdc')}
+ data=data.replace('/*sdc-data*/{}',json.dumps(cars))
+ for token,name in [('sdc-driver','driver.js')]:
   if not Path('dist/coach',name).is_file():continue
   data=data.replace('/*'+token+"*/''",json.dumps(base64.b64encode(Path('dist/coach',name).read_bytes()).decode()))
  air={p.stem:base64.b64encode(p.read_bytes()).decode() for p in Path('dist/aircraft').glob('*.bin')}

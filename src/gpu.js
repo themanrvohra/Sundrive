@@ -30,7 +30,14 @@ void main(){
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
  vec3 localPosition=position;
  if(mode==1&&rigidShell.z>.5){
-  P.y=max(.033,P.y+dot(P.xz,rigidShell.xy))+bodyFrame.y+dot(P.xz,bodyFrame.xz-rigidShell.xy);
+  // Orthogonal chassis rotation about the roll centre. Vertical
+  // displacement alone shears the doors and pillars when cornering.
+  vec2 c=inversesqrt(1.+rigidShell.xy*rigidShell.xy),s=c*rigidShell.xy;
+  mat2 bank=mat2(c.x,s.x,-s.x,c.x),dive=mat2(c.y,-s.y,s.y,c.y);
+  P.y-=.39;
+  P.xy=bank*P.xy;P.yz=dive*P.yz;
+  P.y+=.39+bodyFrame.y+dot(P.xz,bodyFrame.xz-rigidShell.xy);
+  if((mat&4096)!=0){T.xy=bank*T.xy;T.yz=dive*T.yz;}
  }
  if(mode==1){localPosition=turn(P);if((mat&4096)!=0)T=turn(T);}
  if(mode==1||mode==4)P=car+localPosition;
@@ -540,10 +547,16 @@ vec3 room(vec3 c,vec3 d,int id){
  vec2 ends=(step(vec2(0),dir)-xy)/(dir+1.e-7);
  float t=min(1.,min(ends.x,ends.y));
  vec2 wall=clamp(xy+t*dir,0.,1.);
- int key=(int(.1*(side?P.x:P.z))*33+int(floor(g.x))*13+int(floor(g.y))*7+id*17)&255;
- int layer=roomFirst+((key^(key>>3))&3);
+ uint seed=uint(int(floor(g.x)))*0x9e3779b9u ^ uint(int(floor(g.y)))*0x85ebca6bu ^ uint(id)*0x27d4eb2du;
+ seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;seed*=0x846ca68bu;seed^=seed>>16;
+ int key=int(seed&65535u);
+ bool airport=T.x>=128.,business=airport||id==6||id==10||id==13;
+ int variant=airport?12+(key&7):business?8+(key&3):(key&7);
+ int grid=airport?3:2,tile=airport?variant-12:variant&3;
+ int layer=roomFirst+min(3,variant/4);
+ vec2 st=(vec2(float(tile%grid),float(tile/grid))+wall*.91+.045)/float(grid);
  float dist=distance(P,eye);
- vec3 interior=textureLod(maps,vec3(wall*.998,float(layer)),clamp(log2(dist*.13),0.,8.)).rgb;
+ vec3 interior=textureLod(maps,vec3(st,float(layer)),clamp(log2(dist*.13/float(grid)),0.,airport?3.:4.)).rgb;
  if(t<.999){
   if(wall.y<.001){
    vec2 offset=(wall-vec2(.53))*vec2(1.42,0.)+vec2(0,t-.53);
@@ -551,14 +564,20 @@ vec3 room(vec3 c,vec3 d,int id){
   }else if(wall.y>.999)interior=vec3(.34,.247,.2)*(.8+.2*t);
   else interior=(wall.x<.4?vec3(.49,.396,.325):vec3(.71,.58,.47))*(.61+.32*t+.1*wall.y);
  }
- if(key%5==0&&xy.y<.24+.085*float(key%7)){
+ if(business&&t<.999){
+  float panel=1.-smoothstep(.022,.053,abs(t-.54));
+  interior=wall.y<.001?mix(vec3(.58,.62,.65),vec3(1.3,1.31,1.25),panel):wall.y>.999?vec3(.37,.4,.43):vec3(.36,.42,.5)*(.65+.45*t);
+ }
+ if(!airport&&key%5==0&&xy.y<.24+.085*float(key%7)){
   float slat=fract(xy.y*24.);
   if(slat>.13)interior=mix(interior,vec3(.63,.575,.51)*(.54+.58*slat),.91);
  }
- if(key%7==2&&abs(.5-xy.x)>.337)interior=vec3(.675,.53,.41)*(.58+.73*abs(fract(xy.x*36.)-.5));
+ if(!business&&key%7==2&&abs(.5-xy.x)>.337)interior=vec3(.675,.53,.41)*(.58+.73*abs(fract(xy.x*36.)-.5));
  if(abs(xy.x-.5)<.009||abs(xy.y-.218)<.009)interior=vec3(.075,.094,.122);
- float warm=(key*71%29)<10?1.15:.44;
- if(climate>=5)warm=key%3==0?.29:1.39;
+ float power=float((seed>>16)&255u)/255.,temp=float(seed>>24)/255.;
+ float warm=airport?.83+.38*power:(.39+.74*power);
+ if(climate>=5&&!airport)warm=power<(business?.67:.43)?.12+.35*power:.67+.76*power;
+ interior*=business?vec3(.89+.12*temp,.98,1.05-.1*temp):vec3(1.,.93+.07*temp,.77+.25*temp);
  return mix(interior*warm,c,.19+.42*(1.-h)*(1.-h)+.18*sat(dist*.006));
 }
 vec3 cityLight(vec3 c){
@@ -709,7 +728,7 @@ vec3 renderSurface(float sunlit){
    vec3 local=vec3(dot(P.xz-car.xz,right),P.y-bodyFrame.y,dot(P.xz-car.xz,heading));
    local.y-=dot(local.xz,bodyFrame.xz);
    vec3 axis=vec3(dot(n.xz,right),n.y,dot(n.xz,heading));
-   n=normalize(n-vec3(bodyFrame.x*right.x+bodyFrame.z*heading.x,0.,bodyFrame.x*right.y+bodyFrame.z*heading.y)*n.y);
+   n=normalize(n-vec3(groundSlope.x,0.,groundSlope.y)*n.y);
    if(wet==1&&low!=1&&n.y>-.15&&distance(P,eye)<12.)n=coatNormal(n,local,axis,distance(P,eye));
   }
   vec3 r=reflect(d,n);

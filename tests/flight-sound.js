@@ -34,7 +34,10 @@ async function check(m){
   if(field){
    if(params&&t<5.35)field.flight(p,m,params,0)
    else field.clear()
-   if(j===170)assert(field.active()>0,m.name+' recorded layer absent')
+   // The new jet exterior is synthesized. Only the cockpit and
+   // environmental effects need a recorded loop in flight.
+   if(j===90)assert(field.active()>0,m.name+' cabin layer absent')
+   if(j===170&&!m.prop)assert.equal(field.active(),0,m.name+' leaked cockpit sound outside')
   }
   if(j===200)assert(params.doppler>1)
   if(j===280)assert(params.doppler<1)

@@ -169,12 +169,12 @@ function animateTraffic(dt){
 // Both resolutions use the same phase and joints, including for shadows.
 const sidewalkClips=[
  // offset, frame count, distance per stride (metres)
- [0,10,0], [10,15,1.306], [25,13,1.47], [38,22,1.998], [60,10,2.24], [70,16,1.296]
+ [0,10,0], [10,24,1.27], [34,24,1.43], [58,22,1.998], [80,10,2.24], [90,24,1.27]
 ]
 const townRig=streetClips.map(raw=>{
  const src=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer
  const stride=12*56+16*3
- const frames=new Int16Array(src,0,86*stride)
+ const frames=new Int16Array(src,0,114*stride)
  let pos=frames.byteLength
  const lod=[0,1].map(()=>{
   const [n,count]=new Uint16Array(src,pos,2)
@@ -234,11 +234,11 @@ function fabricTone(rgb){
  return ramp
 }
 function stepRig(b,close,style,hair,progress,motion,crossing){
- const seed=floor(b.phase*59),rig=townRig[floor(b.phase*11)%2]
+ const seed=floor(b.phase*59),rig=townRig[abs(floor(b.phase*11))%2]
  const carry=!rain&&!b.jog&&!crossing&&seed%5===0
- const clip=b.jog?(b.rate>=2.9?4:3):rain||carry?5:crossing||b.rate>1.51?2:1
- const phase=(progress/(sidewalkClips[clip][2]*b.size)+b.phase*.19)%1
- const breath=(clock*(.29+.011*(seed%8))+b.phase)%1
+ const clip=b.jog?(b.rate>=2.9?4:3):rain||carry?5:crossing?3:b.rate>1.44?2:1
+ const phase=(progress/(sidewalkClips[clip][2]*b.size)+abs(b.phase)*.19)%1
+ const breath=(clock*(.26+.012*(seed%8))+abs(b.phase))%1
  const {p,faces,mat}=poseWalker(rig,close,clip,phase,breath,motion,.91+(seed%13)*.017)
  const colors=[b.shirt,b.pants,b.skin,hair,style%2?0xe4ded4:0x232029,0x211812,0x1a202e,0x7a92ab,0xb7aba0,shadeColor(b.shirt,style%2?.63:1.13)].map(fabricTone)
  for(let i=0,h=0;i<mat.length;i++,h+=3){
@@ -261,11 +261,11 @@ function curbDistance(t,length,ramp){
 }
 function pedestrian(b){
  const timer=(clock*b.rate+b.phase)%118,segment=timer%59,returning=timer>=59
- const ramp=.67*b.rate
+ const ramp=(.61+.15*sin(b.phase))*b.rate
  let progress=curbDistance(segment,56,ramp)
  let motion=curbVelocity(clamp(min(segment,56-segment)/ramp,0,1))
  let t=(returning?-1:1)*(progress-28)
- const turn=curbVelocity(clamp((segment-56.58)/1.84,0,1))
+ let turn=curbVelocity(clamp((segment-56.58)/1.84,0,1))
  let a=(b.h?PI/2:0)+PI*(returning?1+turn:turn)
  // Keep right when passing. Stay on the concrete apron around shops.
  const lane=(b.h?-1:1)*(returning?-1:1)*(.34+.09*sin(b.phase*5))*motion
@@ -280,7 +280,8 @@ function pedestrian(b){
   motion=curbVelocity(clamp(min(dt,duration-dt)/.49,0,1))
   t=sign*(progress-11.9)
   X=b.X+(b.h?b.s*29.98:t);Z=b.Z+(b.h?t:b.s*29.98)
-  a=(b.h?0:PI/2)+(sign>0?0:PI)+curbVelocity(clamp((elapsed-21)/1.7,0,1))*PI
+  turn=curbVelocity(clamp((elapsed-20.6-(b.phase%1)*.8)/1.69,0,1))
+  a=(b.h?0:PI/2)+(sign>0?0:PI)+turn*PI
  }
  if((X-x)**2+(Z-z)**2>(superUltra?185:ultra?150:102)**2||!b.outer&&Z<1027&&(abs(X)>512||abs(Z)>1026||Z< -597||Z>177&&Z<510))return
  let distance=hypot(X-x,Z-z),near=distance<(low?20:ultra?70:49),close=distance<(low?13:ultra?38:28)
@@ -288,7 +289,10 @@ function pedestrian(b){
  if(!crossing){if(b.h)Z+=shift;else X+=shift}
  let q=progress*4.47,bob=.02*sin(2*q)*motion,k=b.size
  let first=E.size(),style=floor(b.phase*23)%4,hair=[0x201a1a,0x5a3426,0x18141a,0x835530][floor(b.phase*7)%4]
- let gait=stepRig(b,close,style,hair,progress,motion,crossing)
+ // A pair of short steps turns the body as the walker changes direction.
+ // Fade to standing at either end of the pivot.
+ const stepping=sin(PI*turn)
+ const gait=stepRig(b,close,style,hair,progress+.92*turn*b.size,max(motion,.41*stepping),crossing&&stepping<.001)
  gait.canopy=null
  if(rain&&!b.jog){
   // Walk_Carry keeps the right wrist near the chest. The canopy follows
@@ -330,6 +334,7 @@ function actors(A=0,B=1){
  }
  const variant=(b)=>((b.x-x)**2+(b.z-z)**2<(low?32:superUltra?196:ultra?145:86)**2)?0:16
  if(traffic){
+  if(!streetPending&&typeof window!=='undefined'&&typeof Dispatch!=='undefined'&&Dispatch.state&&!paused)closeTraffic()
   for(let b of parkedCars)if(visible(b.x,b.z,low?116:ultra?322:230))showTraffic(b,variant(b),true)
   for(let b of movers)if(!b.offShift&&visible(b.x,b.z,low?155:ultra?433:310))showTraffic(b,variant(b),false)
  }
@@ -549,36 +554,43 @@ function cityNightDetails(){
   })
  }
 }
-// Tire geometry is local to an axle. A five-spoke rim repeats every 72 degrees.
-// Sharing phase samples avoids regenerating every spoke on the JS thread.
+// The garage's wheel families in a lower triangle budget. The moving
+// metalwork rotates continuously, with independent travel for each hub.
 const rollingRims=[]
 function trafficHardware(){
- for(let detail of [true,false]){
-  let frames=[]
-  for(let j=0;j<(detail?32:8);j++){
-   const start=E.size(),n=detail?24:12,phase=tau*j/(5*(detail?32:8))
-   const at=(a,u,r)=>[u,.345+r*sin(a),r*cos(a)]
+ for(const [spokes,edge,tint,split,wide] of [
+   [5,.257,0xc1c3c2,true,false],[10,.244,0xd1ceca,false,false],
+   [6,.194,0x70727b,false,true],[7,.239,0x5d626e,false,true],
+   [8,.206,0xb3b1a9,false,false],[6,.25,0xa6a8ad,true,false]
+ ]){
+  const set=[]
+  for(const detail of [true,false]){
+   const start=E.size(),n=detail?24:12
+   const at=(a,u,r)=>[u,.338+r*sin(a),r*cos(a)]
    for(let k=0;k<n;k++){
-    let a=tau*k/n,b=tau*(k+1)/n
-    quad(at(a,.109,.338),at(b,.109,.338),at(b,-.122,.338),at(a,-.122,.338),0x16171c)
-    tri(at(a,.115,.338),at(b,.115,.338),at(a,.115,0),0x171920)
-    tri(at(a,.119,.23),at(b,.119,.23),at(a,.119,0),0x30313a)
+    const a=tau*k/n,b=tau*(k+1)/n
+    const band=(u,v,r,t,col)=>quad(at(a,u,r),at(b,u,r),at(b,v,t),at(a,v,t),col)
+    band(.094,-.111,.338,.338,0x191a1f)
+    tri(at(a,.108,.334),at(b,.108,.334),at(a,.108,0),0x15171b)
     if(detail){
-     quad(at(a,.12,.234),at(b,.12,.234),at(b,.12,.218),at(a,.12,.218),0xb8bdc2)
-     tri(at(a,.132,.055),at(b,.132,.055),at(a,.132,0),0x666877)
-     tri(at(a,-.122,.338),at(b,-.122,.338),at(a,-.122,0),0x121315)
+     band(.094,.108,.338,.316,0x202226)
+     band(.118,.121,edge,edge-.014,tint)
+     band(.112,.112,edge-.032,.082,0x424248)
+     tri(at(a,.133,.054),at(b,.133,.054),at(a,.133,0),0x71737a)
+     tri(at(a,-.113,.338),at(b,-.113,.338),at(a,-.113,0),0x121315)
     }
    }
-   for(let k=0;k<5;k++){
-    let a=phase+tau*k/5
-    quad(at(a-.35,.128,.031),at(a+.43,.128,.031),at(a+.29,.125,.226),at(a+.042,.125,.226),0xe1e2de)
-    if(detail)quad(at(a-.36,.127,.046),at(a+.042,.125,.226),at(a-.039,.125,.226),at(a-.51,.127,.046),0x878b98)
+   for(let k=0;k<spokes;k++){
+    const a=tau*k/spokes,w=wide?.24:.087
+    quad(at(a-.24,.127,.03),at(a+.27,.127,.03),at(a+w+.1,.122,edge),at(a-w+.1,.122,edge),tint)
+    if(detail&&split)quad(at(a-.26,.128,.058),at(a-.14,.128,.058),at(a-.22,.123,edge),at(a-.33,.123,edge),0x929396)
    }
-   frames.push([start,E.size()])
+   set.push([start,E.size()])
   }
-  rollingRims.push(frames)
+  rollingRims.push(set)
  }
 }
+
 function rollTraffic(b,prevX,prevZ,prevA,dt){
  let dx=b.x-prevX,dz=b.z-prevZ,d=hypot(dx,dz)
  if(d>10||!Number.isFinite(d)){b.turn=0;return}
@@ -597,41 +609,49 @@ function trafficWheel(b,i){
  let k=i%2?1:-1,t=b.turn||0
  return i<2?0:clamp(Math.atan2(t*(b.donor?.wb||2.886),1-k*(b.donor?.hub||.864)*t),-.64,.64)
 }
-// One immutable pair of templates per donor. Their paint, brake lamps and
-// turn indicators are bound per instance, never duplicated per paint choice.
+// Every id refers to a regular selectable garage car. The first two
+// levels are resident. Stream the close-up shells after leaving the menu.
+let streetPending=false,streetBytes
 function bakeRoadFleet(){
+ streetBytes=new Uint8Array(E.memory.buffer,E.streetSlot(),160000)
  for(const [id,lods] of Object.entries(npcBodies)){
   const donor=collection.find(c=>c.id===id)
   const {radius,wb,hub,len}=donor.spec
-  const ranges=[]
-  for(const [lod,pack] of lods.entries()){
-   const bytes=Uint8Array.from(atob(pack),c=>c.charCodeAt(0)),dv=new DataView(bytes.buffer)
-   const n=dv.getUint16(0,true),f=dv.getUint16(2,true),first=E.size(),verts=[]
-   for(let v=0;v<n;v++){
-    const p=4+6*v,q=4+6*n+3*v
-    verts.push([dv.getInt16(p,true)/4000,dv.getInt16(p+2,true)/4000,dv.getInt16(p+4,true)/4000,
-     dv.getInt8(q)/126,dv.getInt8(q+1)/126,dv.getInt8(q+2)/126])
-   }
-   for(let j=0;j<f;j++){
-    const o=4+9*n+6*j,m=bytes[4+9*n+6*f+j]
-    let a=verts[dv.getUint16(o,true)],b=verts[dv.getUint16(o+2,true)],c=verts[dv.getUint16(o+4,true)]
-    const mat=m===0?paintMat|solid:m===1?tintMat|solid:m<10?paintMat|plastic:32768|65536|m-10
-    const tint=[0xffffff,0x223546,0x1b1d24,0xa9afb8,0x8d1621,0x7a828f][m]??0x181a21
-    E.tri(a[0],a[1],a[2],a[3],a[4],b[0],b[1],b[2],b[3],b[4],c[0],c[1],c[2],c[3],c[4],tint,mat,a[5],b[5],c[5])
-   }
-   ranges.push([first,E.size()])
-  }
-  fleet.push({id,ranges,radius,wb,hub,len})
+  const ranges=lods.map(pack=>Uint8Array.from(atob(pack),c=>c.charCodeAt(0)))
+  const rim=/^(raptor|bronco|defender|f150)$/.test(id)?2:/^(model3|cyber|taycan)$/.test(id)?3:
+   /^(beetle|sprinter|volvo|micra)$/.test(id)?4:/^(r34|gtr|grsupra|mx5|camaro|mustang)$/.test(id)?5:
+   /^(a8|m5|sclass|ghost|escalade|navigator|cx5|xc90|tucson|jetta|focus)$/.test(id)?1:0
+  fleet.push({id,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
  }
 }
+async function closeTraffic(){
+ if(streetPending||!traffic||typeof collectionFiles==='undefined'||typeof DecompressionStream==='undefined')return
+ streetPending=true
+ try{
+  const src=collectionFiles.streets
+  const stream=src?new Blob([Uint8Array.from(atob(src),c=>c.charCodeAt(0))]).stream():(await fetch('vehicles/streets.bin')).body
+  const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const view=new DataView(data)
+  if(view.getUint32(0,false)!==0x53545231)throw Error('Street car header')
+  let at=4
+  const list=fleet.map(()=>{
+   const n=view.getUint32(at,true);at+=4
+   if(n<4||n>streetBytes.length||n!==4+9*view.getUint16(at,true)+7*view.getUint16(at+2,true))throw Error('Street car mesh')
+   const model=new Uint8Array(data,at,n);at+=n;return model
+  })
+  if(at!==data.byteLength)throw Error('Street car package')
+  fleet.forEach((car,j)=>car.fine=list[j])
+ }catch{ /* The same donor and wheel rig remain available offline. */ }
+}
 const streetMix=[
- [0,1,2,3,4,5,6,7,7,0,5,2,4,13], // core
- [2,3,6,7,8,2,1,3,5,6,0,2],      // residential
- [10,4,11,1,12,8,10,4,1,11],     // estates
- [3,8,9,5,6,9,8,2,9,14,13,2],   // country roads
- [5,4,2,3,5,7,5,1,2,3,4],        // terminal
- [11,12,13,14,0,1]                // circuits
+ [0,1,2,3,4,5,6,7,7,0,5,2,4,13,15,15,16,17,19,21,22,24,25,31,35,35,27],
+ [2,3,6,7,8,2,1,3,5,6,0,2,15,17,18,21,23,26,27,28,29,30,31,35],
+ [10,4,11,1,12,8,10,4,1,11,16,19,20,21,22,23,28,32,33,34],
+ [3,8,9,5,6,9,8,2,9,14,13,2,17,18,26,27,29,30,30,35],
+ [5,4,2,3,5,7,5,1,2,3,4,15,19,21,23,28,31],
+ [11,12,13,14,0,1,16,22,24,25,32,33,34]
 ]
+
 function streetVehicle(b,parked){
  if(b.donor)return b.donor
  const X=b.x,Z=b.z,seed=b.modelSeed??(parked?Math.round(241*X+17*Z):b.p!=null?Math.round(b.p*53)+17*b.color:b.color)
@@ -648,21 +668,23 @@ function showTraffic(b,far,parked){
  const tint=b.rivalPaint??(parked?b.c:carColors[b.color%8])??0xcbcbd3
  const tick=b.indicator&&clock%.72<.36?b.indicator:0
  const dir=+!!(climate>=2||rain||interiorZone(X,Z))
- const [begin,end]=car.ranges[close?0:1]
- if(E.size()+end-begin+1300>1765000)return
+ const fine=car.fine&&close&&range<(low?11:ultra?37:24)**2&&E.size()<1664000
+ const packet=fine?car.fine:car.ranges[close?0:1]
+ const count=packet[2]+packet[3]*256
+ if(E.size()+count+1400>1765000)return
  const bob=parked?0:clamp((b.v||0)*.00046,0,.012)*sin((X+Z)*.37)
- E.motorBody(begin,end,X,Z,A,B,tint,+!!b.braking,tick,dir,bob)
- const frames=rollingRims[close?0:1]
+ streetBytes.set(packet)
+ E.motorBody(packet.length,X,Z,A,B,tint,+!!b.braking,tick,dir,bob)
+ const rim=rollingRims[car.rim][close?0:1]
  const scale=car.radius/.338
  for(let i=0;i<4;i++){
   const k=i%2?1:-1,u=k*car.hub,v=(i<2?-1:1)*car.wb*.5
   const yaw=a+trafficWheel(b,i),spin=(b.rolls?.[i]||0)/scale
-  const phase=(round(-k*spin*5*frames.length/tau)%frames.length+frames.length)%frames.length
-  E.instance(...frames[phase],X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale)
+  E.rimBody(...rim,X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale,scale,-k*sin(spin),cos(spin))
  }
  if(!parked&&close&&range<32*32){
   // Driver silhouette under the donor's roofline.
-  const start=E.size(),headY=car.id==='sprinter'?1.68:car.radius+.81+(car.id==='f488'||car.id==='nine11'?-.22:0)
+  const start=E.size(),headY=car.id==='sprinter'?1.68:car.roof-.263
   const u=-.37
   oval(u,headY-.27,.02,.193,.229,.144,0x222934,6,4)
   oval(u,headY,.058,.096,.129,.105,0x895c4a,8,5)

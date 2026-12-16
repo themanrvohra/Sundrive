@@ -1,32 +1,48 @@
-// Original cabin, converted from KOElkast1007's BMW X7 M60i.
-const initialCabinLabel='Free Roam · 523 hp · V8 · AWD · 8.8 MB'
-const initialCabinButton='Drive'
-const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},busy:false,idle:null}
+const designerBases=models.map(m=>({...m}))
+// Designer collection. Base indices select physics and audio buses only.
+// Dimensions and wheelbase come from the four (or six) real wheel hubs.
+const designerList=[
+ ['x7','BMW','X7 M60i',1,2570,390,69.4,.40,['Twin-turbo V8',8,650,6800,342,.63,.73,1,.39]],
+ ['tesla','Tesla','Roadster',3,1950,1060,112,.42,['Cold-gas EV',0,76,11.8,2.55,.71,.22]],
+ ['lucid','Lucid','Air Sapphire',7,2420,920,92,.38,['Tri-motor EV',0,49,8.6,1.85,.37,.305]],
+ ['u9','Yangwang','U9',12,2475,960,86,.5,['Quad-motor EV',0,91,13.1,2.98,.65,.47]],
+ ['jesko','Koenigsegg','Jesko Absolut',14,1390,1195,143,0,['Flat-plane V8',8,1110,8500,761,.99,.11,1.37,.87]],
+ ['p1','McLaren','P1',8,1490,674,97,0,['V8 hybrid',8,978,8500,648,.83,.29,1.19,.73]],
+ ['cent','Lamborghini','Centenario',13,1595,566,97.3,.26,['Naturally aspirated V12',12,965,8600,749,.94,.18,0,.89]],
+ ['chiron','Bugatti','Chiron',13,1995,1103,116.6,.37,['Quad-turbo W16',16,825,6900,547,.91,.54,1.46,.64]],
+ ['rtr','Ford','Mustang RTR Spec 3',6,1770,529,82,0,['Supercharged V8',8,793,7480,413,.87,.98,.91,.85]],
+ ['audi','Audi','Nuvolari',10,1890,441,69.5,.46,['Biturbo V10',10,808,7310,535,.72,.34,.85,.38]],
+ ['may','Mercedes-Maybach','S-Class',10,2360,463,69.4,.4,['Biturbo V12',12,607,5800,293,.38,.39,.57,.07]],
+ ['ghost','Rolls-Royce','Ghost',10,2550,420,69.4,.43,['Twin-turbo V12',12,567,6100,225,.21,.24,.43,.03]],
+ ['lin','Lincoln','Navigator',1,2715,328,55,.45,['Twin-turbo V6',6,623,6150,282,.41,.74,.67,.08]],
+ ['urus','Lamborghini','Urus Performante',1,2150,490,85,.4,['Twin-turbo V8',8,852,7100,488,.79,.61,1.16,.79]],
+ ['raptor','Ford','F-150 Raptor',4,2620,336,51,.43,['EcoBoost V6',6,712,6250,358,.71,.84,1.04,.46]],
+ ['scania','Scania','Touring',4,16120,368,31,.0,['Coach diesel I6',6,548,2180,139,.33,.72,1.34,.0]]
+].map(([key,make,name,base,mass,kw,limit,awd,sound])=>({key,make,name,base,mass,kw,limit,awd,sound}))
+const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},idle:null,request:0}
 const seatFields=['seatX','seatY','seatZ']
 const originalStatus=$('originalStatus')
-originalStatus.textContent=initialCabinLabel
 function localSelection(){
  const active=!!edition?.original
  clearTimeout(localDriver.idle)
  if(!active&&localDriver.renderer){
   localDriver.idle=setTimeout(()=>{
-   if(edition?.original||localDriver.busy||!localDriver.renderer)return
+   if(edition?.original||!localDriver.renderer)return
    localDriver.renderer.dispose()
    Object.assign(localDriver,{rig:null,renderer:null,car:null})
-   $('originalTools').hidden=true
-   $('originalOpen').textContent=initialCabinButton
-   originalStatus.textContent=initialCabinLabel
   },20000)
  }
  document.body.classList.toggle('localModel',active)
- $('bayTabs').children[1].disabled=active
- $('originalTools').hidden=!localDriver.car
- $('originalDrive').textContent='Chase view'
- $('originalOpen').textContent=localDriver.car?'Driver view':initialCabinButton
+ $('originalTools').hidden=!active
+ $('originalOpen').hidden=!active
+ $('designTitle').textContent=active?edition.name:'Designer'
+ originalStatus.textContent=active?(edition.coldGas?'Hold accelerate from rest for gas launch. Recharge by coasting.':'Drag in driver view to look around. Hold Q to look back.'):'Free Roam · Choose a model to preview it.'
  $('mph').textContent=active||!km?'MPH':'KM/H'
+ for(const b of $('designerCars').children)b.setAttribute('aria-pressed',String(active&&edition.key===b.dataset.model))
+ if(!active)cabButtons(false)
 }
-function localMessage(){
- originalStatus.textContent='Original interior · Four-wheel animation · MPH'
+function cabButtons(show){
+ $('cabControls').hidden=!show
 }
 function adjustSeat(preview=true){
  const v=localDriver.adjust
@@ -38,35 +54,66 @@ $('seatReset').onclick=()=>{for(const field of seatFields)$(field).value=0;adjus
 function allowLocal(){
  const state=Dispatch.state
  if(!state?.free||Dispatch.plane||state.job||state.rental||race){
-  originalStatus.textContent='Use Free Roam and finish any active trip, race or rental first.'
+  originalStatus.textContent='Open Free Roam and finish any active trip, race or rental first.'
   return false
  }
  return true
 }
 function driveLocal(cabin){
- if(!localDriver.car||!allowLocal())return
- if(edition!==localDriver.car&&!Dispatch.choose(1,false,localDriver.car)){
-  originalStatus.textContent='Unable to switch vehicles during this activity.'
-  return
- }
- localSelection();localMessage()
+ if(!edition?.original||!allowLocal())return
  selectView(cabin?2:0);selectAngle(cabin?3:4)
  pause(false);dirty=true
- flash(cabin?'BMW X7 M60i  ·  Driver view':'BMW X7 M60i  ·  C to switch camera')
+ flash(cabin?'Drag to look around · Q to look back':edition.name+'  ·  C for driver view')
 }
 $('originalDrive').onclick=()=>driveLocal(false)
-
-function originalCar(rig){
- const wheels=rig.wheels
- const baseSpec=collection.find(c=>c.id==='gls').spec
- const wb=clamp((wheels[2].center.z+wheels[3].center.z-wheels[0].center.z-wheels[1].center.z)*.5,3,3.2)
- const radius=wheels.reduce((r,w)=>r+w.radius,0)*.25
- return {original:true,base:1,id:'x7-m60i',name:'BMW X7 M60i',make:'BMW',group:'Utility',info:'4.4 L twin-turbo V8 · AWD',beam:.85,
-  sound:['Twin-turbo V8',8,650,6800,342,.63,.73,1,.39],
-  spec:{...baseSpec,wb,radius,hub:.824,len:2.5905,width:1.0,mass:2570,power:390000,limit:69.4,drive:14450,awd:.4},bounds:{roof:1.835}}
+$('originalOpen').onclick=()=>driveLocal(true)
+$('faceRear').onclick=()=>{orbit=Math.cos(orbit)<-.95?0:PI;tilt=0;dirty=true}
+$('faceFront').onclick=()=>{orbit=tilt=0;dirty=true}
+function originalCar(rig,m){
+ const wheels=rig.wheels,bus=m.key==='scania',coldGas=m.key==='tesla'
+ const wb=(wheels[2].center.z+wheels[3].center.z-wheels[0].center.z-wheels[1].center.z)*.5
+ const radius=wheels.reduce((r,w)=>r+w.radius,0)/wheels.length
+ const hub=(wheels[1].center.x-wheels[0].center.x)/2
+ const baseSpec=designerBases[m.base]
+ const tall=m.base===1||m.base===4
+ return {original:true,key:m.key,base:m.base,id:'designer-'+m.key,name:m.make+' '+m.name,make:m.make,group:'Designer',info:m.sound[0]+(m.awd?' · AWD':' · RWD'),beam:hub,coldGas,
+  sound:m.sound,spec:{...baseSpec,wb,radius,hub,len:rig.length*.5,width:bus?1.23:hub+.15,mass:m.mass,power:m.kw*1000,limit:m.limit,
+   drive:bus?46800:coldGas?27600:clamp(m.kw*22+7130,9800,m.mass*14),awd:m.awd,ev:!m.sound[1],coldGas,
+   mu:bus?.84:m.key==='urus'?1.13:m.key==='lucid'?1.19:baseSpec.mu,
+   height:bus?1.04:tall?Math.min(.85,rig.height*.385):Math.max(.34,rig.height*.32),
+   ...(bus?{front:.39,rate:15,lock:.65,drag:2.74}:null)},bounds:{roof:rig.height}}
 }
-
-const cabinBytes=/*sdc-data*/''
+function paintDesigner(color,matte,save=true){
+ const rig=localDriver.rig
+ if(!rig)return
+ window.OriginalDriver.paint(rig,color,matte)
+ localDriver.color=color;localDriver.matte=matte
+ $('designRGB').value=color||'#b5c3d3'
+ $('designMatte').setAttribute('aria-pressed',String(!!matte&&!!color))
+ $('designOriginal').setAttribute('aria-pressed',String(!color))
+ for(const b of $('designSwatches').children)b.setAttribute('aria-pressed',String(color===b.dataset.shade))
+ if(save)try{localStorage.setItem('sundrive.finish.'+rig.key,JSON.stringify([color,matte]))}catch{}
+ dirty=true
+}
+for(const [name,val] of Object.entries({Obsidian:'#14171c',Pearl:'#ebedee',Steel:'#7d8792',Pacific:'#205aba',Lagoon:'#068d86',Carmine:'#c61027',Saffron:'#ff8f1b',Violet:'#68448e'})){
+ const b=document.createElement('button')
+ b.title=name;b.setAttribute('aria-label',name);b.dataset.shade=val;b.style.setProperty('--shade',val)
+ b.onclick=()=>paintDesigner(val,localDriver.matte)
+ $('designSwatches').append(b)
+}
+$('designRGB').oninput=e=>paintDesigner(e.target.value,localDriver.matte)
+$('designOriginal').onclick=()=>paintDesigner(null,false)
+$('designMatte').onclick=()=>paintDesigner(localDriver.color||$('designRGB').value,!localDriver.matte)
+for(const [i,m] of designerList.entries()){
+ const b=document.createElement('button')
+ b.dataset.model=m.key
+ b.setAttribute('aria-label',m.make+' '+m.name)
+ b.innerHTML='<span class="designImage"></span><small>'+m.make+'</small><b>'+m.name+'</b>'
+ b.style.setProperty('--col',i%4*100/3+'%');b.style.setProperty('--row',Math.floor(i/4)*100/3+'%')
+ b.onclick=()=>loadCabin(m,b)
+ $('designerCars').append(b)
+}
+const cabinBytes=/*sdc-data*/{}
 const cabinScript=/*sdc-driver*/''
 let cabinImport=null
 function importCabinRenderer(){
@@ -80,56 +127,64 @@ function importCabinRenderer(){
  })
  return cabinImport
 }
-async function cabinData(){
- if(cabinBytes){
-  const str=atob(cabinBytes),data=new Uint8Array(str.length)
-  for(let i=0;i<data.length;i++)data[i]=str.charCodeAt(i)
-  return data
+async function cabinData(key){
+ if(cabinBytes[key]){
+  return Uint8Array.from(atob(cabinBytes[key]),c=>c.charCodeAt(0))
  }
- const r=await fetch('coach/x7.sdc')
- if(!r.ok)throw Error('Cannot load the X7. Please reconnect.')
+ const r=await fetch('coach/'+key+'.sdc')
+ if(!r.ok)throw Error('Model unavailable. Check your connection and try again.')
  return new Uint8Array(await r.arrayBuffer())
 }
-$('originalOpen').onclick=()=>{
- if(localDriver.busy||!allowLocal())return
- if(localDriver.car)return driveLocal(true)
- loadCabin()
-}
-async function loadCabin(){
- if(localDriver.busy||!allowLocal())return
- localDriver.busy=true
- $('originalOpen').disabled=true
- originalStatus.textContent='Loading the original cabin…'
- const request=editionRequest
- let rig=null,api
+async function loadCabin(m,b){
+ if(!allowLocal())return
+ const generation=++localDriver.request,request=++editionRequest
+ const live=()=>request===editionRequest&&generation===localDriver.request&&paused&&!$('pausePane').hidden
+ originalStatus.textContent='Loading '+m.make+' '+m.name+'…'
+ $('editionStatus').textContent=originalStatus.textContent
+ b.setAttribute('aria-busy','true')
+ let rig,api
  try{
-  const [driver,data]=await Promise.all([importCabinRenderer(),cabinData()])
-  api=driver
-  if(request!==editionRequest||!paused||$('pausePane').hidden)return
-  originalStatus.textContent='Preparing textures and wheels…'
-  rig=await api.load(data)
-  if(request!==editionRequest||!paused||$('pausePane').hidden||!allowLocal())return
-  let renderer
-  try{renderer=api.create()}catch{throw Error('The X7 needs WebGL 2. Enable graphics acceleration to view its original interior.')}
-  renderer.set(rig)
-  Object.assign(localDriver,{rig,renderer,car:originalCar(rig)})
-  rig=null
-  driveLocal(true)
- }catch(error){originalStatus.textContent=error.message||'Could not load this car.'}
- finally{
+  if(localDriver.car?.key!==m.key){
+   const data=await Promise.all([importCabinRenderer(),cabinData(m.key)])
+   if(!live())return
+   api=data[0]
+   rig=await api.load(data[1])
+   if(!live()||!allowLocal())return
+   if(!localDriver.renderer){
+    try{localDriver.renderer=api.create()}catch{throw Error('Designer cars need WebGL 2 and graphics acceleration.')}
+   }
+  }
+  const car=rig?originalCar(rig,m):localDriver.car
+  if(!Dispatch.choose(car.base,false,car))throw Error('Complete your trip before changing cars.')
+  if(rig){
+   localDriver.renderer.set(rig)
+   localDriver.rig=rig;localDriver.car=car;rig=null
+   for(const field of seatFields)$(field).value=0
+   adjustSeat(false)
+   let finish
+   try{finish=JSON.parse(localStorage.getItem('sundrive.finish.'+m.key))}catch{}
+   paintDesigner(/^#[0-9a-f]{6}$/i.test(finish?.[0])?finish[0]:null,!!finish?.[1],false)
+  }
+  localSelection();selectView(0);selectAngle(4)
+  garageAngle=2.44;garageTilt=.084
+  $('pages').scrollTop=0;dirty=true
+  Dispatch.persist()
+ }catch(error){
+  if(generation===localDriver.request){
+   originalStatus.textContent=$('editionStatus').textContent=error.message||'Could not open this model.'
+  }
+ }finally{
   if(rig)api?.release(rig.root)
-  if(!localDriver.car&&originalStatus.textContent.endsWith('…'))originalStatus.textContent=initialCabinLabel
-  localDriver.busy=false
-  $('originalOpen').disabled=false
+  if(generation===localDriver.request||b!==localDriver.pending)b.removeAttribute('aria-busy')
  }
 }
 function renderLocal(X,Y,Z,a,pitch,grade,gradeX,sunAngle){
  const gearState=runningGear
  try{
   localDriver.renderer.render(ctx,{w,h,f,dx:X-x,dy:Y,dz:Z-z,a,pitch,cam,yaw,grade,gradeX,
-    dive:dive+punch,roll:roll+shock,steering,wheelRise,wheelRoll,curb,curbPitch,curbRoll,
+    dive:dive+punch,roll:roll+shock,steering,wheelRise,wheelRoll,dents,tires:tireState,curb,curbPitch,curbRoll,
     flip:gearState.flip,flipHeight:gearState.flip?abs(sin(gearState.flip))*gearState.foot+max(0,-gearState.roof*cos(gearState.flip)):0,
-    adjust:localDriver.adjust,wb:models[vehicle].wb,night:climate>=6,hazy:climate>=2&&climate<6,
+    adjust:localDriver.adjust,mph:round(abs(speed)*2.237),gear:speed<-.1?'R':abs(speed)<.1?'N':'D',pressure,launch:launch>0,wb:models[vehicle].wb,night:climate>=6,hazy:climate>=2&&climate<6,
     sunHeight:dayMode?sin(sunAngle):climate===0?.165:.83,sunZ:dayMode?cos(sunAngle):-.98})
  }catch(e){
   console.warn('Local model renderer',e.message,e.stack)

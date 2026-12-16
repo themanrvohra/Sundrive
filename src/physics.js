@@ -516,10 +516,12 @@ function step(dt){
  // Fictional cold-gas launch. One boost per standing start.
  if(speed<-.15)armed=false
  if(a<.18&&!fwd&&!back)armed=true
- if(vehicle===3&&v.ev&&armed&&gas>.86&&!back&&!hand&&!off&&a<.19&&bump<.01){
+ const coldGas=v.coldGas||vehicle===3
+ if(coldGas&&(!v.coldGas||pressure>=.30)&&v.ev&&armed&&gas>.86&&!back&&!hand&&!off&&a<.19&&bump<.01){
   launch=.6;armed=false
+  if(v.coldGas){pressure-=.30;boostDelay=1.8}
  }
- if(!fwd||back||hand||bump>.03||off||vehicle!==3||!v.ev)launch=0
+ if(!fwd||back||hand||bump>.03||off||!coldGas||!v.ev)launch=0
  if(launch>0){
   let t=min(launch,dt)
   if(physicsMode<2){next=speed+(60/2.237/.6)*t+accel*(dt-t);launch=max(0,launch-dt)}
@@ -596,11 +598,13 @@ function step(dt){
  }
  // Independent sprung-body response. Tall vehicles take longer to settle.
  const softness=clamp((v.height-.38)/.4,0,1)
- const wr=15-6*softness,wp=wr+2
- const bank=clamp(sideAccel*v.height*(.0075+.0022*softness),-.097,.097)
- const pitch=clamp(launch?.044:longAcc*v.height*.005,-.064,.054)
- rollRate+=((bank-roll)*wr-1.36*rollRate)*wr*dt
- pitchRate+=((pitch-dive)*wp-1.29*pitchRate)*wp*dt
+ // Tune lateral travel independently of grip. Faster, nearly critically
+ // damped compression prevents a delayed counter-roll after turn-in.
+ const wr=22-5*softness,wp=wr+1
+ const bank=clamp(sideAccel*min(.86,v.height)*(.0047+.00054*softness),-.054,.054)
+ const pitch=clamp(launch?.028:longAcc*min(.86,v.height)*.0037,-.046,.042)
+ rollRate+=((bank-roll)*wr-1.91*rollRate)*wr*dt
+ pitchRate+=((pitch-dive)*wp-1.84*pitchRate)*wp*dt
  roll+=rollRate*dt
  dive+=pitchRate*dt
  let radius=axleRadius(v)
@@ -640,6 +644,8 @@ function step(dt){
   }
  }
  rubber(dt,off)
- angle=smooth(angle,yaw+slide*.68*drift,drift||bump>.08?10:input?21:34,dt)
+ const cameraError=yaw+slide*.57*drift-angle
+ angle+=Math.atan2(sin(cameraError),cos(cameraError))*(1-Math.exp(-(drift||bump>.08?12:input?26:35)*dt))
+ if(abs(angle-yaw)>Math.PI)angle+=Math.sign(yaw-angle)*2*Math.PI
  if(!drag&&a>.4){orbit*=Math.exp(-dt*3);tilt*=Math.exp(-dt*3)}
 }

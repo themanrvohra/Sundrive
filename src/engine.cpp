@@ -274,17 +274,35 @@ extern "C" void pose(int first,float x,float y,float z,float s,float c){
 }
 // The same rig is used by commuters, airport traffic and circuit rivals.
 // Resolve a lamp here instead of referencing the player's brake uniform.
-extern "C" void motorBody(int first,int last,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce){
- if(count+last-first>=2010000)return;
+// Stream a compact donor through one scratch area. We never allocate all
+// the garage models in the fixed triangle arena at the same time.
+static unsigned char streetData[160000];
+static Vertex streetVertices[10000];
+extern "C" unsigned char *streetSlot(){return streetData;}
+extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce){
+ auto word=[](int k){return int(streetData[k])+(int(streetData[k+1])<<8);};
+ int n=word(0),f=word(2),ix=4+9*n,material=ix+6*f;
+ if(n>10000||4+9*n+7*f!=bytes||bytes>160000||count+f>=2010000)return;
  const V paint=color(paintRGB);
- for(int i=first;i<last;i++){
-  const Tri &src=tris[i]; Tri &t=tris[count++];t=src;
-  if(src.mat==(4096|512))t.tint=paint;
-  if(src.mat&32768){
-   const bool flash=indicator*src.a.p.x>0;
-   const int id=src.mat&255;
+ const V tone[6]={paint,color(0x273c50),color(0x181a22),color(0xbabdc2),color(0x851728),color(0x666b74)};
+ for(int i=0;i<n;i++){
+  int k=4+i*6,l=4+6*n+3*i;
+  float u=short(word(k))*.00025f,v=short(word(k+2))*.00025f,d=short(word(k+4))*.00025f;
+  const auto *normal=(const signed char*)(streetData+l);
+  streetVertices[i]={{x+c*u+s*d,v+bounce,z+c*d-s*u},
+   {(c*normal[0]+s*normal[2])/126.f,normal[1]/126.f,(c*normal[2]-s*normal[0])/126.f}};
+ }
+ for(int i=0;i<f;i++,ix+=6){
+  int a=word(ix),b=word(ix+2),d=word(ix+4),m=streetData[material+i];
+  if(a>=n||b>=n||d>=n)continue;
+  Tri &t=tris[count++];t.a=streetVertices[a];t.b=streetVertices[b];t.c=streetVertices[d];
+  if(m<10){
+   t.mat=m==0?(4096|512):m==1?(4096|8192|512):(4096|65536);
+   t.tint=tone[m<6?m:2];
+  }else{
+   bool flash=short(word(4+a*6))*indicator>0;
    t.mat=512;
-   switch(id){
+   switch(m-10){
     case 1: case 2: case 10:t.tint=color(brake?0xff4132:dark?0xef0715:0xa61522);break;
     case 3:t.tint=color(flash?0xffaa28:0x77371a);break;
     case 5: case 6:t.tint=color(dark?0xf9faff:0xc2cdda);break;
@@ -292,11 +310,17 @@ extern "C" void motorBody(int first,int last,float x,float z,float s,float c,int
     default:t.tint=color(0x282831);
    }
   }
-  auto orient=[&](Vertex &v){
-   V p=v.p; v.p={x+c*p.x+s*p.z,p.y+bounce,z+c*p.z-s*p.x};
-   if(t.mat&4096){V n=v.t;v.t={c*n.x+s*n.z,n.y,c*n.z-s*n.x};}
+ }
+}
+extern "C" void rimBody(int first,int last,float x,float z,float s,float c,float scale,float rs,float rc){
+ if(count+last-first>=2010000)return;
+ for(int i=first;i<last;i++){
+  Tri &t=tris[count++];t=tris[i];
+  auto rotate=[&](V &p){
+   float v=p.y-.338f,d=p.z*rc-v*rs;
+   p={x+c*p.x+s*d,scale*(.338f+v*rc+p.z*rs),z+c*d-s*p.x};
   };
-  orient(t.a);orient(t.b);orient(t.c);
+  rotate(t.a.p);rotate(t.b.p);rotate(t.c.p);
  }
 }
 
@@ -559,7 +583,13 @@ inline V chassis(V p,int mat){
    p.z-=toe*a+(.057f*bentWheel[slot])*(z>0?1:-1);
    p.y=hi(.009f,p.y);
   }
- }else p.y=hi(.033f,p.y+p.x*bodyRoll+p.z*bodyPitch);
+ }else{
+  const float c=1/__builtin_sqrtf(1+bodyRoll*bodyRoll),d=1/__builtin_sqrtf(1+bodyPitch*bodyPitch);
+  const float h=p.y-.39f,bank=(h+p.x*bodyRoll)*c;
+  p.x=(p.x-h*bodyRoll)*c;
+  p.y=.39f+(bank+p.z*bodyPitch)*d;
+  p.z=(p.z-bank*bodyPitch)*d;
+ }
  if(flipY>0){
   const float x=p.x,y=p.y;
   p.x=flipC*x-flipS*y;p.y=flipY+flipS*x+flipC*y;
@@ -747,12 +777,21 @@ inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
  if(x<border||x>1-border||y<.105f||y>.902f)return c;
  float k=1/hi(.08f,absf(side?ray.x:ray.z)),dx=(side?ray.z:ray.x)*k*.56f,dy=-ray.y*k*.72f;
  float u=(x-border)/(1-2*border),v=(y-.105f)/.797f;
- int key=(int(p.x*(side?.1f:0)+p.z*(side?0:.1f))*33+ix*13+iy*7+id*17)&255;
+ U seed=U(ix)*0x9e3779b9u ^ U(iy)*0x85ebca6bu ^ U(id)*0x27d4eb2du;
+ seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;seed*=0x846ca68bu;seed^=seed>>16;
+ int key=seed&65535;
+ bool airport=uv.x>=128.f,business=airport||id==6||id==10||id==13;
  float t=lo(1,lo(((dx>0?1:0)-u)/(dx+1.e-7f),((dy>0?1:0)-v)/(dy+1.e-7f)));
  float a=sat(u+t*dx),b=sat(v+t*dy);
  V interior;
- int variant=(key^(key>>3))&3;
- if(t>.999f)interior=un(fetch(roomFirst+variant,int(lo(9,lod+2)),a*.998f,b*.998f));
+ int variant=airport?12+(key&7):business?8+(key&3):(key&7);
+ if(t>.999f){
+  int grid=airport?3:2,tile=airport?variant-12:variant&3;
+  interior=un(fetch(roomFirst+(airport?3:variant/4),int(lo(airport?3:4,lod+1)),((tile%grid)+a*.91f+.045f)/grid,((tile/grid)+b*.91f+.045f)/grid));
+ }else if(business){
+  float panel=sat((.053f-absf(t-.54f))/.031f);
+  interior=b<.001f?mix(V{148,158,166},V{331,334,319},panel):b>.999f?V{94,102,110}:V{92,107,128}*(.65f+.45f*t);
+ }
  else if(b<.001f){
   interior=V{208,176,143}*(.65f+.35f*t);
   float bulb=sq((a-.53f)*1.42f)+sq(t-.53f);
@@ -760,13 +799,17 @@ inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
  }else if(b>.999f)interior=V{87,63,51}*(.8f+.2f*t);
  else interior=(a<.4f?V{126,101,83}:V{182,147,121})*(.61f+.32f*t+.1f*b);
  float h=hi(.15f,absf(side?ray.unit().x:ray.unit().z));
- float warm=(key*71%29)<10?1.15f:.44f;
- if(key%5==0&&v<.24f+.085f*(key%7)){
+ float power=((seed>>16)&255)/255.f,temp=(seed>>24)/255.f;
+ float warm=airport?.83f+.38f*power:.39f+.74f*power;
+ if(climate>=5&&!airport)warm=power<(business?.67f:.43f)?.12f+.35f*power:.67f+.76f*power;
+ if(!airport&&key%5==0&&v<.24f+.085f*(key%7)){
   float slat=v*24.f;slat-=__builtin_floorf(slat);
   if(slat>.13f)interior=mix(interior,V{161,147,129}*(.54f+.58f*slat),.91f);
  }
- if(key%7==2&&absf(.5f-u)>.337f){float fold=u*36;fold-=__builtin_floorf(fold);interior=V{172,135,105}*(.58f+.73f*absf(fold-.5f));}
- if(climate>=5)warm=(key%3)?1.39f:.29f;
+ if(!business&&key%7==2&&absf(.5f-u)>.337f){float fold=u*36;fold-=__builtin_floorf(fold);interior=V{172,135,105}*(.58f+.73f*absf(fold-.5f));}
+ interior.x*=business?.89f+.12f*temp:1.f;
+ interior.y*=business?.98f:.93f+.07f*temp;
+ interior.z*=business?1.05f-.1f*temp:.77f+.25f*temp;
  if(absf(u-.5f)<.009f||absf(v-.218f)<.009f)interior={19,24,31};
  float reflection=.19f+.42f*sq(1-h)+.18f*sat(depth*.006f);
  return mix(interior*warm,c,reflection);

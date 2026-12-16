@@ -41,11 +41,98 @@ def rig(file):
         pose=np.stack([result[i] for i in skin['joints']])
         endpoints=np.array([result[i][:3,3] for i in (1,50,51,22,21,19,3,52,53,43,42,40,54,47,46,45)])
         return pose@bind,endpoints
-    # Each file contains two identical cycles in every locomotion clip.
-    # Keep one cycle at the actual sampler times. Uniform idle samples cover 3s.
+    # The imported walk keeps both hands forward and the feet hip-width
+    # apart. Rebuild the contact/swing phase on the measured bind skeleton.
+    # All 56 palette matrices and the shadow skeleton are baked together.
+    rest=np.linalg.inv(bind)[:,:3,3]
+    trace=[0,53,52,10,11,12,2,55,54,30,31,32,5,8,50,51]
+    def rotate(axis,angle):
+        return Rotation.from_euler(axis,angle).as_matrix()
+    def around(o,R,p):
+        m=np.eye(4);m[:3,:3]=R;m[:3,3]=p-R@o
+        return m
+    def unit(v):return v/max(np.linalg.norm(v),1.e-8)
+    def align(v,w):
+        v,w=unit(v),unit(w)
+        return Rotation.from_rotvec(unit(np.cross(v,w))*np.arccos(np.clip(v@w,-1,1))).as_matrix()
+    def walkcycle(clip,t):
+        idle=clip==0
+        brisk=clip==2
+        carry=clip==5
+        stride=1.43 if brisk else 1.27
+        phase=t*np.pi*2
+        stance=.596 if brisk else .615
+        H=rest[5,1]
+        # Work in local metres. Pelvis shifts over the supporting leg.
+        hip=rest[5].copy()
+        hip[0]+=(.013 if idle else .028)*np.sin(phase)
+        hip[1]-=.005 if idle else .044+.019*np.cos(2*phase-.16)
+        swing=0 if idle else .094*np.cos(phase-.14)
+        pelvis=around(rest[5],rotate('y',-swing),hip)
+        flex=.044 if brisk else .019
+        spine=around(rest[5],rotate('y',swing*.88)@rotate('x',flex+.009*np.sin(phase)),hip)
+        base,_=frame(0,t/2)
+        if carry:
+            # Retain the authored grip and accessory on the right arm.
+            grab=frame(5,t/2)[0]
+            old=grab[30,:3,:3]@rest[30]+grab[30,:3,3]
+            base[30:50]=around(old,np.eye(3),rest[30])@grab[30:50]
+        pose=base.copy()
+        pose[5]=pelvis
+        pose[6:]=spine@pose[6:]
+        def joint(index):return pose[index,:3,:3]@rest[index]+pose[index,:3,3]
+        n=joint(50)
+        pose[50:52]=around(n,rotate('y',-.64*swing+.052*np.sin(phase))@rotate('x',-flex*.55),n)@pose[50:52]
+        for side in [0,1]:
+            s=1-2*side
+            u=(t+.5*side)%1
+            angle=u*np.pi*2
+            if not (carry and side):
+                # Arms travel behind the torso at heel strike. The forearm
+                # starts returning just before the shoulder reverses.
+                arm=10+20*side;end=30 if side==0 else 50
+                shoulder=joint(arm)
+                reach=(.353 if brisk else .29)*np.cos(angle-.29) if not idle else .018*np.sin(angle)
+                armturn=rotate('z',-s*.078)@rotate('x',.193+reach)
+                pose[arm:end]=around(shoulder,armturn,shoulder)@pose[arm:end]
+                elbow=joint(arm+1)
+                bend=.074 if idle else .087+.057*(1-np.cos(angle+.35))
+                pose[arm+1:end]=around(elbow,rotate('x',-bend),elbow)@pose[arm+1:end]
+            thigh=52+side*2;calf=thigh+1;foot=side*2
+            root=joint(thigh)
+            A=np.linalg.norm(rest[thigh]-rest[calf])
+            B=np.linalg.norm(rest[calf]-rest[foot])
+            # Roll from heel to toe. Keep the planted foot at a constant
+            # world location, including as the torso moves sideways.
+            if idle:
+                z=.025*s;lift=heel=0
+            elif u<=stance:
+                z=stride*(.251-u)
+                heel=.66*np.clip((u-.397)/(stance-.397),0,1)**2-.164*max(0,1-u/.1)**2
+                lift=.15*np.sin(heel) if heel>=0 else -.06*np.sin(heel)
+                z+=.07*np.sin(heel)
+            else:
+                q=(u-stance)/(1-stance)
+                z=stride*(.251-u+q*q*(3-2*q))
+                heel=.412*(1+np.cos(q*np.pi))-.164+.18*np.sin(q*2*np.pi)
+                lift=.15*max(0,np.sin(heel))+.06*max(0,-np.sin(heel))+.056*np.sin(q*np.pi)
+                z+=.07*np.sin(heel)
+            ankle=np.array([s*(.122 if idle else .078+.018*max(0,-np.sin(angle))),rest[foot,1]+lift,z+rest[thigh,2]])
+            direction=unit(ankle-root)
+            length=min(np.linalg.norm(ankle-root),A+B-.001)
+            ankle=root+direction*length
+            pole=np.array([s*.1,0,1])
+            along=(A*A-B*B+length*length)/(2*length)
+            knee=root+along*direction+unit(pole-direction*(pole@direction))*np.sqrt(max(0,A*A-along**2))
+            pose[thigh]=around(rest[thigh],align(rest[calf]-rest[thigh],knee-root),root)
+            pose[calf]=around(rest[calf],align(rest[foot]-rest[calf],ankle-knee),knee)
+            pose[foot]=pose[foot+1]=around(rest[foot],rotate('y',s*.056)@rotate('x',heel),ankle)
+        return pose,np.array([joint(i) for i in trace])
     frames=[]
-    for clip,keys in enumerate((10,15,13,22,10,16)):
-        frames.extend(frame(clip,i/(2*keys)) for i in range(keys))
+    for clip,keys in enumerate((10,24,24,22,10,24)):
+        for i in range(keys):
+            t=i/keys
+            frames.append(frame(clip,t/2) if clip in (3,4) else walkcycle(clip,t))
     # Matrices transform bind space to local metres. Endpoints drive the
     # animated contact shadows and react to the same transition blend.
     poses=np.stack([np.r_[m[:,:3,:].flatten(),j.flatten()] for m,j in frames])

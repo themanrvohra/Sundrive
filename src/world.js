@@ -220,14 +220,15 @@ for(let i=0;i<9;i++)glass.push(texture(9,(b,n)=>{
  }
  for(let y=0;y<6;y++)for(let x=0;x<6;x++){
   // These four original random choices keep the subsequent city seed stable.
-  let lit=rnd()<.082,tint=rnd(),shade=.076+.079*rnd(),blind=rnd()<.42?rnd()*.61:0
+  rnd() // Night lighting belongs to the room, never the tiled glass.
+  let tint=rnd(),shade=.076+.079*rnd(),blind=rnd()<.42?rnd()*.61:0
   let u=x*bay+jamb,v=y*bay+bay*.105
   tile('#141c2a70',u-2.2,v-1.52,w+3.73,h+3.26)
   tile('#ffe2c25e',u+w,v,1.37,h)
   let pane=b.createLinearGradient(u,v,u+.17*w,v+h)
-  pane.addColorStop(0,lit?'#e4a364':filter)
-  pane.addColorStop(.79,lit?'#ffe5b5':tint<.33?'#788997':tint<.66?'#70818b':'#798091')
-  pane.addColorStop(1,lit?'#ffe1a8':'#596678')
+  pane.addColorStop(0,filter)
+  pane.addColorStop(.79,tint<.33?'#788997':tint<.66?'#70818b':'#798091')
+  pane.addColorStop(1,'#596678')
   tile(pane,u,v,w,h)
   b.globalAlpha=tint*.32
   tile(filter,u,v,w,h)
@@ -275,7 +276,15 @@ const hotel=vSign('HOTEL','#9c3039','#ffcf8c'),ocean=vSign('OCEAN','#173344','#7
 // Build textured triangles. Coordinates are right, up, north.
 function tri(a,b,c,col,m=0,u=0,v=0,s=1,t=0,i=1,j=1){E.tri(...a,u,v,...b,s,t,...c,i,j,col,m,0,0,0)}
 function quad(a,b,c,d,col,m=0,u=1,v=1){
- tri(a,b,c,col,m,0,0,u,0,u,v);tri(a,c,d,col,m,0,0,u,v,0,v)
+ // Integer texture repeats preserve the mullions. The room shader uses
+ // the integral part for a stable building seed and its terminal flag.
+ let x0=0,y0=0
+ if((m&524288)&&(m&255)){
+  x0=2+abs(round(a[0]*19+a[2]*31+a[1]*7))%83
+  y0=2+abs(round(a[0]*41+a[2]*13-a[1]*17))%73
+  if(m&0x40000000){x0+=128;m&=~0x40000000}
+ }
+ tri(a,b,c,col,m,x0,y0,x0+u,y0,x0+u,y0+v);tri(a,c,d,col,m,x0,y0,x0+u,y0+v,x0,y0+v)
 }
 function rect(x,z,w,d,y,col,m=0,u=1,v=1){
  let a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2

@@ -84,7 +84,7 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
  const notify=()=>status(enabled?pending.size?'Loading sound layers…':failed.size?'Some recordings unavailable · synthesis active':cache.size?'Recorded layers active':'Recorded layers ready':'Synthesis only')
  let frame=0,lastKey=null,lastPlane=null,lastMotor=false,lastGear=false,lastFlap=0,lastBrake=-1,nextBlink=false,lastWing=0
  let launchUntil=0,lastTurn='',lastUi=-1,lastJoint=null,lastBattery=false
- let poweredAt=0,spinning=false
+ let poweredAt=0
  const warm=new Set()
  function bank(name){
   if(!enabled)return
@@ -162,7 +162,28 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
  }
  // Keys address individual recordings. Common parts share a bank, not a
  // running source, so each driven engine has independent rate and load.
+ // Match the recorded layers to the engine family. The model's own
+ // crank or inverter harmonics still supply the changing pitch under load.
+ const designerBanks={
+  x7:['eight','m6','mid','high'],
+  tesla:['electric','pedestrian','leaf'],
+  lucid:['electric','avas','peugeot'],
+  u9:['electric','pedestrian','i3'],
+  jesko:['super','trident','sport','high','ignition'],
+  p1:['super','ferrari','f360','high'],
+  cent:['super','lp670','v12mid','v12'],
+  chiron:['super','trident','v12mid','high','ignition'],
+  rtr:['eight','pony','muscle','high','usStart'],
+  audi:['super','lp670','f360','high'],
+  may:['super','ferrari','v12mid','v12','ignition'],
+  ghost:['super','trident','v12mid','v12','ignition'],
+  lin:['six','sedan','supra','i6'],
+  urus:['eight','cayenne','merc','high'],
+  raptor:['six','sedan','supra','high'],
+  scania:['diesel','cargo','mid','high','transit']
+ }
  function choose(id,p){
+  if(id.startsWith('designer-')&&designerBanks[id.slice(9)])return designerBanks[id.slice(9)]
   const [label,n,,limit,,brightness,bankAngle]=p
   if(!n){
    if(/roadster|cyber|model3|kona|taycan/.test(id))return ['electric','pedestrian','leaf']
@@ -229,7 +250,8 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   // different source and local pitch anchor. Phase-accurate firing comes
   // from the crank model, independent of the recorded mechanical layers.
   const r=clamp((rpm-idle)/(limit-idle),0,1)
-  const presence=(.228+.289*load+.049*bright)*(cut?.21:1)
+  const trim=id==='designer-ghost'?.36:id==='designer-may'?.5:id==='designer-lin'?.73:1
+  const presence=(.228+.289*load+.049*bright)*(cut?.21:1)*trim
   const tone=clamp(.845+res/3600+uneven*.036,.84,1.16)
   const lowMix=clamp((r-.045)/.315,0,1)*1.57079633
   const highMix=clamp((r-.44)/.415,0,1)*1.57079633
@@ -244,8 +266,8 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   loop('idle',group,low,outputs.exhaust,presence*cos(lowMix),idleRate,-.09)
   loop('rev',group,mid,outputs.motor,presence*sin(lowMix)*cos(highMix),revRate,.11)
   loop('power',group,high,outputs.exhaust,presence*sin(highMix),topRate,-.1)
-  loop('overrun',group,low,outputs.exhaust,.108*quiet**3*sin(lowMix)*r,tone*(1.04+.84*r),.187)
-  loop('whistle','contact','turbo',outputs.turbo,.109*boost,.76+boost*.4+r*.13,.09)
+  loop('overrun',group,low,outputs.exhaust,trim*.108*quiet**3*sin(lowMix)*r,tone*(1.04+.84*r),.187)
+  loop('whistle','contact','turbo',outputs.turbo,id==='designer-rtr'?0:trim*.109*boost,.76+boost*.4+r*.13,.09)
  }
  function shutdown(){
   if(lastKey===null)return
@@ -319,67 +341,14 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   loop('npc'+i,'contact','traffic',outputs.traffic,.156*falloff,
    (.49+.016*v+.033*(colour%6))*343/(343-clamp(relative,-136,136)),pan||.0001)
  }
- // Fan / exhaust / cabin, then fan pitch, broadband pitch and tail gain.
- // The index is the aircraft ID. Fan pitch follows the low-pressure shaft
- // and diverges from the core, particularly when spooling up.
- const turbines=[
-  null,null,null,null,
-  ['regional','airbus','shortCabin',1.26,1.18,.181],
-  ['regional','wide','shortCabin',1.105,1.075,.223],
-  ['airbus','regional','a320Cabin',1.018,1.032,.212],
-  ['boeing','airbus','shortCabin',.969,.961,.255],
-  ['ge90','departure','wideCabin',1,.922,.359],
-  ['wide','ge90','wideCabin',.949,.921,.241],
-  ['quad','departure','wideCabin',1.031,.904,.326],
-  ['quad','wide','wideCabin',.842,.849,.354],
-  ['wide','departure','wideCabin',.925,1.017,.331],
-  ['airbus','boeing','a320Cabin',.954,.991,.238],
-  ['trifan','tripower','wideCabin',.966,.888,.329]
- ]
- let previousSpool=0,surgeUntil=0,surgeFired=false
+ // Engine sound comes from the procedural shafts and filtered noise in
+ // propulsion.js. Field recordings add the cabin and ground environment.
  function turbineLayers(p,air,ins,roll,idle,pan){
-  const [fan,tail,cabin,rpm,body,tailGain]=turbines[p.id]||turbines[6]
-  const t=ac.currentTime,n=clamp(p.spool,0,1),spin=Math.sqrt(n)
-  const wing=p.camera===3,front=p.camera===4
-  const core=air.doppler*body,shaft=rpm*air.doppler
-  const reversing=p.ground&&p.reverse
+  const cabin=p.id>=5?'wideCabin':p.id===4?'a320Cabin':'shortCabin'
+  const body=[1,1,1.18,1.075,1.032,.921,.849][p.id]
+  const n=clamp(p.spool,0,1),spin=Math.sqrt(n),wing=p.camera===3
+  const cruise=clamp((roll-83)/108,0,1),load=clamp((spin-.22)/.78,0,1)
   const bypass=air.falloff*(ins?p.camera===0?.42:.64:wing?1.06:1)
-  const load=clamp((spin-.22)/.78,0,1),cruise=clamp((roll-83)/108,0,1)
-  const fanRate=shaft*(.445+.563*spin)
-  const torsion=1+.0027*sin(t*3.3+n)+.0011*sin(t*16)
-  const gain=idle*bypass*(reversing?.58:1)
-  // Each physical zone has its own response. Moving to the wing or nose
-  // reveals the intake. The rear camera hears more of the low jet roar.
-  const trijet=p.id===14
-  const fanLevel=gain*(.063+load*(wing||front?.587:.436))
-  if(trijet){
-   // Two wing intakes and an independently pitched centreline tail.
-   loop('fan','jet',fan,outputs.plane,.72*fanLevel,fanRate*torsion,pan-.30)
-   loop('starboard','jet',fan,outputs.plane,.72*fanLevel,fanRate*(1.008-.0021*sin(t*1.77)),pan+.30)
-  }else loop('fan','jet',fan,outputs.plane,fanLevel,fanRate*torsion,pan-.18)
-  loop('tail','jet',tail,outputs.plane,gain*(front?.43:1)*tailGain*spin,(.56+.415*spin)*core,trijet?pan||.001:pan+.135)
-  loop('bladeTone','jet','turbofan',outputs.plane,gain*(.172-.14*n),shaft*(.76+.8*spin),pan+.036)
-  loop('bypass','jet','power',outputs.plane,gain*load*(.167+.075*cruise),core*(.52+.494*n),pan-.082)
-  loop('starterBed','jet','idle',outputs.plane,gain*(1-load)*.142,(.67+.39*spin)*core,pan+.073)
-  if(reversing){
-   loop('reverse','jet','reverse',outputs.plane,n*bypass*.259,core*(.677+.485*n),pan+.18)
-   loop('deflector','jet','reverser',outputs.plane,spin*bypass*.454,core*(.71+.359*n),pan-.17)
-  }
-  // On a deliberate throttle advance, play one real transient. Keep the
-  // excursion short and cancel the gain when the pilot rejects takeoff.
-  if(p.ground&&!reversing&&previousSpool<.21&&n>=.21&&!surgeFired){
-   surgeUntil=t+1.1
-   surgeFired=true
-  }
-  if(surgeFired&&(!p.engine||n<.13||reversing)){
-   surgeUntil=0
-   for(const event of shots)if(event.group==='jet'&&event.key==='spooling'){
-    release(event);shots.delete(event)
-   }
-   surgeFired=false
-  }
-  if(t<surgeUntil&&n>.16&&!reversing&&shot('jet','spooling',outputs.plane,.158*bypass,.99*body))surgeUntil=0
-  previousSpool=n
   if(ins){
    const passenger=p.camera===2
    const hum=idle*(passenger?.226:.141)*(.62+.38*spin)
@@ -389,7 +358,7 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   }
   const flapsMoving=abs(p.flapTravel-p.flaps)>.016
   if(flapsMoving)loop('slats','jet','flaps',outputs.cockpit,ins?.127:.046,body*(p.flaps>p.flapTravel?.94:1.07),-.15)
-  if(lastGear&&!p.gear&&!p.ground&&p.id>=6)shot('jet','chime',outputs.cockpit,ins?.133:.024,1,.442)
+  if(lastGear&&!p.gear&&!p.ground&&p.id>=2&&p.id!==3)shot('jet','chime',outputs.cockpit,ins?.133:.024,1,.442)
   if(p.ground&&roll>1)loop('rumble','jet','roll',outputs.road,min(.18,roll*.0025),.59+min(.95,roll*.012),-.07)
   if(p.camera===6||wing||p.gearDown>.35){
    const eddy=clamp((roll-27)/55,0,1)
@@ -400,7 +369,7 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   if(!enabled)return
   frame++
   lastKey=null
-  const jet=!m.prop,turbo=p.id===2||p.id===3,n=p.spool,ins=p.camera===0||p.camera===2
+  const jet=!m.prop,turbo=p.id===1,n=p.spool,ins=p.camera===0||p.camera===2
   const roll=hypot(p.vx,p.vz)
   const pan=air.pan||0
   const scale=clamp((jet?1.21:1.11)-m.length*.0054,.79,1.12)
@@ -408,8 +377,7 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   const group=jet?'jet':'prop'
   bank('contact');bank(group)
   if(p!==lastPlane){
-   lastPlane=p;lastMotor=lastBattery=spinning=false;lastGear=p.gear;lastFlap=p.flaps;lastWing=p.ground
-   previousSpool=n;surgeUntil=0;surgeFired=false
+   lastPlane=p;lastMotor=lastBattery=false;lastGear=p.gear;lastFlap=p.flaps;lastWing=p.ground
   }
   if(p.battery&&!lastBattery)poweredAt=ac.currentTime
   // The sim starts auxiliary power with the battery on the ground.
@@ -417,8 +385,6 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
    const aux=clamp((ac.currentTime-poweredAt)/2.3,0,1)
    loop('auxiliary',group,'apu',outputs.cockpit,.063*aux*(1-n/.4),.55+.53*aux,.13)
   }
-  if(p.engine&&!lastMotor&&jet&&n<.45)spinning=true
-  if(spinning&&(!p.engine||n>=.45||shot('jet','spin',outputs.plane,.179,scale)))spinning=false
   if(p.gear!==lastGear||p.flaps!==lastFlap||p.engine!==lastMotor||p.battery!==lastBattery)shot('contact','switch',outputs.cockpit,.117,1.04)
   lastBattery=p.battery
   if(p.ground&&!lastWing)shot('contact','metal',outputs.cockpit,min(.265,.057+.039*abs(p.impact||0)),.57)
@@ -426,7 +392,7 @@ function createFieldAudio(ac,outputs,enabled=true,load=readSoundBank,status=()=>
   if(jet){
    turbineLayers(p,air,ins,roll,idle,pan)
   }else{
-   loop('airIdle',group,p.id===3?'twin':turbo?'kodiak':'idle',outputs.plane,idle*power*(.24-.204*n),(.71+.49*n)*rate,pan-.14)
+   loop('airIdle',group,turbo?'twin':'idle',outputs.plane,idle*power*(.24-.204*n),(.71+.49*n)*rate,pan-.14)
    loop('airPower',group,turbo?'turbine':'takeoff',outputs.plane,power*n*.352,(.51+.617*n)*rate,pan+.087)
    loop('blade',group,'blade',outputs.plane,power*n*.181,(.46+.53*n)*rate,pan-.12)
    if(ins)loop('cabin',group,'cabin',outputs.cockpit,idle*.062,(.7+.299*n)*scale)

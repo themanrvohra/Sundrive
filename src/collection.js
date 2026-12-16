@@ -390,6 +390,7 @@ for(const [id,name,base,paint,engine,mass,kw,limit,awd,fit] of catalogue){
   spec:{...fit,mass,power:kw*1000,limit,ev,awd,cab:suv?1:0,mu:suv?.997:classic?1.026:awd===1?1.04:1.16,height:suv?.68:.46,front:awd===1?.618:suv?.533:classic?.506:models[base].front??.47,
    drive:Math.min(mass*(awd?13:10),Math.min(6000+kw*19,1820+kw*43)),drag:suv?.55:.37}})
 }
+Object.assign(collection.find(c=>c.id==='roadster').spec,{coldGas:true,ev:true})
 for(const [source,id,base,suffix,paint,wing] of [
  ['m4','m4-club',11,'Club',12,[1.34,-2.19]],
  ['nine11','911-rs',0,'Circuit',4,[1.23,-1.91]],
@@ -865,7 +866,7 @@ const hoodMounts={
  "model3":[0.7,2.2158,0.077,-1.5066],"continental":[0.775,2.2263,0.087,-0.418],"veyron":[0.534,2.0284,0.108,-0.3079],"r8lms":[0.55,2.1504,0.15,-1.9747],"procar":[0.59,1.9517,0.078,-2.3324],"m8":[0.715,2.2956,0.09,-1.3398],"ek9":[0.61,2.017,0.09,-1.1002],"focus":[0.622,2.2106,0.11,-0.0566],"enzo":[0.51,2.295,0.067,-2.5204],"gto250":[0.613,1.9818,0.074,-2.1606],"fusion":[0.554,2.3544,0.116,-0.3539],"300zx":[0.61,1.8617,0.075,-2.0005],"beetle":[0.719,1.59,0.092,-1.0083],
  m2:[.695,2.1625,.09,-1.478],m3:[.696,2.2152,.085,-1.504],
  m4:[.701,2.2225,.093,-1.401],m5:[.772,2.2263,.095,-1.574],
- i8:[.715,2.1436,.09,-3.05],x5m:[.94,2.3038,.095,-1.142],
+ i8:[.668,2.2695,.109,-1.989],x5m:[.94,2.3038,.095,-1.142],
  e36:[.67,1.9478,.076,-1.472],a45:[.589,2.2214,.17,-.172],
  gtblack:[.455,2.2229,.192,.06],navigator:[.891,2.4864,.103,.298],
  gls:[.902,2.436,.274,-.22]
@@ -879,7 +880,7 @@ function bonnetCrest(car){
   const X=cos(t),Y=sin(t),h=Y*k*w*.5
   return [[-X*w*.5,y+h+slope*k*depth,z+slope*h-k*depth],u+X*r,v-Y*r]
  }
- const depth=car.id==='gls'?.09:car.id==='navigator'?.062:.027
+ const depth=car.id==='i8'?.009:car.id==='gls'?.09:car.id==='navigator'?.062:.027
  for(let j=0;j<32;j++){
   const a=j*tau/32,b=(j+1)*tau/32,L=point(a),R=point(b)
   tri([0,y,z],L[0],R[0],W,plastic|brandSheet,u,v,L[1],L[2],R[1],R[2])

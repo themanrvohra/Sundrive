@@ -56,7 +56,7 @@ const AirModels=(()=>{
    }
   }
   // Slots 14–16 contain legacy pier and terminal assets.
-  const slot=terminal||id<14?id:id+3
+  const slot=terminal?id-7:id
   let m=models[slot]
   if(Array.isArray(m))models[slot]=m=mesh(atlas.slice(...m),id)
   return m
@@ -108,32 +108,19 @@ const AirModels=(()=>{
   return emit(m,0)
  }
  // Blades revolve about the measured local hub, not the aircraft centre.
- const hubs=[[0,1.23*8.5/9.14],[0,1.06*8/8.73],[0,1.49*14.5/8.3182],[4.002*17.7/24.162,3.762*15.2/22.33],
-  null,null,[5.46*35.8/34.1624,2.20*37.6/37.55488],null,[9.70*65/60.3238,2.553*73.8/63.6]]
- hubs[12]=[9.237,3.067]
- hubs[14]=[8.376,2.681]
- // Normalized intake coordinates for aircraft supplied without turbomachinery.
- const intakes={
-  4:[[.095,.138,-.111,.023]],5:[[.076,.091,-.179,.019]],
-  7:[[.13966,.03655,.127,.02435]],9:[[.157,.045,.166,.024]],
-  10:[[.1857,.0478,.156,.0165],[.3262,.057,.043,.0165]],
-  11:[[.2034,.047,.176,.019],[.328,.0565,.065,.019]],
-  13:[[.153,.059,.191,.026]]}
- // X of each main strut and heights of the trunnions above pavement,
- // measured in the imported source meshes. Nose and main legs pivot
- // separately, keeping wheel and bogie dimensions constant through travel.
- const legs={7:[2.82,2.51,17.13,2.14,1],12:[4.10,3.83,27.03,2.93,1],14:[5.26,4.35,19.21,3.37,-1]}
- const retro=[9,10,11,13]
+ const hubs=[[0,1.351],[3.89,3.186],[2.03,3.42],null,[5.66,2.263],null,[14.69,4.47]]
+ const legs={5:[4.78,3.7,25.5,3.36,1],3:[1.02,1.49,3.6,1.25,1]}
+ const retro=[2,4,6]
  function draw(s,ai){
   const id=s.id,t=Aviation.types[id],L=t.length,S=t.span
   const dist=ai?hypot(x-s.x,z-s.z):0,close=dist<L*4.4+35
-  if(!ai||close&&E.size()<1652000&&(!legs[id]||dist<96))load(id)
-  const full=close&&!s.coarse&&(!ai||(id!==7&&id!==12&&id!==14)||dist<96&&E.size()<1660000)&&fine.get(id),m=full||basic(id)
+  if(!ai||close&&E.size()<1652000&&dist<105)load(id)
+  const full=close&&!s.coarse&&(!ai||dist<84&&E.size()<1620000)&&fine.get(id),m=full||basic(id)
   if(ai&&E.size()+m.nf>1720000){if(m===basic(id)||E.size()+basic(id).nf>1720000)return;return draw({...s,coarse:true},true)}
   const {nv,xyz,scratch:v,joint,tip,roof,hub,nose}=m
   const sp=sin(s.pitch),cp=cos(s.pitch),sr=sin(s.roll),cr=cos(s.roll),a=sin(s.yaw),b=cos(s.yaw)
   const gear=s.gearDown??+s.gear,spin=s.fan??clock*57,ss=sin(spin),cc=cos(spin)
-  const R=L*(id<2?.086:id<4?.074:.057),cy=R*2.1
+  const R=L*(id===0?.086:id===1?.074:.057),cy=R*2.1
   const sink=min(hub*.21||R*.28,R*.23)*(s.gearLoad||0)
   const base=s.y+cy-sink+.065
   const flex=L*(t.prop?.0086:.021)*clamp((s.ias??(s.ground?0:100))/106,0,1)
@@ -172,13 +159,13 @@ const AirModels=(()=>{
      if(gear<.03){u=0;y=cy;d=0}
     }
    }else if(role===2&&hubs[id]){
-    const trijet=id===14&&abs(u)<2,r=trijet?0:side*hubs[id][0],h=trijet?10.053:hubs[id][1],qx=u-r,qy=y-h,tx=nx
+    const outer=id===6&&abs(u)>20,r=side*(outer?25.32:hubs[id][0]),h=outer?5.51:hubs[id][1],qx=u-r,qy=y-h,tx=nx
     u=r+qx*cc-qy*ss;y=h+qy*cc+qx*ss;nx=tx*cc-ny*ss;ny=ny*cc+tx*ss
    }else if(role>=3&&role<=5){
     const t=abs(u)*2/S
     y+=t*t*t*flex
-    if(role===3){y-=w*flap;d-=w*flap*.22;nz-=flap*ny}
-    if(role===4){y+=side*w*aileron;nz+=side*aileron*ny}
+    if(role===3){y-=w*flap;d-=w*flap*.22;nz-=flap*ny*min(1,w/(L*.015))}
+    if(role===4){y+=side*w*aileron;nz+=side*aileron*ny*min(1,w/(L*.015))}
     if(s.spoilers&&t>.21&&t<.65&&ny>.4)y+=.008*L*min(1,w/(L*.012))
    }else if(role===6){y+=elevator*w;nz+=elevator*ny}
    else if(role===7)u-=rudder*w
@@ -195,12 +182,12 @@ const AirModels=(()=>{
    return [s.x+b*r+a*f,base+h*cp+d*sp,s.z-a*r+b*f]
   }
   if(gear>.03&&retro.includes(id)&&(close||dist<650)){
-   const heavy=[10,11].includes(id)
+   const heavy=id===6
    for(let side of heavy?[0,-1,1,-.45,.45]:[0,-1,1]){
-    const rear=side!==0,axles=rear&&L>50?(id===11&&abs(side)<.6?3:2):1
+    const rear=side!==0,axles=rear&&L>50?(id===6&&abs(side)<.6?3:2):1
     const wr=clamp((rear?.011:.008)*L,.28,.65)
-    const h=(rear?.058:.052)*L
-    const u=side*.084*S*(.4+.6*gear)
+    const h=(id===4?.076:rear?.058:.068)*L
+    const u=side*(id===4?.115:.084)*S*(.4+.6*gear)
     const d=rear?L*(abs(side)<.6?-.077:-.043):L*.349
     const y=(wr+sink)*gear+h*(1-gear)
     rod(pt(u,h,d),pt(u,y,d),wr*.25,wr*.16,0xa2a9aa,6)
@@ -225,17 +212,6 @@ const AirModels=(()=>{
     oval(...pt(u,h,z),r,r,r,k<0?0xfe4538:0x21ef88,6,3,solid)
     if(clock%1.23<.076)oval(...pt(u,h,z-.12),r*1.58,r*1.58,r*1.58,W,6,3,solid)
     if(gear>.84&&dist<500&&k>0)oval(...pt(0,max(.28,hub*.53),leg?leg[2]:.35*L),r,r,r,W,5,3,solid)
-   }
-   if(close&&intakes[id])for(const [ox,oy,oz,size] of intakes[id]){
-    const u=S*k*ox,h=L*oy,z=L*(oz+.002),r=size*L
-    const face=(a,b)=>pt(u+r*b*sin(a),h+r*b*cos(a),z)
-    for(let j=0;j<18;j++){
-     const a=tau*j/18+spin
-     tri(face(a,0),face(a,1),face(a+tau/18,1),0x1a2026)
-     const blade=(a,b)=>pt(u+r*b*sin(a),h+r*b*cos(a),z+r*.016)
-     quad(blade(a,.14),blade(a+.15,.14),blade(a+.39,.949),blade(a+.24,.95),0x59636a)
-    }
-    rod(pt(u,h,z),pt(u,h,z+r*.33),r*.18,r*.07,0x89919a,9)
    }
   }
   if(s.lights&&clock%1.47<.1&&dist<1500)oval(...pt(0,xyz[roof+1]+.03,xyz[roof+2]),R*.056,R*.06,R*.056,0xff3627,7,3,solid)

@@ -4,7 +4,7 @@ const {OfflineAudioContext}=require('node-web-audio-api')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const source=fs.readFileSync('src/motors.js','utf8')
 const physics=fs.readFileSync('src/physics.js','utf8')
-const garage=process.argv.includes('--garage'),recorded=process.argv.includes('--recorded')
+const designer=process.argv.includes('--designer'),garage=designer||process.argv.includes('--garage'),recorded=process.argv.includes('--recorded')
 const banks=fs.readFileSync('src/resonance.js','utf8')
 const catalogue=fs.readFileSync('src/collection.js','utf8').split('const defaults=')[0]
 const {models,profiles,create,createFieldAudio,gearFor,gearRPM,builds,select}=new Function(`
@@ -12,11 +12,11 @@ const {models,profiles,create,createFieldAudio,gearFor,gearRPM,builds,select}=ne
  ${physics}
  ${banks}
  ${source}
- ${garage?catalogue:'const collection=[]'}
+ ${designer?fs.readFileSync('src/x7.js','utf8').split('const localDriver=')[0]:garage?catalogue:'const collection=[]'}
  let edition=null
  return {
   models,profiles:motorProfiles,create:createPowertrain,createFieldAudio,gearFor,gearRPM,
-  builds:collection.map(c=>({...c,sound:carVoice(c)})),
+  builds:${designer?"designerList.map(c=>({...c,id:'designer-'+c.key,spec:{...models[c.base],ev:!c.sound[1],power:c.kw*1000,limit:c.limit,mass:c.mass}}))":"collection.map(c=>({...c,sound:carVoice(c)}))"},
   select(c,index){
    edition=c
    vehicle=c?.base??index
@@ -30,7 +30,7 @@ const rate=44100
 async function render(i){
  const car=garage?builds[i]:null
  select(car,i)
- const model=car?{name:car.name,...car.spec}:models[i],p=car?.sound||profiles[i]
+ const model=car?{...car.spec,name:car.name}:models[i],p=car?.sound||profiles[i]
  assert.equal(!p[1],!!model.ev)
  const context=new OfflineAudioContext(1,rate*4.5,rate)
  let now=0,bursts=0

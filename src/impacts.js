@@ -511,7 +511,7 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
  if(changed){speed=vx*s+vz*c;lat=vx*c-vz*s}
  if(wreckage.length)advanceWreckage(dt)
  hitTimer=max(0,hitTimer-dt);bump*=Math.exp(-9*dt)
- shockV+=(-shock*131-shockV*11)*dt;shock+=shockV*dt
+ shockV+=(-shock*193-shockV*21)*dt;shock+=shockV*dt
  punchV+=(-punch*141-punchV*12)*dt;punch+=punchV*dt
  hopV-=9.81*dt;hop+=hopV*dt;if(hop<0){hop=0;hopV=-hopV*.19}
 }

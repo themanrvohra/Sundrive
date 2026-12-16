@@ -625,12 +625,12 @@ const Lands=(()=>{
    u=threshold+min(a,29)**2*1.23+max(0,a-29)*71.34
    alt=max(0,a-29)*8;pitch=clamp((a-26)*.04,0,.116)
   }
-  if(near(X+u,V,3200))airframe({x:X+u,y:H+alt,z:V+side,yaw,roll:0,pitch,alt,gear:alt<145,id:index===1?13:7,lights:true},true)
+  if(near(X+u,V,3200))airframe({x:X+u,y:H+alt,z:V+side,yaw,roll:0,pitch,alt,gear:alt<145,id:index===1?4:5,lights:true},true)
  }
  // Gate rotation on the apron. Aircraft back out, turn into the one-way
  // lead-out lane and taxi to the next free gate. Staff traffic stays on
  // the service road. Runway arrivals use the separate outer taxi circuit.
- const gateTypes=[13,7,11,12,6]
+ const gateTypes=[4,2,6,5,1]
  function jetBridge(stand,edge,id,extend){
   const m=Aviation.types[id],wide=m.length>49
   const offset=wide?7.08:5.72,base=stand-offset,hinge=edge+42
@@ -672,7 +672,7 @@ const Lands=(()=>{
    }else if(t>=96){u=q+s*span;v-=46*((105-t)/9)**2}
    const id=gateTypes[gate]
    if(near(q,edge,634)&&E.size()<1672000){
-    const standby={id:[3,5,6,14,4][gate],x:q+13,y:H,z:edge+11,roll:0,pitch:0,yaw:.732,fan:0,gear:true,gearDown:1,ground:true,lights:false,alt:0}
+    const standby={id:[0,3,4,5,2][gate],x:q+13,y:H,z:edge+11,roll:0,pitch:0,yaw:.732,fan:0,gear:true,gearDown:1,ground:true,lights:false,alt:0}
     // Place the largest parked jet in a wider berth.
     if(gate===3){standby.x=q+6;standby.z=edge+4;standby.yaw=.25}
     airframe(standby,true)
@@ -2104,7 +2104,7 @@ const Lands=(()=>{
 
  function airframe(s,ai=false){
   if(ai)aircraft.push(s)
-  const m=Aviation.types[s.id],L=m.length,S=m.span,R=L*(s.id===10?.056:s.id<2?.087:.062)
+  const m=Aviation.types[s.id],L=m.length,S=m.span,R=L*(s.id===0?.087:.062)
   const a=sin(s.yaw),b=cos(s.yaw),base=s.y+2.1*R
   AirModels.draw(s,ai)
   if(s.alt<32&&(s.alt<1||!ai||near(s.x,s.z,1600))){
@@ -2112,21 +2112,21 @@ const Lands=(()=>{
    const c=0x262935
    disc(0,0,R*.94,L*.48,H+.137,c,0,24)
    for(let j of [-1,1]){
-    const tip=s.id<6?-.034:-.175
+    const tip=s.id<3?-.034:-.175
     quad([0,H+.14,L*.154],[S*.487*j,H+.14,(tip+.051)*L],[S*.488*j,H+.14,(tip-.027)*L],[0,H+.14,-.096*L],c)
-    if(s.id>=6){
+    if(s.id>=4){
      disc(S*.159*j,L*.101,L*.028,L*.053,H+.143,c,0,12)
-     if(s.id===10||s.id===11)disc(S*.327*j,0,L*.023,L*.046,H+.143,c,0,12)
+     if(s.id===6)disc(S*.327*j,0,L*.023,L*.046,H+.143,c,0,12)
     }
     disc(S*.08*j,-L*.402,S*.094,L*.042,H+.145,c,0,10)
    }
    const [sx,sz]=projectedSun()
    E.pose(first,s.x+sx*(base-H),0,s.z+sz*(base-H),a,b)
-   if(s.alt<.25&&s.gear&&s.id>=7&&s.id!==8){
+   if(s.alt<.25&&s.gear&&s.id>=4){
     first=E.size()
     const wr=clamp(L*.011,.28,.65)
-    disc(0,s.id===12?27.03:s.id===14?19.21:s.id===7?17.13:.349*L,wr,wr*.86,H+.151,0x171822,0,12)
-    for(let t of [-1,1])disc((s.id===7?2.82:s.id===12?4.1:s.id===14?5.26:.084*S)*t,s.id===7?-.36:s.id===12?.01:s.id===14?-2.37:-.043*L,wr*1.11,wr*(L>50?2.28:1),H+.151,0x171822,0,14)
+    disc(0,s.id===5?25.5:.349*L,wr,wr*.86,H+.151,0x171822,0,12)
+    for(let t of [-1,1])disc((s.id===5?4.78:.084*S)*t,-.043*L,wr*1.11,wr*(L>50?2.28:1),H+.151,0x171822,0,14)
     E.pose(first,s.x,0,s.z,a,b)
    }
   }
@@ -2328,6 +2328,7 @@ const Lands=(()=>{
   }
   if(plane||x>1400)glideLights(plane)
   for(let i=0;i<2;i++)if(near(field(i),Z,plane?3550:low?2760:3260)){margin=min(1720000,E.size()+(low?15000:23500));airside(i)}
+  if(!plane&&!streetPending&&traffic&&!paused)closeTraffic()
   if(!plane&&x>U+2100){margin=min(1730000,E.size()+(low?18000:26000));trafficFlow()}
   if(!plane){
    kiosks()

@@ -1,7 +1,7 @@
 // Landside circulation and the airport parkway. All deck samples are also
 // used by the camera and suspension. Heights are absolute, including ramps.
 function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
- const {P,U,H,Z}=Transit
+ const {P,U,H,Z}=Transit, terminalSuite=suite|0x40000000
  const white=0xfffbee,tar=0xb0b0b3,yellow=0xf2b644,slate=0x343e4d,silver=0xafb7be
  const near=(a,b,r)=>abs(x-a)<r&&abs(z-b)<r
  const paint=256
@@ -406,7 +406,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
   box(e+s*.82,H,V,1.75,6.11,108,0xa39f9a,stone,27,2)
   box(e+s*1.36,H+5.75,V,3.37,.49,109,brand)
   box(e+s*1.68,H+6.24,V,3.89,.44,110,0xeee2c9)
-  side(e+s*.15,H+6.56,V,108,h-6.56,W,glass[j===2?8:1]|suite|across,5,round((h-6.56)/3.72)/6)
+  side(e+s*.15,H+6.56,V,108,h-6.56,W,glass[j===2?8:1]|terminalSuite|across,5,round((h-6.56)/3.72)/6)
   for(let k=-1;k<=0;k++){
    const a=V+k*63,b=a+63,top=profile(170,k),last=profile(170,k+1)
    quad([e+s*.12,top,a],[e+s*.12,last,b],[e+s*.12,H+h-.2,b],[e+s*.12,H+h-.2,a],0xa0b0b5,vent,7,.76)
@@ -417,7 +417,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    box(e+s*.61,H+6.71,v-4.11,1.16,h-6.71,.37,0xeae0d1)
    if(abs(k)===4){
     box(edge,H,v,5.39,h+1.9,10.43,0xb8aba0,stone,2,h/4)
-    side(edge+s*2.73,H+.4,v,6.9,h+.86,0xc5d9ea,glass[8]|suite|across,.5,round(h/3.5)/6)
+    side(edge+s*2.73,H+.4,v,6.9,h+.86,0xc5d9ea,glass[8]|terminalSuite|across,.5,round(h/3.5)/6)
     box(edge,H+h+1.87,v,5.9,.55,11.02,brand)
     box(edge,H+5.54,v,7.34,.42,10.92,white)
     panel(edge+s*2.81,H+6.7,v,9.47,2.58,j+10,-s)
@@ -431,7 +431,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    if(!close)continue
    const service=abs(k)<=2
    side(e+s*1.77,H+.22,v,6.83,4.95,slate)
-   side(e+s*1.84,H+.28,v,6.43,4.71,0xc7ced0,service?vent:glass[1]|across|suite,service?2:.34,service?.64:1/6)
+   side(e+s*1.84,H+.28,v,6.43,4.71,0xc7ced0,service?vent:glass[1]|across|terminalSuite,service?2:.34,service?.64:1/6)
    box(edge,H+5.47,v,1.49,.159,4.47,0xffdea6,solid)
    if(service)for(const n of [-1,1]){
     side(e+s*1.9,H+2.76,v+n*1.55,2.75,.66,0x284650)
@@ -510,10 +510,35 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
     if(near(x,f,80))panel(x,H+4.1,f+1.655,1.83,.69,j+10,2)
     if(n%2===0)box(x,H+5.18,f+1.44,1.98,.087,.33,0xffe6ae,solid)
    }
+   // In front of the desks, behind the glazed wall. Alternate ticket
+   // machines, queue belts and carry-on baggage by terminal and pier.
+   if(near(u,f,72)){
+    const row=(Math.abs(k*7+j*5+(s>0?1:0)))%3
+    for(let o of [-1,1]){
+     const a=u+o*3.5, d=f+1.975
+     if(row===0){
+      box(a,H+.214,d,.52,1.21,.38,silver)
+      box(a,H+1.35,d,.62,.57,.33,slate)
+      front(a,H+1.41,d+.175,.51,.44,0x76cde8,solid)
+      box(a,H+1.2,d+.19,.36,.075,.076,slate)
+     }else if(row===1){
+      for(let t of [-1,1]){
+       box(a+t*1.56,H+.2,d,.24,.047,.25,slate)
+       box(a+t*1.56,H+.25,d,.052,.94,.052,silver)
+      }
+      box(a,H+1.075,d,3.14,.089,.028,color)
+     }else{
+      box(a,H+.23,d,.51,.65,.36,o>0?0x865047:0x234958)
+      box(a+.06,H+.245,d+.188,.32,.45,.03,slate)
+      for(let t of [-1,1])box(a+t*.1,H+.835,d,.029,.43,.034,silver)
+      box(a,H+1.25,d,.25,.054,.049,slate)
+     }
+    }
+   }
    box(q+s*2.16,H+.16,f+1.23,.31,4.96,2.43,color)
   }
   box(q,H+.16,f+.37,4.15,4.93,.55,slate)
-  front(q,H+.27,f+.66,3.87,3.32,W,glass[1]|suite,1/6,1/6)
+  front(q,H+.27,f+.66,3.87,3.32,W,glass[1]|terminalSuite,1/6,1/6)
   box(q,H+.17,f+.73,.092,3.68,.12,silver)
   sign(q,H+4.14,f+2.39,-8.13,.93,53)
  }
@@ -600,7 +625,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    }
    return
   }
-  structure(u,V,frontage,108,h,0xd4e2e4,glass[j===2?8:1]|suite,14,round(h/3.68)/6)
+  structure(u,V,frontage,108,h,0xd4e2e4,glass[j===2?8:1]|terminalSuite,14,round(h/3.68)/6)
   for(const s of [-1,1])endCap(u,V,h,s,j,profile)
   // Distinct continuous roof silhouettes, clerestories, parapets.
   for(let b=-5;b<=5;b++){
@@ -661,7 +686,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    // Sloped glass entry above the concourse. The lower doors are divided
    // by metal stiles and pull handles instead of a single tinted wall.
    const point=(o,y,z)=>[q+o,H+y,wall+z]
-   quad(point(-15.47,h,5.6),point(15.47,h,5.6),point(15.47,7,1),point(-15.47,7,1),0xd9e5eb,glass[j===2?8:1]|suite,1.5,round((h-7)/3.65)/6)
+   quad(point(-15.47,h,5.6),point(15.47,h,5.6),point(15.47,7,1),point(-15.47,7,1),0xd9e5eb,glass[j===2?8:1]|terminalSuite,1.5,round((h-7)/3.65)/6)
    box(q,H+h-.36,wall+4.8,30.97,.69,2.37,white)
    const doors=near(q,wall,144)
    if(doors)passengerBay(q,wall,j,b)
@@ -672,7 +697,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    else for(let m=-4;m<=4;m++){
     let f=m*3.41
     line(point(f,7,1.13),point(f,h,5.79),.104,white)
-    if(!doors)front(q+f,H+.49,wall+2.34,3.16,4.65,0xc3d1d7,glass[6]|suite,1/6,1/6)
+    if(!doors)front(q+f,H+.49,wall+2.34,3.16,4.65,0xc3d1d7,glass[6]|terminalSuite,1/6,1/6)
     else box(q+f+1.62,H+.19,wall+2.34,.13,5.64,.24,slate)
     front(q+f,H+2.05,wall+2.38,3.16,.121,white)
     if(abs(m)===1&&abs(q-x)<315){
@@ -723,11 +748,11 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
     const strip=Z+421.2
     front(q,H+7.04,strip+1.67,28.63,5.41,0xe8dfc8,stone,7,1.37)
     for(const s of [-1,1]){
-     front(q+8.63*s,H+7.27,strip+1.81,10.29,2.38,0xabbdbd,glass[1]|suite,.5,1/6)
+     front(q+8.63*s,H+7.27,strip+1.81,10.29,2.38,0xabbdbd,glass[1]|terminalSuite,.5,1/6)
      if(k%2===0)flights(q+8.63*s,9.74,strip+1.9,9.72,2.15,0)
-     else front(q+8.63*s,H+9.74,strip+1.9,10.33,2.15,0xbbd8e2,glass[1]|suite,.5,1/6)
+     else front(q+8.63*s,H+9.74,strip+1.9,10.33,2.15,0xbbd8e2,glass[1]|terminalSuite,.5,1/6)
      box(q+s*1.24,H+6.87,strip+1.9,2.47,3.23,.21,0x334351)
-     front(q+1.24*s,H+7,strip+2.05,2.3,2.94,W,glass[5]|suite,1/6,1/6)
+     front(q+1.24*s,H+7,strip+2.05,2.3,2.94,W,glass[5]|terminalSuite,1/6,1/6)
      box(q+s*.27,H+7.77,strip+2.12,.074,.91,.08,silver)
     }
     box(q,H+10.47,strip+1.98,7.16,1.35,.36,color)
@@ -812,13 +837,13 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
   box(a,H+15.93,v,7.74,.46,7.23,white)
   hit(a,v,7.26,6.82)
   if(!near(a,v,315))return
-  front(a,H+.4,v+3.47,6.24,10.09,0xc5d0d2,glass[1]|suite,.5,.5)
+  front(a,H+.4,v+3.47,6.24,10.09,0xc5d0d2,glass[1]|terminalSuite,.5,.5)
   front(a,H+.27,v+3.59,3.35,3.11,slate)
   front(a,H+.36,v+3.62,3.07,2.87,0x908a78)
   front(a,H+.36,v+3.66,.04,2.87,slate)
   sign(a,H+3.71,v+3.54,-6.21,.92,49)
   for(const q of [-1,1]){
-   side(a+3.65*q,H+.39,v,6.27,15.18,0xceced0,glass[1]|suite|across,.5,4/6)
+   side(a+3.65*q,H+.39,v,6.27,15.18,0xceced0,glass[1]|terminalSuite|across,.5,4/6)
    box(a+3.64*q,H,v+3.31,.38,15.98,.36,white)
    box(a+3.64*q,H,v-3.31,.38,15.98,.36,white)
   }
@@ -903,7 +928,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
    for(let k of [-1,1]){
     const a=u+k*37
     box(a,H,v-47.14,15,22.18,6,airlines[j]);hit(a,v-47.14,15,6)
-    front(a,H+.21,v-50.2,11.6,21,0xc0d3e5,glass[1]|suite,.66,1)
+    front(a,H+.21,v-50.2,11.6,21,0xc0d3e5,glass[1]|terminalSuite,.66,1)
     box(a,H+22.13,v-47,15.47,.48,6.61,white)
     if(close)for(const d of [-1,1]){
      box(a+d*4.7,H+.16,v-50.24,.25,22,.47,white)
@@ -956,7 +981,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
  // drop away before the full airport transitions to the skyline mesh.
  function hotelTower(a,b,w,d,levels,accent,stonework,skin){
   const top=H+10.45+levels*3.58,nearby=near(a,b,690)
-  const surf=glass[skin]|suite
+  const surf=glass[skin]|terminalSuite
   for(let s of [-1,1]){
    front(a,H+10.42,b+s*d/2,w,top-H-10.42,W,surf,round(w/3.86)/6,levels/6)
    side(a+s*w/2,H+10.42,b,d,top-H-10.42,W,surf|across,round(d/3.96)/6,levels/6)
@@ -1038,7 +1063,7 @@ function makeApproach({hit,treeAt,carAt,structure,disc,sign,ribbon}){
   // The podium is deliberately hollow at the centre. This lets a driver
   // see the imported furniture through the lobby doors without z fighting.
   hit(u,v+1,108,66)
-  box(u,H+5.14,v+1,108,5.19,66,0xd0d5cc,glass[6]|suite,4.5,1/6)
+  box(u,H+5.14,v+1,108,5.19,66,0xd0d5cc,glass[6]|terminalSuite,4.5,1/6)
   box(u,H,v+7.5,108,5.13,53,ink)
   for(const q of [-1,1])box(u+q*31.12,H,v-25.47,45.76,5.14,13.05,ink)
   box(u,H+9.85,v+1,111,.77,69,rock)
