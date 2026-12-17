@@ -597,7 +597,7 @@ body.localModel.driver.clean #workBar{visibility:hidden}
 #modelNotes{color:#cad6dd;font-size:12px;line-height:1.6;margin:6px 0 16px}
 #modelNotes summary{cursor:pointer}#modelNotes a{color:#99e3ff}
 /* Use a single sheet of studio renders for the selector. */
-body:not(.showroom) :is(#editionStatus,#bayTabs){display:none}
+body:not(.showroom) #pausePane :is(#editionStatus,#bayTabs){display:none}
 body.showroom #pausePane .panel{gap:11px;padding:clamp(14px,2.1vw,25px);background:linear-gradient(137deg,#1b2331 0%,#0d111a 76%)}
 #bayTabs{flex-shrink:0;background:#070c1491;border:1px solid #7d9ec12b;gap:4px;padding:4px;border-radius:11px}
 #pausePane #bayTabs button{height:33px;color:#b3c0d2;font-size:13px;font-weight:650;background:none;border:0;box-shadow:none;border-radius:7px}
@@ -639,6 +639,24 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 #extras label{display:flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9px;font-size:12px;font-weight:650;color:#e3e8ef;background:#ffffff0b}
 #extras select{width:49%;margin-left:auto;font-size:13px;padding:7px 10px;background:#141e2d;border:1px solid #ffffff24;border-radius:7px;color:#f0f3fa}
 #extras input[type=checkbox]{accent-color:#ffbd67;margin:0}
+#pages #aureliaExplore h2:first-child{margin-top:4px}
+.aurCircuit{color:#87e7d4;border:1px solid #7ad9c63d;background:linear-gradient(120deg,#123336,#162a37);padding:14px;border-radius:15px;display:grid;grid-template-columns:auto 33%;align-items:center;gap:12px 4px;margin-bottom:10px}
+.aurCircuit.gravel{color:#ffc477;border-color:#ffc47742;background:linear-gradient(120deg,#3c3026,#252632)}
+.aurCircuit svg{min-width:0;width:100%}
+.aurCircuit small{font:600 11px/1.5 Inter;display:block}
+.aurCircuit strong{display:block;color:white;font:600 17px/1.35 Inter;letter-spacing:-.5px;margin-top:4px}
+.aurCircuit footer{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.85fr;gap:7px}
+#pausePane #aureliaExplore button{font:600 12px Inter;padding:0 9px;height:42px;border-radius:10px;min-width:44px}
+#pausePane #aureliaExplore .aurCircuit .aurStart{background:#91e7d3;color:#102629}
+#pausePane #aureliaExplore .gravel .aurStart{background:#ffbd69;color:#302214}
+#pausePane #aureliaExplore button:disabled{opacity:.4}
+.aurStop{display:flex;align-items:center;gap:6px;border-top:1px solid #ffffff18;padding:6px 0;font:500 13px/1.4 Inter}
+.aurProgress{display:flex;align-items:center;gap:10px;font:500 12px Inter;margin-top:18px}
+.aurProgress progress{flex:1;min-width:36px;width:40px;height:7px;accent-color:#87e7d4}
+.aurProgress b,.aurCheck{color:#87e7d4}
+.aurStop span{flex:1}
+.aurStop svg{width:20px;flex-shrink:0;margin-right:3px}
+#pausePane #aureliaExplore button[data-go]{color:#ffbf62}
 </style></head>
 <body>
 <canvas id="gpu" hidden></canvas><canvas id="screen" aria-label="Sundrive open world driving game"></canvas>
@@ -928,6 +946,8 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <h2>Transmission</h2><div class="row wide" id="shift"><button>Automatic</button><button>Manual</button></div><p id="shiftNote"></p>
 </section>
 <section hidden><button class="big" id="quitRace" hidden>Leave race</button>
+<div hidden id="aureliaExplore"></div>
+<div id="pacificExplore">
 <h2>Pacifica International Raceway</h2>
 <div id="pirCourse" class="row wide"><button>Grand Prix</button><button>Ridge</button><button>Club</button></div>
 <p id="pirLap"></p>
@@ -944,9 +964,10 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <h2>Endless drives</h2><div id="endless" class="row wide"><button>Urban</button><button>Suburban</button><button>Rural</button></div>
 <h2>Pacifica Island</h2><div class="row wide" id="starts"><button id="town">Downtown</button><button id="bay">Bridge</button><button id="hills">Suburbs</button></div>
 
+</div>
 <button id="find" class="big">Open GPS map</button>
-<h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
-<p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
+<div id="pacificSave"><h2>Saved drive</h2><div class="row wide"><button id="parkHere">Save here</button><button id="returnHere" disabled>Return</button></div>
+<p id="savedWhere">Keep your car, location, weather and GPS route on this device.</p></div><h2>Weather</h2><div id="skyModes" class="wide"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M6 20h12M6 13a6 6 0 1 1 12 0M12 1v2M2 7l2 1M22 7l-2 1"/></svg>Sunset</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Clear</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 15h14M3 19h18M7 7a5 5 0 0 1 10 0"/></svg>Fog</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M9 13l-2 5m6-3-2 6m6-8-2 5"/></svg>Rain</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 12 2 3 3 0 0 1 1 6M13 10l-5 6h5l-2 6 6-8h-5z"/></svg>Storm</button><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12zM17 3v5M14.5 5.5h5"/></svg>Dusk</button><button><svg viewBox="0 0 24 24"><path d="M18 18A9 9 0 0 1 8 4a9 9 0 1 0 10 14M16 3v6m-3-3h6"/></svg>Night</button><button>Night rain</button><button id="neon"><svg viewBox="0 0 24 24"><path d="M12 2 4 14h7l-1 8 10-13h-7l2-7Z"/></svg>Neon · City lights</button></div><p id="cityNote">Warm shop signs and streetlights in the city. Natural night across the bridge and in the countryside.</p>
 <h2>Island clock</h2><div class="row wide" id="dayModes"><button>Fixed</button><button>12 min</button><button>30 min</button></div>
 <label class="setting">Local time <output id="hourText"></output></label><input aria-label="Local time" type="range" id="localHour" min="0" max="1439" value="1043">
 <p>Set the time to start a full day with morning mist and passing storms. Choose a weather preset to hold the scene.</p>
@@ -1088,6 +1109,10 @@ await loadStage('FINISHING MATERIALS',12)
 @approach.js
 @aircraft.js
 @lands.js
+@racepark.js
+@landmarks.js
+@highlands.js
+@aurelia.js
 @specs.js
 @collection.js
 @dispatch.js

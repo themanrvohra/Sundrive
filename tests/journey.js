@@ -301,7 +301,13 @@ async function journey(){
   sample('flight',p.elapsed)
   console.log([...phases].join(' → '),p.distance.toFixed(1),'m',p.elapsed.toFixed(1),'s',p.impact.toFixed(2),'m/s')
   assert(!p.failed,p.failed);assert(p.taxiStep===2);assert(p.secured&&p.distance>=T.gap&&s.unlocked&&s.trained&&s.island!==from)
-  assert.equal(D.page,'Flight');click('Collect vehicle');assert(!D.plane)
+  assert.equal(D.page,'Flight')
+  if(!from){
+   click('Explore Aurelia')
+   assert(!$('aureliaExplore').hidden)
+   $('resume').click()
+  }else click('Collect vehicle')
+  assert(!D.plane)
   assert(T.dist(sim.loc,T.terminals[s.island])<1)
  }
  fly()

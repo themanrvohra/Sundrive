@@ -156,19 +156,23 @@ function causeway(){
   lamp(430.19,z+7,-1);lamp(409.81,z+7,1)
  }
 }
-const wayBoards=new Map()
-function highwayPanel(text,sub,code){
- let key=text+sub
- if(!wayBoards.has(key))wayBoards.set(key,texture(9,(b,n)=>{
-  b.fillStyle='#0c4b40';b.fillRect(0,0,n,n)
-  b.strokeStyle='#ecffef';b.lineWidth=7;b.beginPath();b.roundRect(7,12,498,488,15);b.stroke()
-  b.fillStyle='#e7eedc';b.save();b.scale(1,2.4);b.font='bold 49px Arial';b.fillText(text,28,95,365)
-  b.font='bold 29px Arial';b.fillText(sub,29,157,441)
-  b.fillStyle='#153865';b.beginPath();b.roundRect(405,33,77,71,7);b.fill()
-  b.fillStyle='#fff';b.font='bold 41px Arial';b.fillText(code,420,83,55);b.restore()
-  b.fillStyle='#ffd073';b.fillRect(28,435,180,20)
- }))
- return wayBoards.get(key)
+// These 3:1 road signs used to occupy a whole square layer per side.
+// A 512 × 256 half-layer keeps the horizontal lettering resolution while
+// freeing six layers for landscape and track art on a full asset load.
+function highwayPanel(obverse,reverse){
+ return texture(9,b=>{
+  for(const [i,[text,sub,code]] of [obverse,reverse].entries()){
+   b.save();b.translate(0,256*i);b.scale(1,.5)
+   b.fillStyle='#0c4b40';b.fillRect(0,0,512,512)
+   b.strokeStyle='#ecffef';b.lineWidth=7;b.beginPath();b.roundRect(7,12,498,488,15);b.stroke()
+   b.fillStyle='#e7eedc';b.save();b.scale(1,2.4);b.font='bold 49px Arial';b.fillText(text,28,95,365)
+   b.font='bold 29px Arial';b.fillText(sub,29,157,441)
+   b.fillStyle='#153865';b.beginPath();b.roundRect(405,33,77,71,7);b.fill()
+   b.fillStyle='#fff';b.font='bold 41px Arial';b.fillText(code,420,83,55);b.restore()
+   b.fillStyle='#ffd073';b.fillRect(28,435,180,20)
+   b.restore()
+  }
+ })
 }
 function guide(x,z,angle,text,sub,code='01'){
  let back=angle===PI?[z<0?'Lumen City':'High Country','↑  Downtown',z<0?'03':'09']:
@@ -177,7 +181,7 @@ function guide(x,z,angle,text,sub,code='01'){
   z>3370?['Summit','↑  North Freeway','09']:
   z>1900?['North Pass','↑  Oakwood','01']:['Oakwood','↑  Bay Bridge','01']
  if(z===1902)back[1]='↑  Summit'
- let id=highwayPanel(text,sub,code),reverse=highwayPanel(...back),w=11
+ const id=highwayPanel([text,sub,code],back),w=11
  group(x,4,z,16,760,()=>orient(x,z,angle,()=>{
   for(let s of [-1,1]){
    rod([s*w,0,0],[s*w,7.26,0],.112,.096,0x858989,10)
@@ -187,9 +191,13 @@ function guide(x,z,angle,text,sub,code='01'){
   for(let y of [5.8,6.83])box(0,y,0,w*2,.111,.11,0x68676c)
   for(let j=-w;j<w;j+=2)line([j,5.8,0],[j+1.99,6.83,0],.044,0xb9bfc3)
   box(3.6,5.025,0,9.56,3.14,.18,0x555960)
-  front(3.6,5.04,-.105,9.49,3.12,W,id|solid)
-  // The southbound face reads left-to-right from the opposite approach.
-  front(3.6,5.04,.105,-9.49,3.12,W,reverse|solid)
+  for(const side of [-1,1]){
+   const x0=3.6+side*4.745,x1=3.6-side*4.745,z=side*.105
+   const y0=side<0?.001:.501,y1=y0+.498
+   const a=[x0,8.16,z],b=[x1,8.16,z],c=[x1,5.04,z],d=[x0,5.04,z]
+   tri(a,b,c,W,id|solid,0,y0,1,y0,1,y1)
+   tri(a,c,d,W,id|solid,0,y0,1,y1,0,y1)
+  }
   for(let side of [-1,1])box(3.6,side<0?5.02:8.106,0,9.63,.058,.24,0xd2d5d0)
   for(let u of [-1.17,8.37])box(u,5.03,0,.06,3.15,.25,0xc6cccc)
   for(let a=0;a<3;a++){box(.57+a*3,4.89,-.52,.097,.09,1.12,metal);box(.57+3*a,4.92,-1.08,.896,.101,.214,bulb,solid)}

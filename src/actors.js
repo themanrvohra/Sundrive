@@ -355,14 +355,18 @@ function actors(A=0,B=1){
  carShade(dark)
  E.beam(x,z,sin(yaw),cos(yaw),2,+(!!keys[' ']||pad.hand||brakePressure>.08||shiftHold>0),+dark,models[vehicle].len||2.32)
  if(traffic){
-  for(let b of parkedCars)if(abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),0,0,0,2.25)
-  for(let b of movers)if(!b.offShift&&abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),1,+!!b.braking,+(dark||interiorZone(b.x,b.z)),2.25)
+  for(let b of parkedCars)if(abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),0,0,0,b.spec.len)
+  for(let b of movers)if(!b.offShift&&abs(b.x-x)<69&&abs(b.z-z)<69)E.beam(b.x+b.ox,b.z+b.oz,sin(b.a+b.oa),cos(b.a+b.oa),1,+!!b.braking,+(dark||interiorZone(b.x,b.z)),b.spec.len)
  }
- const variant=(b)=>((b.x-x)**2+(b.z-z)**2<(low?32:superUltra?196:ultra?145:86)**2)?0:16
  if(traffic){
   if(!streetPending&&typeof window!=='undefined'&&typeof Dispatch!=='undefined'&&Dispatch.state&&!paused)closeTraffic()
-  for(let b of parkedCars)if(visible(b.x,b.z,low?116:ultra?322:230))showTraffic(b,variant(b),true)
-  for(let b of movers)if(!b.offShift&&visible(b.x,b.z,low?155:ultra?433:310))showTraffic(b,variant(b),false)
+  // Draw the nearest vehicles first. A distant row of parked cars should
+  // never consume the frame budget before an oncoming vehicle.
+  streetDraw.length=0
+  for(let b of parkedCars)if(visible(b.x,b.z,low?128:superUltra?405:ultra?350:255))streetDraw.push(b)
+  for(let b of movers)if(!b.offShift&&visible(b.x,b.z,low?174:superUltra?515:ultra?465:338))streetDraw.push(b)
+  streetDraw.sort((a,b)=>streetDistance(a)-streetDistance(b))
+  for(let b of streetDraw)showTraffic(b,0,!!b.park)
  }
  if(race)raceObjects()
  if(walkers&&abs(z+2789)<137)cycleLane(visible)
@@ -580,36 +584,85 @@ function cityNightDetails(){
   })
  }
 }
-// The garage's wheel families in a lower triangle budget. The moving
-// metalwork rotates continuously, with independent travel for each hub.
+// Shared local wheel sections. All three levels keep each donor's tire
+// diameter, spoke count, spoke phase and metal-to-rubber ratio.
 const rollingRims=[]
 function trafficHardware(){
- for(const [spokes,edge,tint,split,wide] of [
-   [5,.257,0xc1c3c2,true,false],[10,.244,0xd1ceca,false,false],
-   [6,.194,0x70727b,false,true],[7,.239,0x5d626e,false,true],
-   [8,.206,0xb3b1a9,false,false],[6,.25,0xa6a8ad,true,false]
+ for(const [spokes,edge,tint,style] of [
+   [5,.258,0xb6bec6,'split'],[10,.244,0xc0c5c9,'touring'],
+   [6,.194,0x78808c,'truck'],[7,.233,0x818b98,'aero'],
+   [8,.206,0xb3b6b9,'steel'],[6,.25,0x979fa8,'split']
  ]){
   const set=[]
-  for(const detail of [true,false]){
-   const start=E.size(),n=detail?24:12
-   const at=(a,u,r)=>[u,.338+r*sin(a),r*cos(a)]
+  const at=(a,u,r)=>[u,.338+r*sin(a),r*cos(a)]
+  const truck=style==='truck',steel=style==='steel',aero=style==='aero',split=style==='split'
+  for(let level=0;level<3;level++){
+   const start=E.size(),near=level===0,far=level===2,n=near?32:16
    for(let k=0;k<n;k++){
     const a=tau*k/n,b=tau*(k+1)/n
     const band=(u,v,r,t,col)=>quad(at(a,u,r),at(b,u,r),at(b,v,t),at(a,v,t),col)
-    band(.094,-.111,.338,.338,0x191a1f)
-    tri(at(a,.108,.334),at(b,.108,.334),at(a,.108,0),0x15171b)
-    if(detail){
-     band(.094,.108,.338,.316,0x202226)
-     band(.118,.121,edge,edge-.014,tint)
-     band(.112,.112,edge-.032,.082,0x424248)
-     tri(at(a,.133,.054),at(b,.133,.054),at(a,.133,0),0x71737a)
-     tri(at(a,-.113,.338),at(b,-.113,.338),at(a,-.113,0),0x121315)
+    const cap=(u,r,col)=>tri(at(a,u,r),at(b,u,r),at(a,u,0),col)
+    // A continuous tire shoulder closes the tread-to-sidewall gap when
+    // the front wheels are turned. Set the rotor behind the barrel lip.
+    if(near){
+     band(-.116,-.096,.315,.338,0x16181e)
+     band(-.096,.092,.338,.338,0x1c1e23)
+     band(.092,.116,.338,.321,0x25282d)
+     band(.116,.124,.321,edge+.014,0x1b1d23)
+     band(.124,.121,edge+.014,edge,0x282a30)
+     band(.121,.127,edge,edge-.011,tint)
+     band(.127,.086,edge-.011,edge-.018,0x454954)
+     cap(-.116,.315,0x11141a)
+     cap(.086,edge-.018,0x191b20)
+     if(truck&&k%2===0)quad(at(a,-.095,.339),at(a+.09,-.095,.339),at(a+.16,.095,.339),at(a+.07,.095,.339),0x292b30)
+    }else if(!far){
+     band(-.108,.099,.338,.338,0x191b21)
+     band(.099,.121,.338,edge,0x202229)
+     band(.121,.123,edge,edge-.017,tint)
+     cap(-.108,.338,0x10131a)
+     cap(.109,edge-.017,0x33373d)
+     cap(.139,.052,0x666b74)
+    }else{
+     band(-.105,.098,.338,.338,0x191b21)
+     cap(.098,.338,0x191b21)
+     cap(.113,edge,steel?0x666a74:0x3b3f48)
+     if(k%2===0)tri(at(a,.151,.053),at(2*b-a,.151,.053),at(a,.151,0),0x565960)
+    }
+   }
+   if(near){
+    for(let k=0;k<18;k++){
+     const a=tau*k/18,b=tau*(k+1)/18
+     const r=edge*(steel||aero?.87:.79)
+     quad(at(a,.095,r),at(b,.095,r),at(b,.095,.063),at(a,.095,.063),steel||aero?0x656974:0x52555a)
+     tri(at(a,.143,.052),at(b,.143,.052),at(0,.143,0),0x454853)
     }
    }
    for(let k=0;k<spokes;k++){
-    const a=tau*k/spokes,w=wide?.24:.087
-    quad(at(a-.24,.127,.03),at(a+.27,.127,.03),at(a+w+.1,.122,edge),at(a-w+.1,.122,edge),tint)
-    if(detail&&split)quad(at(a-.26,.128,.058),at(a-.14,.128,.058),at(a-.22,.123,edge),at(a-.33,.123,edge),0x929396)
+    const a=tau*k/spokes
+    const width=aero?.318:truck?.151:steel?.24:.075
+    const stem=aero?.37:truck?.30:steel?.33:.185
+    const blade=(offset,w,finish)=>{
+     const root=far?0:.045
+     const shift=a+offset
+     const p=at(a-stem,.134,root),q=at(a+stem,.134,root)
+     const lip=far?.134:.126
+     const r=at(shift+w,lip,edge-.004),s=at(shift-w,lip,edge-.004)
+     if(near){
+      const mid=at(a,.143,root),tip=at(shift,.133,edge-.004)
+      quad(p,mid,tip,s,shadeColor(finish,.79))
+      quad(mid,q,r,tip,finish)
+      quad(p,s,at(shift-w,.111,edge-.004),at(a-stem,.113,root),shadeColor(finish,.48))
+     }else if(far)tri(p,r,s,shadeColor(finish,.82))
+     else quad(p,q,r,s,finish)
+    }
+    if(split){
+     blade(.146,far?.126:.062,tint)
+     blade(-.149,far?.114:.061,shadeColor(tint,.82))
+    }else blade(aero?.228:.071,width+(far?.03:0),tint)
+    if(near&&k<6){
+     const angle=tau*k/min(6,spokes)
+     quad(at(angle-.14,.145,.029),at(angle+.14,.145,.029),at(angle+.11,.145,.042),at(angle-.11,.145,.042),0xb1b5be)
+    }
    }
    set.push([start,E.size()])
   }
@@ -638,16 +691,24 @@ function trafficWheel(b,i){
 // Every id refers to a regular selectable garage car. The first two
 // levels are resident. Stream the close-up shells after leaving the menu.
 let streetPending=false,streetBytes
+function decodeStreet(pack){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(pack)
+ const raw=atob(pack),out=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
+ return out
+}
 function bakeRoadFleet(){
  streetBytes=new Uint8Array(E.memory.buffer,E.streetSlot(),160000)
  for(const [id,lods] of Object.entries(npcBodies)){
   const donor=collection.find(c=>c.id===id)
   const {radius,wb,hub,len}=donor.spec
-  const ranges=lods.map(pack=>Uint8Array.from(atob(pack),c=>c.charCodeAt(0)))
+  const ranges=lods.map(decodeStreet)
   const rim=/^(raptor|bronco|defender|f150)$/.test(id)?2:/^(model3|cyber|taycan)$/.test(id)?3:
    /^(beetle|sprinter|volvo|micra)$/.test(id)?4:/^(r34|gtr|grsupra|mx5|camaro|mustang)$/.test(id)?5:
    /^(a8|m5|sclass|ghost|escalade|navigator|cx5|xc90|tucson|jetta|focus)$/.test(id)?1:0
-  fleet.push({id,spec:donor.spec,ranges,radius,wb,hub,len,rim,roof:donor.spec.cab===1?1.64:donor.base===8||donor.base===13||donor.base===14?1.13:1.42})
+  const [roof,seatZ]=npcCabins[id]
+  const size=clamp(.56+.087*len+.162*roof,.93,1.14)
+  fleet.push({id,spec:donor.spec,ranges,radius,wb,hub,len,rim,roof,seatZ,size})
  }
 }
 async function closeTraffic(){
@@ -655,14 +716,18 @@ async function closeTraffic(){
  streetPending=true
  try{
   const src=collectionFiles.streets
-  const stream=src?new Blob([Uint8Array.from(atob(src),c=>c.charCodeAt(0))]).stream():(await fetch('vehicles/streets.bin')).body
+  // The previous Home Screen worker can still control the first updated tab.
+  // Keep its cached detail mesh separate from this generation of traffic.
+  const path=location.protocol==='file:'?'vehicles/streets.bin':'vehicles/streets.bin?v=31'
+  const stream=src?new Blob([decodeStreet(src)]).stream():(await fetch(path)).body
   const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const view=new DataView(data)
   if(view.getUint32(0,false)!==0x53545231)throw Error('Street car header')
   let at=4
   const list=fleet.map(()=>{
    const n=view.getUint32(at,true);at+=4
-   if(n<4||n>streetBytes.length||n!==4+9*view.getUint16(at,true)+7*view.getUint16(at+2,true))throw Error('Street car mesh')
+   const vertices=view.getUint16(at,true),faces=view.getUint16(at+2,true)
+   if(!vertices||vertices>10000||!faces||n>streetBytes.length||n!==4+9*vertices+7*faces)throw Error('Street car mesh')
    const model=new Uint8Array(data,at,n);at+=n;return model
   })
   if(at!==data.byteLength)throw Error('Street car package')
@@ -708,36 +773,74 @@ function streetVehicle(b,parked){
  b.bodyColor=carColors[(hash>>>17)%carColors.length]
  return model
 }
+const streetDraw=[],islandDetail=new Map()
+function streetDistance(b){
+ return (b.x+(b.ox||0)-x)**2+(b.z+(b.oz||0)-z)**2
+}
+function streetDetail(b,car,range){
+ // Hysteresis keeps a car coasting beside the camera at one level.
+ // Streamed island cars are reconstructed each frame, keyed to the lane.
+ const previous=b.key==null?b.streetLevel:islandDetail.get(b.key)
+ const near=(low?13:superUltra?48:ultra?39:27)*car.size
+ const mid=(low?28:superUltra?92:ultra?75:55)*car.size
+ if(car.fine&&range<near*near*(previous===0?1.27:1))return 0
+ if(range<mid*mid*(previous<=1?1.27:1))return 1
+ return 2
+}
 function showTraffic(b,far,parked){
  const a=b.a+(b.oa||0),A=sin(a),B=cos(a),X=b.x+(b.ox||0),Z=b.z+(b.oz||0)
- const car=streetVehicle(b,parked),range=(X-x)**2+(Z-z)**2
- const close=range<(low?23:ultra?63:46)**2&&E.size()<1705000
+ const car=streetVehicle(b,parked),range=streetDistance(b)
  const tint=b.rivalPaint??b.bodyColor??carColors[b.color%8]??bodyPalette[3]
  const tick=b.indicator&&clock%.72<.36?b.indicator:0
  const dir=+!!(climate>=2||rain||interiorZone(X,Z))
- const fine=car.fine&&close&&range<(low?11:ultra?37:24)**2&&E.size()<1664000
- const packet=fine?car.fine:car.ranges[close?0:1]
- const count=packet[2]+packet[3]*256
- if(E.size()+count+1400>1765000)return
+ const start=E.size()
+ let level=streetDetail(b,car,range)
+ if(start>=1664000&&level===0)level=1
+ if(start>=1705000)level=2
+ let packet,rim
+ for(;level<3;level++){
+  packet=level===0?car.fine:car.ranges[level-1]
+  rim=rollingRims[car.rim][level]
+  const count=packet[2]+packet[3]*256+4*(rim[1]-rim[0])
+  if(start+count+(parked?0:level===0?320:level===1?80:0)<=1765000)break
+ }
+ if(level===3)return
+ if(b.key==null)b.streetLevel=level
+ else{
+  if(islandDetail.size>384)islandDetail.delete(islandDetail.keys().next().value)
+  islandDetail.set(b.key,level)
+ }
  const bob=parked?0:clamp((b.v||0)*.00046,0,.012)*sin((X+Z)*.37)
  streetBytes.set(packet)
  const hits=b.crush?.length||0
  for(let j=0;j<hits;j++)E.motorDent(j,...b.crush[j])
- E.motorBody(packet.length,X,Z,A,B,tint,+!!b.braking,tick,dir,bob,+!!b.matte,hits)
- const rim=rollingRims[car.rim][close?0:1]
+ E.motorBody(packet.length,X,Z,A,B,tint,+!!b.braking,tick,dir,bob,+!!b.matte,hits,plate)
  const scale=car.radius/.338
  for(let i=0;i<4;i++){
   const k=i%2?1:-1,u=k*car.hub,v=(i<2?-1:1)*car.wb*.5
   const yaw=a+trafficWheel(b,i),spin=b.rolls?.[i]||0
   E.rimBody(...rim,X+B*u+A*v,Z+B*v-A*u,k*sin(yaw)*scale,k*cos(yaw)*scale,scale,-k*sin(spin),cos(spin))
  }
- if(!parked&&close&&range<32*32){
-  // Driver silhouette under the donor's roofline.
-  const start=E.size(),headY=car.id==='sprinter'?1.68:car.roof-.263
-  const u=-.37
-  oval(u,headY-.27,.02,.193,.229,.144,0x222934,6,4)
-  oval(u,headY,.058,.096,.129,.105,0x895c4a,8,5)
-  oval(u,headY+.066,.036,.099,.084,.104,0x282120,7,4)
+ if(!parked&&level<2){
+  const start=E.size(),headY=car.roof-.265,u=-car.spec.width*.405,v=car.seatZ
+  const n=level===0?8:5
+  oval(u,headY-.27,v-.03,.193,.225,.137,0x263040,n-1,3)
+  oval(u,headY,v,.096,.129,.105,0x895c4a,n,level===0?5:3)
+  oval(u,headY+.067,v-.026,.099,.084,.104,0x282120,n-1,level===0?4:3)
+  if(level===0){
+   // Incline the upper half of the steering wheel towards the cowl.
+   const point=(a,r)=>[u+r*cos(a),headY-.283+r*sin(a),v+.342+r*sin(a)*.34]
+   for(let j=0;j<12;j++){
+    const a=j*tau/12,b=(j+1)*tau/12
+    quad(point(a,.171),point(b,.171),point(b,.15),point(a,.15),0x151820)
+   }
+   for(let s of [-1,1]){
+    const elbow=[u+s*.182,headY-.325,v+.104],grip=point(s>0?.4:PI-.4,.162)
+    rod([u+s*.129,headY-.19,v],elbow,.059,.046,0x263040,5)
+    rod(elbow,grip,.046,.031,0x263040,5)
+    oval(...grip,.038,.047,.034,0x895c4a,4,3)
+   }
+  }
   E.pose(start,X,bob,Z,A,B)
  }
 }

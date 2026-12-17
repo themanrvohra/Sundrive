@@ -609,7 +609,7 @@ let rubberAnchor=null
 function rubber(dt,off){
  displaceWater(off)
  let strength=clamp(max(slip*1.9,hitTimer*5,(keys[' ']||pad.hand)?.94:0,(brakePressure-.77)*1.85),0,1)
- const sand=off&&z< -2853&&z> -2924
+ const sand=off&&(z< -2853&&z> -2924||typeof Aurelia!=="undefined"&&!endless&&x>Transit.U+6090&&Aurelia.onRoad(x,z)===2)
  if(sand)strength=.33+.34*strength
  if((off&&!sand)||strength<.143||abs(speed)<(sand?.82:3)||hop>.074){rubberAnchor=null;return}
  markTimer-=dt

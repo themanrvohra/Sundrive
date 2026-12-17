@@ -51,6 +51,7 @@ function raceGrid(c,mode=0){
  return r
 }
 function advanceRace(r,dt){
+ if(r.c?.park)return RacePark.advance(r,dt)
  if(r.c?.meridian)return Peninsula.advance(r,dt)
  r.time+=dt
  if(r.time<0)return
@@ -92,6 +93,7 @@ function advanceRace(r,dt){
 }
 function raceObjects(){
  let r=race
+ if(r.c?.park)return RacePark.objects(r)
  if(r.c?.meridian)return Peninsula.objects(r)
  for(let b of r.bots)if(!b.done&&hypot(x-b.x,z-b.z)<365){
   showTraffic(b,0,false);E.beam(b.x,b.z,sin(b.a),cos(b.a),1,+!!b.braking,+(climate>=2),2.25)

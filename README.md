@@ -1,6 +1,15 @@
-# SunDrive 30 • Coast to Coast
+# SunDrive 31 • Aurelia
 
 Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
+
+## What to try in V31
+
+- **Fly by tilting your phone.** In Free Flight tap **Tilt** on a secure site. Grant motion access and hold still until the button turns green. Pull the top edge toward you to climb and lower one edge to bank. **Center** resets your grip. Leave AP off to fly manually. See [sensitivity and controls](docs/Tilt.md).
+- **Land on Aurelia.** Choose **Explore Aurelia** after parking or open **Pause → Explore** while driving on that island. The [island guide](docs/Aurelia.md) covers all 17 stops. Start with Osprey Bridge, Veil Falls and Starwatch Observatory on the [highland roads](docs/Highlands.md).
+- **Run a time trial.** The [motor park](docs/RacePark.md) has a 6.95 km paved circuit and a 10.94 km dirt rally. Each saves lap and split times by vehicle.
+- **Drive through town at dusk.** Look for 18 apartment interiors with darker glass and lighting that varies by unit. The [windows](docs/Windows.md) use layered artwork. Moving and parked [traffic](docs/Traffic.md) uses 36 garage models at three distances.
+
+## Getting started
 
 ![F40 at Bay Bridge, captured from the game](src/pacifica.webp)
 
@@ -10,7 +19,7 @@ Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** betwee
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V30** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V31** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 

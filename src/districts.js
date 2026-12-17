@@ -951,11 +951,16 @@ const streetAsset=(()=>{
    const u=side&&!up?2:0,v=up?2:1
    const l=min(point[A+u],point[B+u],point[C+u]),r=max(point[A+u],point[B+u],point[C+u])
    const lo=min(point[A+v],point[B+v],point[C+v]),hi=max(point[A+v],point[B+v],point[C+v])
+   // The two triangles of a sash share the same extents. Keep its
+   // floor and bay in the UV seed, even on floors above the first.
+   const axis=side?0:2
+   const bay=pane?2+abs(round((l+r)*.019+min(point[A+axis],point[B+axis],point[C+axis])*.013))%83:0
+   const storey=pane?2+abs(round((hi+lo)*.031))%73:0
    for(let q=0;q<3;q++){
     const f=face[n*3+q]*3,p=n*15+q*5
     for(let a=0;a<3;a++)vertex[p+a]=point[f+a]*.001
-    vertex[p+3]=pane?((point[f+u]-l)/max(1,r-l)+abs(round((l+r)*.003))%6)/6:point[f+u]/4200
-    vertex[p+4]=pane?(hi-point[f+v])/max(1,hi-lo)/6:-point[f+v]/3200
+    vertex[p+3]=pane?bay+(point[f+u]-l)/max(1,r-l)/6:point[f+u]/4200
+    vertex[p+4]=pane?storey+(hi-point[f+v])/max(1,hi-lo)/6:-point[f+v]/3200
    }
   }
   return {vertex,mat,shade,nf}
@@ -965,7 +970,7 @@ const streetAsset=(()=>{
   const first=E.size()
   if(first+nf>1715000)return false
   const wall=glass[style%8]|suite
-  const layer=[0,wall|(dir%2?across:0),wall|(dir%2?0:across),shingles,stone,cedar]
+  const layer=[0,wall,wall|across,shingles,stone,cedar]
   for(let n=0,a=0;n<nf;n++,a+=15)
    E.tri(p[a],p[a+1],p[a+2],p[a+3],p[a+4],p[a+5],p[a+6],p[a+7],p[a+8],p[a+9],p[a+10],p[a+11],p[a+12],p[a+13],p[a+14],shade[n],layer[mat[n]],0,0,0)
   E.pose(first,X,Y,Z,sin(dir*PI*.5),cos(dir*PI*.5))

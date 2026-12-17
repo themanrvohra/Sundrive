@@ -35,20 +35,21 @@ const Lands=(()=>{
    }
    for(let i=0;i<28000;i++)fill(dev()*512,dev()*512,1,1,dev()>.5?'#23071721':'#f4c8aa1b')
    for(let j=0;j<3;j++)for(let r=0;r<3;r++){
-    let x=35+173*r,y=33+j*168,t=dev()
+    // Centre each clear 86 by 109 opening exactly inside a third of
+    // the atlas. The room ray must never draw over the stone surrounds.
+    let x=(r+.5)*n/3-48,y=(j+.5)*n/3-58.5,t=dev()
     fill(x-7,y-8,109,139,'#32191975')
     fill(x-5,y-7,106,127,'#ead2ac')
     fill(x,y,96,119,'#2c2930')
     const g=b.createLinearGradient(x,y,x+36,y+120)
-    g.addColorStop(0,t<.29?'#8c7365':'#597287');g.addColorStop(.47,t<.29?'#cca277':'#3a4858');g.addColorStop(1,t<.29?'#785045':'#132333')
+    g.addColorStop(0,t<.29?'#423d41':'#3b5163');g.addColorStop(.55,t<.29?'#59565b':'#455565');g.addColorStop(1,'#1e2d3b')
     fill(x+5,y+4,86,109,g)
-    if(t<.29){fill(x+46,y+4,1,25,'#472d22');fill(x+33,y+28,26,11,'#ffe7b4')}
-    for(let a=0;a<10;a++)fill(x+6+8*a,y+89-dev()*20,8,20,'#15203452')
+    for(let a=0;a<10;a++)fill(x+6+8*a,y+89-dev()*20,8,20,'#15203425')
     for(let a=0;a<2;a++){
      let u=x+5+72*a
-     fill(u,y+4,14,108,'#e8ecf134');fill(u+4,y+4,4,108,'#f6cfb12e')
+     fill(u,y+4,14,108,'#e8ecf116');fill(u+4,y+4,4,108,'#f6cfb10d')
     }
-    for(let a=0;a<3+Math.floor(t*12);a++)fill(x+5,y+4+4*a,86,3,'#c5b4a6a1')
+    fill(x+5,y+4,86,5,'#17181e68')
     fill(x+46,y+2,4,111,'#30292b');fill(x+3,y+55,90,4,'#30292b')
     fill(x-10,y-11,115,9,'#e1c5a4');fill(x-9,y-4,114,3,'#4a2a2777')
     fill(x-8,y+120,112,8,'#e6d3b6');fill(x-7,y+128,112,3,'#4a2a2766')
@@ -134,6 +135,7 @@ const Lands=(()=>{
  function height(X,V){
   if(!extension(X,V))return E.ground(V)
   if(X<1750)return portal.elevation(X,V)
+  if(X>=U+6150&&typeof Aurelia!=="undefined")return Aurelia.alt(X,V)
   return H+elevated(X,V)
  }
  const air=(u,v)=>u>=-2350&&u<=2350&&v>=-2100&&v<=2205
@@ -141,11 +143,13 @@ const Lands=(()=>{
   let u=X-U,v=V-Z
   if(abs(V-4080)<10&&X>1235&&X<2260)return true
   if(air(X-P,v)||air(u,v))return true
+  if(u>6090&&typeof Aurelia!=='undefined')return Aurelia.onRoad(X,V)===1
   if(u>4809&&v< -2569&&v> -3191)return u>5920&&u<5971&&abs(v+2830)<84||Transit.onCourse(u,v)
   return u>=2300&&u<=6130&&abs(v)<=3250&&(abs(u-round(u/160)*160)<10||abs(v-round(v/160)*160)<10)
  }
  function barriers(solve,dt=0){
   if(x<1200)return
+  if(x>U+5750&&typeof Aurelia!=='undefined')Aurelia.boundary(solve)
   for(let o of sites)solve(o,false)
   for(const [key,b] of incidents){
    if(!near(b.x+b.ox,b.z+b.oz,190)){incidents.delete(key);continue}
@@ -175,7 +179,7 @@ const Lands=(()=>{
    if(!i){wall(X+2350,Z,1,2250);wall(X-2350,Z-1000,1,1106);wall(X-2350,Z+1168,1,1042)}
    else{
     wall(X-2350,Z,1,2240)
-    wall(U+6150,Z,1,3300);wall(U+4240,Z+3260,1910,1);wall(U+4240,Z-3260,1910,1)
+    wall(U+4240,Z+3260,1910,1);wall(U+4240,Z-3260,1910,1)
     for(let s of [-1,1])wall(U+2320,Z+(s===1?2740:-2690),1,575)
    }
   }
@@ -205,7 +209,7 @@ const Lands=(()=>{
   return true
  }
  function carAt(X,V,a,color=0,travel=0,braking=false,raised=false,serial,v=0,key=serial){
-  if(!near(X,V,145)||E.size()>margin)return false
+  if(!near(X,V,low?156:192)||E.size()>margin)return false
   const park=serial===undefined
   if(park)key='stall:'+X+','+V
   if(incidents.has(key))return false
@@ -980,11 +984,14 @@ const Lands=(()=>{
  // furniture, the display counter and the shelving texture.
  function shopfront(e,V,s,style,brand){
   const ink=inks[brand%13],deep=e-2.61*s,y=H+.16
-  side(deep,y,V,12.62,3.54,W,counterMaps[style%3]|solid,1,1)
+  // Menu boards behind the display glass face the same way as the sign.
+  const menu=brand===2||brand===15||brand===9||brand===22?0:brand===0||brand===10||brand===23?1:2
+  side(deep,y,V,12.62*s,3.54,W,counterMaps[menu]|solid,1,1)
   rect(e-1.26*s,V,2.8,12.7,y,0x928071,paving|solid,2,4)
   rect(e-1.26*s,V,2.8,12.7,y+3.7,0xccb594,solid)
   box(e,y+3.07,V,.26,.69,12.75,ink)
-  sign(e+s*.138,y+3.12,V,9.13,.58,brand,true)
+  // Opposite shop windows face opposite directions along the street.
+  sign(e+s*.138,y+3.12,V,9.13*s,.58,brand,true)
   box(e,y+.04,V,.16,.34,12.65,ink)
   box(e,y+3.02,V,.156,.039,12.65,0xffcd83,solid)
   for(let k=-3;k<=3;k++)box(e,y,V+2*k,.18,3.09,.094,0x252527)
@@ -1085,7 +1092,7 @@ const Lands=(()=>{
  }
  function office(a,b,k,dist){
   const h=32+6*(k%13),rise=round(h*.72),inset=3+2*(k%3)
-  const skin=glass[k%9]|suite,ink=[0x484f57,0x90745a,0x354658,0x364346][k%4]
+  const skin=glass[k%9]|officeSuite,ink=[0x484f57,0x90745a,0x354658,0x364346][k%4]
   const limestone=k%2?0xe1d9c7:0xc0c4c1
   const close=dist<225,mid=dist<392
   hit(a,b,44,72)
@@ -1115,13 +1122,13 @@ const Lands=(()=>{
   box(a,H+h+.56,b,23,4.89,29,0x888787,vent,3,1.36)
   box(a,H+h+5.4,b,23.63,.38,29.63,limestone)
   if(dist<121&&E.size()<margin)streetAsset('hvac',a-1.62,H+h+5.78,b+4.91)
-  box(a,H,b,43.8,5.35,70,0x465361,glass[5]|suite,2,.35)
+  box(a,H,b,43.8,5.35,70,0x465361,glass[5]|officeSuite,2,.35)
   box(a,H+4.83,b,45,.54,73,limestone,stone,8,.23)
   if(!mid)return
   for(let t of [-1,1]){
    const e=b+36*t
    front(a,H+.13,e-1.02*t,43.8,4.86,0xa69884,cedar,11,1)
-   front(a,H+.19,e-.97*t,11.8,4.31,0xb8cecd,glass[1]|suite,.68,.1667)
+   front(a,H+.19,e-.97*t,11.8,4.31,0xb8cecd,glass[1]|officeSuite,.68,.1667)
    box(a,H+4.06,e+1.72*t,16.72,.55,6.13,ink)
    box(a,H+3.92,e+4.8*t,16.68,.15,.18,0xffdfa5,solid)
    sign(a,H+4.07,e+4.88*t,-t*9.7,.52,46)
@@ -1130,7 +1137,7 @@ const Lands=(()=>{
     const x=a+n*4.2
     box(x,H,e,.36,5.07,.57,ink)
     if(abs(n)>=2){
-     front(x-2.1*Math.sign(n),H+.36,e-.7*t,3.88,3.96,W,glass[6]|suite,1/6,1/6)
+     front(x-2.1*Math.sign(n),H+.36,e-.7*t,3.88,3.96,W,glass[6]|officeSuite,1/6,1/6)
      box(x-2.1*Math.sign(n),H+4.39,e-.62*t,3.11,.12,.33,0xffdea7,solid)
     }
    }
@@ -1203,7 +1210,7 @@ const Lands=(()=>{
    }
    for(let q=-2;q<=2;q++){
     const X=u+s*6,V=v+q*12.9,m=(j+q+6)%6,h=11.3+m*.86
-    const e=X+s*12.67,style=(m+k)%4,mat=facades[style]
+    const e=X+s*12.67,style=(m+k)%4,mat=facades[style]|sashSuite
     const street=abs(e-x)<100&&abs(V-z)<125
     const shop=street&&s<0?shops.find(p=>p.i&&abs(e-p.x)<12&&abs(V-p.z)<5):null
     const store=shop||a<U+2640&&m%4!==1||a<U+3000&&q===0
@@ -1911,7 +1918,6 @@ const Lands=(()=>{
   }
   edge(true,1,3260,2320,6150)
   edge(true,-1,-3260,2320,6150)
-  edge(false,1,6150,-3260,3260)
   edge(false,-1,2320,-3260,-2100)
   edge(false,-1,2320,2205,3260)
  }
@@ -1976,7 +1982,10 @@ const Lands=(()=>{
   rect(U+4235,Z,3830,6520,H-.02,0x7b9864,lawn,383,650)
   const flying=!!Dispatch.plane,aerial=flying&&Dispatch.plane.alt>160
   const radius=aerial?417:low?438:ultra?781:620
-  const done=new Uint8Array(920)
+  const done=typeof Aurelia==='undefined'?new Uint8Array(920):Aurelia.reserved.slice()
+  if(typeof Aurelia!=='undefined'){
+   Aurelia.build(Dispatch.plane,hit,(...a)=>{margin=min(1693000,E.size()+3100);treeAt(...a)})
+  }
   margin=min(1682000,max(margin,E.size()+(aerial?12000:low?42500:74000)))
   for(let j=0;j<=23;j++)roadLine(U+2400+j*160,Z+(j>15?320:0),17,j>15?5776:6416)
   for(let j=-20;j<=20;j++){
@@ -1995,7 +2004,7 @@ const Lands=(()=>{
   // Give the driver's block priority before any distant detail.
   const cells=[],cx=(x-U-2480)/160,cz=(z-Z-80)/160,r=radius/160
   for(let u=max(0,ceil(cx-r));u<=min(22,cx+r);u++)for(let v=max(-20,ceil(cz-r));v<=min(19,cz+r);v++){
-   if(u>=15&&v<=-16)continue
+   if(u>=15&&v<=-16||done[u*40+v+20])continue
    const d=hypot(cx-u,cz-v)*160
    if(d<=radius)cells.push({u,v,d})
   }
@@ -2070,7 +2079,7 @@ const Lands=(()=>{
    for(let dir of [-1,1])for(let j=-1;j<=1;j++)for(let i=-2;i<=2;i++){
     const road=(axis?J:I)+j,block=(axis?I:J)+i,p=block*160+dir*(progress-14)
     const u=axis?p:road*160+dir*3.22,w=axis?road*160-dir*3.22:p
-    if(u<2390||u>6090||abs(w)>3208||u>4790&&w<-2390||!near(U+u,Z+w,142))continue
+    if(u<2390||u>6090||abs(w)>3208||u>4790&&w<-2390||!near(U+u,Z+w,low?154:188))continue
     let id=abs((block-dir*n)*19+road*37+dir*7+axis*61)
     if(u>3510&&id%3)continue
     const serial=10000+(block-dir*n)*37+road*139+dir*7+axis*61
@@ -2352,8 +2361,11 @@ const Lands=(()=>{
  function scene(s,plane){
   AirModels.begin();aircraft.length=0
   if(endless){invalidate();incidents.clear();sites.length=trafficBoxes.length=0;return}
-  const canReuse=E.size()===dynamicStart&&!race&&(plane||x>1540&&extension(x,z))
-  const radius=plane?(plane.alt>140?225:50):23
+  const canReuse=E.size()===dynamicStart&&(!race||race.c?.park)&&(plane||x>1540&&extension(x,z))
+  // Open roads east of town have no parked traffic and use analytic
+  // ground collisions. Reuse the cached mesh until we approach the
+  // 52 m object collider margin. Protect a full vehicle length at speed.
+  const radius=plane?(plane.alt>140?225:50):x>U+6280?38:23
   const mask=(plane?4+16*plane.lane:0)|(low?1:ultra?2:0)|(plane?.alt>160?8:0)
   margin=min(1730000,dynamicStart+(low?40000:70000))
   if(canReuse&&cache&&cache.mask===mask&&cache.start===dynamicStart&&near(cache.x,cache.z,radius)){
@@ -2372,14 +2384,16 @@ const Lands=(()=>{
     E.indexStream(dynamicStart,cache.end,x,z,sx,sz,+(!hardware&&!plane&&climate<2&&!rain))
    }
   }
+  if(typeof Aurelia!=='undefined'&&x>U+1700)Aurelia.motion(plane)
+  if(!plane&&race?.c?.park)RacePark.objects(race)
   if(plane||x>1400)glideLights(plane)
   for(const [key,b] of incidents){
    if(!near(b.x+b.ox,b.z+b.oz,190)){incidents.delete(key);continue}
-   if((traffic||b.park)&&near(b.x+b.ox,b.z+b.oz,145))roadBody(b)
+   if((traffic||b.park)&&near(b.x+b.ox,b.z+b.oz,low?156:190))roadBody(b)
   }
   for(let i=0;i<2;i++)if(near(field(i),Z,plane?3550:low?2760:3260)){margin=min(1720000,E.size()+(low?15000:23500));airside(i)}
   if(!plane&&!streetPending&&traffic&&!paused)closeTraffic()
-  if(!plane&&x>U+2100){margin=min(1730000,E.size()+(low?18000:26000));trafficFlow()}
+  if(!plane&&x>U+2100&&x<U+6320){margin=min(1742000,E.size()+(low?23000:39000));trafficFlow()}
   if(!plane){
    kiosks()
    const job=s.job

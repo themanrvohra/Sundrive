@@ -126,6 +126,10 @@ async function check(){
  }
  for(const car of sim.collection.slice(Number(process.env.FROM??0),Number(process.env.TO??sim.collection.length))){
   global.gc?.()
+  // Changing vehicles keeps the last car's position and heading. Start
+  // each turn on the same paved lane so earlier tests can't leave a
+  // low-powered car struggling on the verge or against a curb.
+  $('town').click()
   sim.pause(true)
   await car.button.onclick()
   assert(!$('pausePane').hidden,'The garage must stay open after changing cars')
@@ -176,7 +180,7 @@ async function check(){
    if([midway,after].some(v=>Math.hypot(v[i+1]-before[i+1],v[i+2]-before[i+2])>.02))moved[+(before[i]>0)+2*(before[i+2]>0)]++
   }
   console.log('Moving vertices',moved)
-  assert(moved.every(n=>n>200))
+  assert(moved.every(n=>n>200),car.id+' wheel vertices moved (RL, RR, FL, FR): '+moved)
   assert(sim.rolls.every((v,i)=>Math.max(Math.abs(v),Math.abs(initialRoll[i]))>.01))
   capture(car.id+'cockpit',0,2)
   capture(car.id+'back',0)

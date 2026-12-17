@@ -380,13 +380,15 @@ function step(dt){
  const auto=typeof roadPilot!=='undefined'&&roadPilot.active?roadPilot.command(dt,v):null
  const gas=auto?auto.gas:keys.w?1:pad.acc,pedal=auto?auto.brake:keys.s?1:pad.dec
  const fwd=gas>.04,back=pedal>.04,hand=!!keys[' ']||pad.hand,input=auto?auto.axis:keys.a||keys.d?(keys.d?1:0)-(keys.a?1:0):pad.axis
- const off=onHighway(x,z)?!paved(x,z):(z<=178||z>=509)&&min(abs(x-84*round(x/84)),abs((z>=509?z-516:z)-84*round((z>=509?z-516:z)/84)))>(z>=509?6.6:10)
+ const soil=typeof Aurelia!=='undefined'&&!endless&&x>Transit.U+6090?Aurelia.onRoad(x,z):0
+ const gravel=soil===2
+ const off=soil?gravel:onHighway(x,z)?!paved(x,z):(z<=178||z>=509)&&min(abs(x-84*round(x/84)),abs((z>=509?z-516:z)-84*round((z>=509?z-516:z)/84)))>(z>=509?6.6:10)
  roughTires=off
  suspension(dt,v,a,off)
  const ford=off&&(z< -2926||typeof shallows!=="undefined"&&shallows(x,z))
  const film=ford?1:roadWater(),wet=film>.001&&!interiorZone(x,z),storm=climate===4
  const compound=tread===1?(off?.73:wet?1.118-.248*film:1.118):tread===2?(off?1.33:.957):1
- const surfaceGrip=v.mu*compound*(off?(v.cab===1||v.style==='rally'?.83:.61):1)
+ const surfaceGrip=v.mu*compound*(gravel?(v.style==='rally'?.86:.741):off?(v.cab===1||v.style==='rally'?.83:.61):1)
  // Four contact patches. Lateral load transfer makes the outside
  // patch count more. One tire in a puddle no longer wets an entire axle.
  let track=v.hub??((v.width||1.01)-.16),A=sin(yaw),B=cos(yaw)
@@ -508,7 +510,7 @@ function step(dt){
   R=clamp(R,-capR*traction,capR*traction)
  }
  }
- const loss=1.25*(tireState[0].flat+tireState[1].flat+tireState[2].flat+tireState[3].flat)+(ford?min(7,a*a*.015):0)+(wet?min(.26,film*(storm?.000113:.000069)*a*a*(frontWater+rearWater)):0)+(off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
+ const loss=1.25*(tireState[0].flat+tireState[1].flat+tireState[2].flat+tireState[3].flat)+(ford?min(7,a*a*.015):0)+(wet?min(.26,film*(storm?.000113:.000069)*a*a*(frontWater+rearWater)):0)+(gravel?.82:off?1.85:.21)+(throttle?0:.39)+a*.008+v.drag*a*a/m
  let scrub=effort**3*assist*(min(8.1,max(0,a-21)*.214)+drift*1.5)
  // Independent fictional braking thrusters. A finite tank permits about
  // two hard 60 mph stops. Jets cut before reverse and while off asphalt.

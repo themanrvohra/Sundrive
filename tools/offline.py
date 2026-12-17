@@ -21,6 +21,8 @@ const roadPack=(function(){
   }catch{request.reject()}
  }
  return async path=>{
+  // Disk wrappers are keyed by the asset name, without web cache revisions.
+  path=path.split("?")[0]
   if(!pending.has(path)){
    const asset=document.createElement('script')
    const req={}

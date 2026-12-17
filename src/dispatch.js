@@ -71,7 +71,8 @@ const Dispatch=(()=>{
    if(Number.isFinite(v.attached?.x))v.attached.x-=shift
   }
   const [u,b]=v.position
-  if(v.island?u<T.U-2350||u>T.U+6150||abs(b-T.Z)>3260:u< -1630&&!(typeof Peninsula!=="undefined"&&Peninsula.bounds(u,b))||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
+  if(!Number.isSafeInteger(v.aureliaSeen)||v.aureliaSeen<0)v.aureliaSeen=0
+  if(v.island?u<T.U-2350||u>T.U+9250||abs(b-T.Z)>3260:u< -1630&&!(typeof Peninsula!=="undefined"&&Peninsula.bounds(u,b))||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
   if(v.job&&(!Array.isArray(v.job.path)||!v.job.path.every(k=>loc(k)?.i===v.island)||!loc(v.job.path[v.job.stage])||![v.job.kind,v.job.stage,v.job.base,v.job.tip,v.job.elapsed,v.job.ready??0].every(Number.isFinite)))throw Error('Invalid trip')
   return v
  }
@@ -126,7 +127,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V30</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V31</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -196,7 +197,7 @@ const Dispatch=(()=>{
   if(!started||tab==='start'){startMenu();return}
   if(!$('gpsPane').hidden)gps(false)
   if(!$('pausePane').hidden)pause(false)
-  if(plane)muteFlight()
+  if(plane){muteFlight();airTilt.suspend()}
   if(plane&&tab!=='World')tab='Flight'
   if(tab!==page&&overlay.querySelector('.body'))overlay.querySelector('.body').scrollTop=0
   page=tab;paused=true;work.hidden=true;inputs={};flightPointer=null;resetInput();dirty=true;sound();render()
@@ -416,7 +417,7 @@ const Dispatch=(()=>{
    (s.free?'':`<progress value="${s.xp%100}" max="100"></progress>`)+
    stats([['Balance',money(s.cash)],['Experience',s.xp+' XP'],['Miles driven',s.miles.toFixed(1)],['Miles flown',s.airMiles.toFixed(1)],['Pilot rating',s.airStars.toFixed(2)+' ★'],['Expenses',money(s.costs)]])+
    actions(link('Save',()=>persist(true)),s.free?'':button('Export',exportSave),s.free?'':button('Import',importSave))+
-   actions(button('Main menu',startMenu),button('Race events',()=>{close();pause(true);selectTab(2)},'',!!s.job||s.island===1||level()<10))+
+   actions(button('Main menu',startMenu),button('Race events',()=>{close();pause(true);selectTab(2)},'',!!s.job||!s.island&&level()<10))+
    actions(s.free?button('Fuel & wear '+(s.expenses?'on':'off'),()=>{s.expenses=!s.expenses;persist();render()}):button('Accelerated '+(s.fast?'on':'off'),()=>{s.fast=!s.fast;persist();render()}),button(s.insurance?'Insured':'Insure · $650',()=>{if(T.spend(s,650)){s.insurance=true;persist();render()}},'',s.insurance))+
    (s.free?'':card(row('Collision repairs',money(serviceFees().repair))+info('Workshop pricing adds parts and labor to maintenance. Insurance covers 90% above $250. Resetting the car keeps the estimate until service.')+
     actions(button(s.shopRates?'Workshop rates on':'Workshop rates off',()=>{s.shopRates=!s.shopRates;persist();render()},s.shopRates?'seaButton':''))))+
@@ -425,7 +426,7 @@ const Dispatch=(()=>{
  }
  let filter='All',query=''
  function directory(){
-  const items=T.locations.filter(p=>p.i===s.island&&(filter==='All'||p.type===filter)&&(!query||p.name.toLowerCase().includes(query)))
+  const items=T.locations.concat(Aurelia.poi).filter(p=>p.i===s.island&&(filter==='All'||p.type===filter||filter==='Explore'&&p.kind)&&(!query||p.name.toLowerCase().includes(query)))
   items.sort((a,b)=>near(a)-near(b))
   return items.slice(0,40).map(p=>button(`<span>${p.name}<br><small>${p.type} · ${miles(near(p))}</small></span><span class="mint">${p.type==='Food'?T.demand(p,islandHour,rain).toFixed(2)+'×':'↗'}</span>`,()=>{navigate(p);close()},'listPoint',!!plane)).join('')||info('No matching destinations nearby.')
  }
@@ -440,12 +441,12 @@ const Dispatch=(()=>{
   return `<canvas id="islands" class="world" width="1100" height="350"></canvas>`+
   info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.')+
   actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
-  `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All','Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
+  `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All',...(s.island?['Explore']:[]),'Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
  }
  function chart(){
   const b=$('islands').getContext('2d')
   if(!b)return
-  const k=.0265,r=115,t=left=>left?229:847
+  const k=.025,r=115,t=left=>left?229:847
   const center=plane?.center??(T.Z+A.runways[lane][0]),rwy=r+(T.Z-center)*k
   // Draw the route, fixes and player through one transform. Preserve the
   // local airport scale to the seawalls and enlarge only the crossing.
@@ -471,11 +472,11 @@ const Dispatch=(()=>{
     b.strokeRect(u,v,w,d);b.fillRect(u,v,w,d)
    }
    if(i){
-    block(X+2320,T.Z-3260,3830,6520,'#3e7767')
+    block(X+2320,T.Z-3260,6930,6520,'#3e7767')
     if(!locked){
      b.fillStyle='#56717c';b.fillRect(X+2320,T.Z-3260,1200,6520)
      b.fillStyle='#4d966f';b.fillRect(X+4920,T.Z-3260,1230,6520)
-     b.fillStyle='#e6b366';b.fillRect(X+6020,T.Z-3230,130,6460)
+     Aurelia.map(b,k,true)
     }
    }else{
     block(-1500,-2934,3000,3112,'#486679')
@@ -626,6 +627,7 @@ const Dispatch=(()=>{
    }
    return
   }
+  if(s.island)Aurelia.discover()
   hold=max(0,hold-dt)
   if(trial&&(trial.left-=dt)<=0){const k=trial.car;trial=null;choose(k);flash('Test drive complete')}
   const j=s.job,d=abs(speed)*dt,hit=max(0,damage-damageLast)
@@ -665,6 +667,202 @@ const Dispatch=(()=>{
 
  const flightKeys={thrust:'w',idle:'s',up:'arrowdown',down:'arrowup',left:'arrowleft',right:'arrowright',rudderL:'a',rudderR:'d',gear:'l',flaps:'f',brake:' ',autopilot:'b',start:'i',electric:'o',spoilers:'x',reverse:'r',camera:'c',radio:'t',lights:'k'}
  let inputs={},flightPointer=null,flightNotice='',callTimer=0,atc=0,lastAltitude=0,voice=true,axes=[0,1,2],look=0
+ // Tilt is opt-in per flight. Only control preferences survive a departure.
+ function createAirTilt(){
+  const key='sundrive.flight.tilt.1',rad=PI/180
+  const stick={roll:0,pitch:0}
+  let sensitivity=100,invert=false,phase='off',generation=0,permissionTimer
+  let rotation=0,settle=0,deadline=0,lastSample=0,stableSince=0,count=0
+  let centerRoll=0,centerPitch=0,roll=0,pitch=0,wasAP=false
+  let oriented=-Infinity,gravitySign=0,gx=0,gy=0,gz=0
+  let hint='',until=0
+  try{
+   const settings=JSON.parse(localStorage.getItem(key))
+   if(Number.isFinite(settings?.sensitivity))sensitivity=clamp(settings.sensitivity,50,175)
+   invert=settings?.invert===true
+  }catch{}
+  function save(){
+   try{localStorage.setItem(key,JSON.stringify({sensitivity,invert}))}catch{}
+  }
+  function state(value,message='',duration=0){
+   phase=value;hint=message;until=duration?performance.now()+duration:Infinity
+   stick.roll=stick.pitch=0
+   const active=phase!=='off'
+   document.body.classList.toggle('tiltActive',active)
+   $('tiltToggle').setAttribute('aria-pressed',String(active))
+   $('tiltToggle').classList.toggle('pending',phase==='permission'||phase==='centering')
+   $('tiltCenter').hidden=!active
+   $('tiltCenter').disabled=phase==='permission'
+  }
+  function disconnect(){
+   window.removeEventListener('deviceorientation',read)
+   window.removeEventListener('devicemotion',motion)
+   window.removeEventListener('orientationchange',rotate)
+   window.screen?.orientation?.removeEventListener?.('change',rotate)
+  }
+  function stop(message=''){
+   generation++;clearTimeout(permissionTimer)
+   disconnect()
+   state('off',message,5500)
+  }
+  function suspend(){
+   // A native permission sheet can blur the game before the promise settles.
+   if(phase==='ready'||phase==='centering'){
+    disconnect()
+    state('paused')
+   }
+  }
+  function screenAngle(){
+   const angle=window.screen?.orientation?.angle??window.orientation??0
+   return Number.isFinite(angle)?((angle%360)+360)%360:0
+  }
+  function center(delay=60){
+   if(phase!=='centering'&&phase!=='ready')return
+   rotation=screenAngle();settle=performance.now()+delay;deadline=settle+3500
+   oriented=-Infinity;gravitySign=0
+   count=lastSample=0
+   state('centering','Hold still to center tilt')
+  }
+  function rotate(){center(220)}
+  function connect(){
+   if(paused||document.hidden){state('paused');return}
+   phase='centering';center(0)
+   if(window.DeviceOrientationEvent)window.addEventListener('deviceorientation',read)
+   if(window.DeviceMotionEvent)window.addEventListener('devicemotion',motion)
+   window.addEventListener('orientationchange',rotate)
+   window.screen?.orientation?.addEventListener?.('change',rotate)
+  }
+  async function toggle(){
+   if(phase!=='off')return stop('Tilt off · Touch controls ready')
+   if(!plane||plane.failed||plane.secured||paused||document.hidden)return
+   if(window.isSecureContext===false)return stop('Tilt needs HTTPS · Touch controls ready')
+   const orientation=window.DeviceOrientationEvent,motion=window.DeviceMotionEvent
+   const sensor=orientation?.requestPermission?orientation:motion?.requestPermission?motion:orientation||motion
+   if(!sensor)return stop('Tilt unavailable · Use touch controls')
+   const token=++generation
+   try{
+    if(typeof sensor.requestPermission==='function'){
+     state('permission','Allow motion access to use tilt')
+     permissionTimer=setTimeout(()=>stop('No response · Tap Tilt to retry'),20000)
+     // iOS requires this call in the activating tap, before any await.
+     const access=await sensor.requestPermission()
+     if(token!==generation)return
+     clearTimeout(permissionTimer)
+     if(access!=='granted')return stop('Motion access denied · Use touch controls')
+    }
+    connect()
+   }catch{
+    if(token===generation)stop('Motion access blocked · Use touch controls')
+   }
+  }
+  const delta=(value,zero)=>(value-zero+540)%360-180
+  function read(e){
+   if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma)||abs(e.beta)>180||abs(e.gamma)>90)return
+   // The last row of the Z-X-Y rotation matrix gives world up in device
+   // coordinates. This avoids the Euler flip near vertical and ignores yaw.
+   const b=e.beta*rad,g=e.gamma*rad
+   oriented=performance.now();gravitySign=0
+   gx=-cos(b)*sin(g);gy=sin(b);gz=cos(b)*cos(g)
+   measure(gx,gy,gz,oriented)
+  }
+  function motion(e){
+   // Some browsers only emit orientation events when the angle changes.
+   // Fall back to gravity on a quiet stream or an accelerometer-only phone.
+   const t=performance.now(),g=e.accelerationIncludingGravity,v=e.acceleration
+   if(t-oriented<240||t-settle<240||!g||!Number.isFinite(g.x)||!Number.isFinite(g.y)||!Number.isFinite(g.z))return
+   const x=g.x-(v?.x??0),y=g.y-(v?.y??0),z=g.z-(v?.z??0),norm=hypot(x,y,z)
+   if(!(norm>7.6&&norm<12.1))return
+   if(!gravitySign){
+    // Match the last valid orientation. With no reference, calibrate in
+    // a normal screen-up or upright grip on either accelerometer convention.
+    const signed=Number.isFinite(oriented)?gx*x+gy*y+gz*z:abs(z)>2?z:x*sin(rotation*rad)+y*cos(rotation*rad)
+    gravitySign=signed<0?-1:1
+   }
+   const weight=!count||t-lastSample>180?1:1-Math.exp(-(t-lastSample)/65)
+   gx+=(gravitySign*x/norm-gx)*weight
+   gy+=(gravitySign*y/norm-gy)*weight
+   gz+=(gravitySign*z/norm-gz)*weight
+   measure(gx,gy,gz,t)
+  }
+  function measure(x,y,z,t){
+   if(t<settle||paused||document.hidden)return
+   if(screenAngle()!==rotation){rotate();return}
+   if(phase==='ready'&&t-lastSample>900)center(0)
+   const a=rotation*rad
+   const right=x*cos(a)-y*sin(a),top=x*sin(a)+y*cos(a)
+   if(abs(right)>.99)return
+   roll=Math.atan2(-right,hypot(top,z))/rad
+   pitch=Math.atan2(top,z)/rad
+   if(phase==='centering'){
+    if(!count||t-lastSample>350||abs(roll-centerRoll)>2.4||abs(delta(pitch,centerPitch))>2.4){
+     centerRoll=roll;centerPitch=pitch;count=1;stableSince=t
+    }else{
+     count++
+     centerRoll+=(roll-centerRoll)/count
+     centerPitch+=delta(pitch,centerPitch)/count
+    }
+   }
+   lastSample=t
+  }
+  function response(degrees,travel){
+   const u=clamp((abs(degrees)-1.6)*sensitivity/(100*travel),0,1)
+   return Math.sign(degrees)*u*(.55+.45*u)
+  }
+  function step(dt){
+   if(phase==='off'||phase==='permission')return
+   if(paused||document.hidden){suspend();return}
+   if(phase==='paused')connect()
+   const t=performance.now()
+   if(phase==='centering'){
+    // A stationary phone may report a single fresh pose. Finish the hold
+    // on the simulation clock instead of waiting for another movement.
+    if(count&&t-stableSince>=180&&t-lastSample<350){
+     wasAP=plane.ap
+     state('ready',wasAP?'AP has control · Tilt waits for manual flight':
+      'Tilt ready · '+(invert?'Push forward':'Pull back')+' to climb · Lean to bank',4500)
+    }else if(t>deadline)stop(count?'Hold still and tap Tilt to retry':'No tilt signal · Touch controls ready')
+    return
+   }
+   const age=t-lastSample
+   if(age>2600){stop('Tilt signal lost · Tap Tilt to retry');return}
+   if(plane.ap){
+    if(!wasAP)state('ready','AP has control · Tilt paused',3500)
+    wasAP=true
+    return
+   }
+   if(wasAP){center();return}
+   // Time-based smoothing runs at the physics rate, independent of the
+   // sensor and display rates. A stalled stream must release both axes.
+   const gain=1-Math.exp(-dt/.075),live=clamp((550-age)/200,0,1)
+   stick.roll+=(live*response(roll-centerRoll,23)-stick.roll)*gain
+   stick.pitch+=(live*response(delta(pitch,centerPitch),17)*(invert?-1:1)-stick.pitch)*gain
+   return stick
+  }
+  function settings(){
+   return '<section class="box" id="tiltSettings">'+row('Phone tilt',phase==='off'?'Off':'On')+
+    info('Tap Tilt in flight and hold still. Lower either edge to bank. Tap Center after changing grip. AP takes priority.')+
+    '<label class="split" for="tiltGain">Sensitivity<output id="tiltValue">'+sensitivity+'%</output></label>'+
+    '<input id="tiltGain" type="range" min="50" max="175" step="5" value="'+sensitivity+'">'+
+    '<button id="tiltInvert" aria-pressed="'+invert+'">Invert pitch</button></section>'
+  }
+  function setup(){
+   const gain=$('tiltGain'),flip=$('tiltInvert')
+   if(!gain)return
+   gain.oninput=()=>{sensitivity=+gain.value;$('tiltValue').textContent=sensitivity+'%'}
+   gain.onchange=save
+   const label=()=>{
+    flip.setAttribute('aria-pressed',String(invert))
+    flip.textContent='Invert pitch · '+(invert?'On':'Off')
+   }
+   flip.onclick=()=>{invert=!invert;label();save()}
+   label()
+  }
+  return {toggle,center,stop,suspend,step,settings,setup,
+   get message(){return hint&&performance.now()<until?hint:''},
+   get active(){return phase==='ready'},stick}
+ }
+ const airTilt=createAirTilt()
+ const assistedStart='Tap ATC, AP, then Brake for assisted takeoff.'
  function say(text){
   flightNotice=text;callTimer=6
   if(voice&&!mute&&mixLevels.navigation>0&&typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'){
@@ -732,15 +930,19 @@ const Dispatch=(()=>{
    const p=plane,m=A.types[p.id]
    if(p.failed||p.secured)return card(row(p.failed?'Flight ended':T.code(p.landed)+' · Parked',m.name)+
     info(p.failed||'Touchdown '+p.impact.toFixed(2)+' m/s · '+miles(p.distance)+' flown')+
-    info(flightNotice)+actions(link(p.failed?'Recover at origin':'Collect vehicle',deplane)))
+    info(flightNotice)+actions(link(p.failed?'Recover at origin':'Collect vehicle',deplane),
+     s.island===1&&!p.failed&&p.landed===1?button('Explore Aurelia',()=>{deplane();pause(true);selectTab(2)},'seaButton'):''))
    const toggle=(title,key)=>{
     const active=p[({electric:'battery',start:'engine',autopilot:'ap'})[key]||key]
     return button(title+' '+(active?'ON':'OFF'),()=>{command(key);render()},active?'seaButton':'')
    }
    const input=(label,k,val,lo,hi)=>`<label>${label}<input id="f_${k}" type="number" min="${lo}" max="${hi}" value="${round(val)}"></label>`
-   return row(T.code(p.from)+' → '+T.code(1-p.from),p.phase)+info('O battery · I engines · T radio · B flight director · Space brakes · W/S power · ↑ nose down · ↓ nose up · ←/→ bank · A/D rudder · F flaps · L gear · K lights · X spoilers · R reverse · C camera')+
+   return row(T.code(p.from)+' → '+T.code(1-p.from),p.phase)+info(matchMedia('(pointer:coarse)').matches?
+    'Steer by dragging the view, using the buttons or tapping Tilt. Use Power + and Power − to adjust thrust.':
+    'O battery · I engines · T radio · B flight director · Space brakes · W/S power · ↑ nose down · ↓ nose up · ←/→ bank · A/D rudder · F flaps · L gear · K lights · X spoilers · R reverse · C camera')+
     card('<h3>Start & departure</h3>'+info((p.battery?'✓':'○')+' Battery　'+(p.engine?'✓':'○')+' Engine　'+(atc?'✓':'○')+' Clearance')+actions(toggle('Battery','electric'),toggle('Engine','start'),button('Call tower',()=>{command('radio');render()}),toggle('Brake','brake'))+
      info('For an assisted crossing, enable AP with GPS and auto power. Release brakes to begin. The pilot can take over at any time.'))+
+    airTilt.settings()+
     card('<h3>Flight management</h3>'+row(A.routes[p.via],A.nextFix(p).name+' · '+miles(A.nextFix(p).distance))+
      actions(toggle('AP','autopilot'),toggle('GPS','nav'),toggle('Auto power','autoSpeed'),toggle('Lights','lights'))+
      info('With GPS off, select a heading and altitude. A nonzero vertical speed overrides altitude hold.')+
@@ -783,6 +985,7 @@ const Dispatch=(()=>{
    fader('wind','Wind',mixLevels.wind)+fader('weather','Rain',mixLevels.weather))
  }
  function setupControls(){
+  if(plane)airTilt.setup()
   if(plane)for(const id of ['volume','motor','aircraft','cockpit','navigation','weather','road','wind']){
    const fader=$('air_'+id)
    if(fader)fader.oninput=()=>{
@@ -828,9 +1031,12 @@ const Dispatch=(()=>{
   plane.camera=cold?0:1;cam=0;x=plane.x;z=plane.z;yaw=angle=plane.yaw;speed=lat=omega=0
   $('airStrip').hidden=false;$('airKeys').hidden=false;work.hidden=true
   document.body.classList.add('pilot');close();resize()
-  say(cold?'Battery O, engines I, then call tower with T':matchMedia('(pointer:coarse)').matches?'Tap ATC, AP, then Brake for assisted takeoff.':'Call tower with T. B for assisted departure, space releases brake.')
+  const touch=matchMedia('(pointer:coarse)').matches
+  say(cold?(touch?'Tap Battery, Engine, then ATC.':'Battery O, engines I, then call tower with T'):
+   touch?assistedStart:'Call tower with T. B for assisted departure, space releases brake.')
  }
  function complete(){
+  airTilt.stop()
   const p=plane
   s.airMiles+=p.distance/T.mile;s.planeFuel[p.id]=p.fuel
   if(p.training&&!p.failed&&p.landed!==p.from&&p.airborne&&p.secured&&p.landed===1-p.from&&p.maxAlt>=122&&atc&&!s.free){
@@ -851,10 +1057,12 @@ const Dispatch=(()=>{
   persist();open('Flight')
  }
  function deplane(){
+  airTilt.stop()
   plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
   reset(p.x,p.z,PI);resize();choose(s.car);close();persist()
+  if(s.island)flash('Welcome to Aurelia · Open Explore for the highlands and circuits')
  }
  function command(k){
   let p=plane;if(!p||p.failed||p.secured)return
@@ -880,10 +1088,18 @@ const Dispatch=(()=>{
   // and a forward view as soon as the parking brake comes off.
   if(p.showcase&&(!p.brake||!p.ground)){p.camera=1;p.showcase=false;look=0}
   if(p.camera===7){look+=roll*dt;roll=0}
+  // Tilt never drives the free-look camera. A drag owns both axes, while
+  // keys, the thumb buttons and the gamepad can override either axis.
+  const tilt=airTilt.step(dt)
+  if(tilt&&!p.showcase&&(!flightPointer||flightPointer.power)){
+   if(!roll&&!inputs.left&&!inputs.right)roll=tilt.roll
+   if(!pitch&&!inputs.down&&!inputs.up)pitch=tilt.pitch
+  }
   p.throttle=clamp(p.throttle+(axis('idle','thrust')+(joystick?.buttons?.[7]?.value||0)-(joystick?.buttons?.[6]?.value||0))*.47*dt,0,1)
   p.aileron=clamp(roll,-1,1)
-  const was=p.ground,v=p.alt
+  const was=p.ground,v=p.agl??p.alt
   A.step(p,{pitch:clamp(pitch,-1,1),roll:p.aileron,rudder:clamp(axis('rudderL','rudderR')+stick(2),-1,1)},dt,rain?climate===4?1:.7:.12)
+  Aurelia.clearance(p)
   x=p.x;z=p.z;yaw=angle=p.yaw;callTimer-=dt
   if(p.ground&&!p.airborne&&!p.brake&&p.phase==='Taxi'&&!p.taxiCalled){p.taxiCalled=true;say(p.taxi?'Bravo. Hold short at the double line.':p.onRunway?'Runway '+A.runwayName(p.lane,p.from)+' · Rotate at '+round(p.vr*1.944)+' knots.':'Taxi straight to the yellow hold line. Cleared for departure.')}
   if(p.taxi&&p.taxiLeft<265&&!p.departureCall){
@@ -893,7 +1109,7 @@ const Dispatch=(()=>{
   if(p.taxiStep===2&&!p.aligned){p.aligned=true;say('On centerline. Rotate at '+round(p.vr*1.944)+' knots.')}
   if(!p.ground&&p.rangeToAim<1950&&!p.cleared){p.cleared=true;command('radio')}
   if(p.airborne&&p.alt>=122&&!p.climbChecked&&p.training){p.climbChecked=true;say('Climb complete. Land at destination to qualify.')}
-  if(p.airborne&&p.vy<0)for(let alt of [500,100,50,20,10])if(v*3.28084>=alt&&p.alt*3.28084<alt)say(''+alt)
+  if(p.airborne&&!p.terrainWarning&&p.vy<0)for(let alt of [500,100,50,20,10])if(v*3.28084>=alt&&p.agl*3.28084<alt)say(''+alt)
   if(!was&&p.ground&&ac&&!mute)noiseHit(125,.33,.25,.006,'road')
   if(p.secured||p.failed)complete()
  }
@@ -980,7 +1196,7 @@ const Dispatch=(()=>{
  }
  const airCanvas=$('flightHUD')
  const dock=document.createElement('div'),advisory=document.createElement('div')
- let readouts,headline,detail
+ let readouts,headline,detail,tiltDot
  function flightControls(){
   dock.id='flightDock';advisory.id='flightAdvisory'
   dock.innerHTML='<div id="flightData">'+['IAS KT','AGL FT','HDG','V/S FPM','POWER','FUEL KG','FLAPS','GEAR','GPS MI','MODE'].map(label=>'<span>'+label+'<b>–</b></span>').join('')+'</div>'
@@ -988,7 +1204,17 @@ const Dispatch=(()=>{
   headline=document.createElement('strong');detail=document.createElement('span')
   advisory.append(headline,detail)
   dock.append($('airKeys'),$('airStrip'))
-  document.body.append(dock,advisory)
+  const tilt=document.createElement('div')
+  tilt.id='tiltHud'
+  tilt.innerHTML='<button id="tiltToggle" aria-label="Tilt controls" aria-pressed="false">'+
+   '<svg viewBox="0 0 24 24" aria-hidden="true"><g><rect x="6" y="3" width="12" height="18" rx="3" transform="rotate(24 12 12)"/><path d="M2 8Q3 4 7 2M22 16Q21 20 17 22"/></g>'+
+   '<g><circle cx="12" cy="12" r="10"/><circle id="tiltDot" cx="12" cy="12" r="3.3" fill="currentColor"/></g></svg>Tilt</button>'+
+   '<button id="tiltCenter" aria-label="Center tilt" hidden>Center</button>'
+  document.body.append(dock,tilt,advisory)
+  tiltDot=$('tiltDot')
+  $('tiltToggle').onclick=airTilt.toggle
+  $('tiltCenter').onclick=()=>airTilt.center()
+  detail.setAttribute('role','status')
  }
  // The cockpit mesh, instrument overlay and touch hit targets use the
  // same live bounds after rotation, resizing or a safe-area change.
@@ -1008,9 +1234,15 @@ const Dispatch=(()=>{
    const value=String(items[i])
    if(readouts[i].textContent!==value)readouts[i].textContent=value
   }
+  if(airTilt.active&&!p.ap&&msg===assistedStart)msg='Tap ATC, release Brake, then hold Power +.'
   if(headline.textContent!==msg)headline.textContent=msg
+  textureHint=airTilt.message||textureHint
   if(detail.textContent!==textureHint)detail.textContent=textureHint
-  advisory.classList.toggle('alert',!!(p.stall||p.overspeed))
+  if(airTilt.active){
+   const mark='translate('+round(airTilt.stick.roll*6)+' '+round(airTilt.stick.pitch*6)+')'
+   if(tiltDot.getAttribute('transform')!==mark)tiltDot.setAttribute('transform',mark)
+  }
+  advisory.classList.toggle('alert',!!(p.stall||p.overspeed||p.terrainWarning))
  }
  function navDisplay(p,m,ctx,compact){
   const dim=min(154,innerWidth*.162,innerHeight*.22),s=w/innerWidth*dim/150
@@ -1291,7 +1523,7 @@ const Dispatch=(()=>{
   const ink='#dbeffb',mint='#69f2d8',amber='#ffc56c'
   const text=(t,x,y,c=ink,n=15)=>{ctx.fillStyle=c;ctx.textAlign='center';ctx.font='bold '+n+'px Inter, Arial, sans-serif';ctx.fillText(t,x,y)}
   const line=(a,b,c,d,k,n=2)=>{ctx.strokeStyle=k;ctx.lineWidth=n;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}
-  const hdg=(round(p.yaw*180/PI)+360)%360,ft=round(p.alt*3.28084),kn=round(p.ias*1.944)
+  const hdg=(round(p.yaw*180/PI)+360)%360,ft=round((p.agl??p.alt)*3.28084),kn=round(p.ias*1.944)
   if(p.camera===0)avionics(ctx,p,m,rect,text,line,kn,ft,hdg,ink,mint,amber)
   const y0=p.camera===0?-132:-4
   if(!compact&&p.camera!==0){
@@ -1306,7 +1538,7 @@ const Dispatch=(()=>{
    texture==='loading'?'Loading original aircraft and textures…':
    texture==='failed'?'Using backup aircraft · Retrying textures…':
    texture==='software'&&p.elapsed<12?'Software display · Textures need WebGL 2':'')
-  const msg=textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
+  const msg=p.terrainWarning?'Terrain ahead · Climb':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
   if(compact)showReadings(p,kn,ft,hdg,msg,textureHint||'')
   else{rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)}
   ctx.restore()
@@ -1373,6 +1605,13 @@ const Dispatch=(()=>{
   addEventListener('pagehide',()=>persist());addEventListener('blur',()=>{inputs={};flightPointer=null;persist()})
   startMenu()
  }
+ const islandRoads=[[],[]],roadPaths=[]
+ function roadRegion(a,d){
+  // Keep one minimap margin of overlapping strokes at the handoff.
+  // Farther east the mountain and circuit layers draw their own roads.
+  if(a[0]<=1200||a[0]>Aurelia.seam+220&&d[0]>Aurelia.seam+220)return -1
+  return +(a[0]>(T.P+T.U)/2)
+ }
  function graph(){
   const snap0=snap(1250,4080),root=node(1250,4080)
   for(let e of snap0.ends)connect(root,e)
@@ -1405,9 +1644,22 @@ const Dispatch=(()=>{
      const [a,b]=T.cartWay[j-1],[c,d]=T.cartWay[j]
      connect(node(X+a,Z+b),node(X+c,Z+d))
     }
+    Aurelia.routes()
     let q=node(X+2400,Z+116)
     connect(turn,q);connect(q,node(X+2400,Z));connect(q,node(X+2400,Z+160))
    }
+  }
+  indexRoads()
+  for(let i=0;i<2;i++){
+   islandRoads[i].length=0
+   if(typeof Path2D==='function')roadPaths[i]=new Path2D()
+  }
+  for(const pair of edges){
+   const a=pair[0],d=pair[1],i=roadRegion(a,d)
+   if(i<0)continue
+   const path=roadPaths[i]
+   if(path){path.moveTo(a[0],a[1]);path.lineTo(d[0],d[1])}
+   else islandRoads[i].push(pair)
   }
  }
  const glyph={
@@ -1446,20 +1698,27 @@ const Dispatch=(()=>{
     tile(2320,1180,'#354453');tile(3500,1480,'#395750');tile(4980,1170,'#4b6859')
     b.fillStyle='#54804e';b.fillRect(X+4810,V-3190,1040,620)
     if(scale>.06)for(const [a,d,angle,length,width,bend,pond] of T.fairways){
+     if(!full&&(abs(X+a-x)>220+length||abs(V+d-z)>220+length))continue
      b.save();b.translate(X+a,V+d);b.rotate(-angle)
      b.fillStyle='#81a86b';b.beginPath();b.ellipse(0,0,width*.53,length*.54,0,0,tau);b.fill()
      if(pond){b.fillStyle='#287e99';b.beginPath();b.ellipse(pond*36,-7,16,23,0,0,tau);b.fill()}
      b.restore()
     }
-    b.fillStyle='#aa9968';b.fillRect(X+6070,V-3250,80,6520)
+    b.fillStyle='#476f57';b.fillRect(X+6089,V-3250,61,6520)
    }
-   b.strokeStyle='#84979c';b.lineWidth=max(1.1/scale,13);b.beginPath()
-   for(const [a,d] of edges){
-    if(a[0]<=1200||(a[0]>(T.P+T.U)/2)!==!!s.island)continue
-    if(!full&&(min(a[0],d[0])>x+220||max(a[0],d[0])<x-220||min(a[1],d[1])>z+220||max(a[1],d[1])<z-220))continue
-    b.moveTo(...a);b.lineTo(...d)
+   b.strokeStyle='#84979c';b.lineWidth=max(1.1/scale,13)
+   if(full&&roadPaths[s.island])b.stroke(roadPaths[s.island])
+   else if(full||x<Aurelia.seam+220){
+    const local=full?islandRoads[s.island]:roadTile(x,z)
+    b.beginPath()
+    if(local)for(const pair of local){
+     const a=pair[0],d=pair[1]
+     if(!full&&(roadRegion(a,d)!==s.island||min(a[0],d[0])>x+220||max(a[0],d[0])<x-220||min(a[1],d[1])>z+220||max(a[1],d[1])<z-220))continue
+     b.moveTo(a[0],a[1]);b.lineTo(d[0],d[1])
+    }
+    b.stroke()
    }
-   b.stroke()
+   if(s.island)Aurelia.map(b,scale,full)
    for(let [v,len,width] of A.runways){
     b.fillStyle='#0b1422';b.fillRect(X-len*.5,V+v-width/2,len,width)
     b.fillStyle='#ffda75';b.fillRect(X-len*.5,V+v-4,len,8)
@@ -1476,7 +1735,7 @@ const Dispatch=(()=>{
    }
    b.fillStyle='#76919e';for(let k=-2;k<=2;k++)b.fillRect(X+480*k-160,V+310,320,110)
    for(const ai of Lands.aircraft){
-    if(abs(ai.x-X)>3000)continue
+    if(abs(ai.x-X)>3000||!full&&(abs(ai.x-x)>220||abs(ai.z-z)>220))continue
     b.save();b.translate(ai.x,ai.z);b.rotate(-ai.yaw);b.scale(.82/scale,-.82/scale)
     marker(b,{type:'Airport'},true);b.restore()
    }

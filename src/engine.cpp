@@ -263,12 +263,24 @@ inline Vertex deform(Vertex v,int mat){
  }
  return v;
 }
+// Only textured suites use this attribute. A stable instance seed and
+// the horizontal tangent of the opening travel with its UVs, so a
+// rotated copy has the right sight line and different tenants.
+inline bool windowFace(int mat){return (mat&0xd1000)==524288&&(mat&255);}
+inline float windowPose(float x,float z,float s,float c,float scale,int mat){
+ const U lot=(U(int(__builtin_floorf(x*8.f+.5f)))*0x9e3779b9u ^ U(int(__builtin_floorf(z*8.f+.5f)))*0x85ebca6bu)>>23;
+ const float k=15.f/hi(.0001f,scale);
+ const int a=int(__builtin_floorf((mat&1048576?s:c)*k+15.5f));
+ const int b=int(__builtin_floorf((mat&1048576?c:-s)*k+15.5f));
+ return float((lot<<10)|(a<<5)|b);
+}
 extern "C" void pose(int first,float x,float y,float z,float s,float c){
  float scale=__builtin_sqrtf(s*s+c*c);
  for(int i=first;i<count;i++){
   auto &t=tris[i];
   auto move=[&](V &p){p={x+c*p.x+s*p.z,y+scale*p.y,z+c*p.z-s*p.x};};
   move(t.a.p);move(t.b.p);move(t.c.p);
+  if(windowFace(t.mat)&&(x||z||s||c<0))t.a.t.z=t.b.t.z=t.c.t.z=windowPose(x,z,s,c,scale,t.mat);
   if(t.mat&4096){auto rotate=[&](V &p){p={c*p.x+s*p.z,p.y*scale,c*p.z-s*p.x};};rotate(t.a.t);rotate(t.b.t);rotate(t.c.t);}
  }
 }
@@ -287,7 +299,7 @@ extern "C" void motorDent(int index,float hx,float hz,float dx,float dz,float po
 }
 extern "C" unsigned char *streetSlot(){return streetData;}
 extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB,int brake,int indicator,int dark,float bounce,
- int matte,int hitCount){
+ int matte,int hitCount,int plateID){
  if(hitCount<0||hitCount>4)return;
  auto word=[](int k){return int(streetData[k])+(int(streetData[k+1])<<8);};
  int n=word(0),f=word(2),ix=4+9*n,material=ix+6*f;
@@ -307,8 +319,18 @@ extern "C" void motorBody(int bytes,float x,float z,float s,float c,int paintRGB
   int a=word(ix),b=word(ix+2),d=word(ix+4),m=streetData[material+i];
   if(a>=n||b>=n||d>=n)continue;
   Tri &t=tris[count++];t.a=streetVertices[a];t.b=streetVertices[b];t.c=streetVertices[d];
-  if(m<10){
-   t.mat=m==0?(4096|512|(matte?32:0)):m==1?(4096|8192|512):(4096|65536);
+  if(m==6){
+   // Plate corners deform with the same bumper. Their two texture
+   // coordinates stay in the original packet, independent of car pose.
+   auto uv=[&](int j){
+    int k=4+6*n+3*j;
+    return V{streetData[k]/126.f,streetData[k+1]/126.f,0};
+   };
+   t.mat=65536|(plateID&255);t.tint=color(0xffffff);
+   t.a.t=uv(a);t.b.t=uv(b);t.c.t=uv(d);
+  }else if(m<10){
+   // Normals are already in world space, including trim and upholstery.
+   t.mat=m==0?(4096|512|(matte?32:0)):m==1?(4096|8192|512):(4096|65536|512);
    t.tint=tone[m<6?m:2];
   }else{
    bool flash=short(word(4+a*6))*indicator>0;
@@ -780,51 +802,122 @@ inline V reflectCity(V p,V d){
 }
 static int dashSpeed;extern "C" void speedo(int speed){dashSpeed=speed;}
 static int roomFirst;extern "C" void setRooms(int id){roomFirst=id;}
-inline V room(V p,V uv,V ray,V c,int id,int lod,float depth,int mat){
- float x=uv.x*6.f,y=uv.y*6.f;
- int ix=__builtin_floorf(x),iy=__builtin_floorf(y);x-=ix;y-=iy;
- bool side=mat&1048576;
- float border=(id==9||id==12)?.105f:.043f;
- if(x<border||x>1-border||y<.105f||y>.902f)return c;
- float k=1/hi(.08f,absf(side?ray.x:ray.z)),dx=(side?ray.z:ray.x)*k*.56f,dy=-ray.y*k*.72f;
- float u=(x-border)/(1-2*border),v=(y-.105f)/.797f;
- U seed=U(ix)*0x9e3779b9u ^ U(iy)*0x85ebca6bu ^ U(id)*0x27d4eb2du;
+// Consecutive pixels on a scan line usually hit the same room. Keep
+// one layout and light calculation, keyed by the full pane and sky state.
+struct RoomPlan{
+ U ix,iy;int tag,kind,weather,style,slot,page;
+ float phase,power,temp,opening,dusk,transmit;
+ bool flip;
+ V tint,fabric;
+};
+inline const RoomPlan& roomPlan(U ix,U iy,int tag,int id,bool office,bool airport){
+ static RoomPlan last;
+ int kind=id|(office?256:0)|(airport?512:0);
+ float phase=skyRatio>=0?sun.y:2.f;
+ if(last.ix==ix&&last.iy==iy&&last.tag==tag&&last.kind==kind&&last.weather==climate&&last.phase==phase)return last;
+ U building=U(id)*0x27d4eb2du ^ U(tag)*0x165667b1u;
+ U unit=(ix>>1)*0x9e3779b9u ^ iy*0x85ebca6bu ^ building;
+ unit^=unit>>16;unit*=0x7feb352du;unit^=unit>>15;
+ U seed=unit^(ix*0x9e3779b9u);
  seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;seed*=0x846ca68bu;seed^=seed>>16;
- int key=seed&65535;
- bool airport=uv.x>=128.f,business=airport||id==6||id==10||id==13;
- float t=lo(1,lo(((dx>0?1:0)-u)/(dx+1.e-7f),((dy>0?1:0)-v)/(dy+1.e-7f)));
- float a=sat(u+t*dx),b=sat(v+t*dy);
+ float power=((seed>>16)&255)/255.f,temp=(seed>>24)/255.f,opening=((seed>>8)&255)/255.f;
+ int style=seed&7;
+ U plan=(ix/3)*0xbb67ae85u ^ (iy/3)*0x3c6ef373u ^ building;
+ int stride=1+int((plan>>16)&3u);if(stride>2)stride++;
+ int slot=airport?seed&7:((plan>>19)+(ix+3*iy)*stride)%9,page=airport?3:office?2:(seed>>15)&1;
+ bool flip=page<2&&(seed&0x4000u);
+ float dusk=skyRatio>=0?1-ease((sun.y+.15f)/.34f):climate>=6?1.f:climate==5?.81f:0.f;
+ float late=skyRatio>=0?ease((-sun.y-.60f)/.36f):climate==7?1.f:climate>=6?.34f:0.f;
+ float occupancy=.62f*(unit&255)/255.f+.38f*power;
+ float threshold=office?.37f+.29f*dusk+.13f*late:.91f-.47f*dusk+.29f*late;
+ float lit=ease((occupancy-threshold+.045f)/.09f);
+ float light=(.36f+.21f*power)*(1-.83f*dusk)+lit*(.11f+dusk*(.46f+.14f*temp));
+ V cast=office?V{.84f+.14f*temp,.94f,1-.12f*temp}:V{1,.79f+.15f*temp,.58f+.26f*temp};
+ V tint=mix({.83f,.89f,.98f},cast,.37f+.63f*lit)*light;
+ V fabric=office?V{130,145,158}:style<3?mix({138,125,115},{184,171,150},temp):mix({89,97,105},{181,140,107},temp);
+ last={ix,iy,tag,kind,climate,style,slot,page,phase,power,temp,opening,dusk,.28f+.105f*opening+.14f*lit*dusk,flip,tint,fabric};
+ return last;
+}
+inline V room(V uv,V ray,V c,int id,int lod,float depth,int mat){
+ bool airport=uv.x>=128.f,sash=uv.y>=256.f,office=!sash&&uv.y>=128.f;
+ float x=uv.x*(sash?3.f:6.f),y=uv.y*(sash?3.f:6.f);
+ U ix=U(__builtin_floorf(x)),iy=U(__builtin_floorf(y));x-=ix;y-=iy;
+ float border=(id==9||id==12)?.105f:.043f;
+ float u=sash?(x-.5f)*(512.f/258)+.5f:(x-border)/(1-2*border);
+ float v=sash?(y-.5f)*(512.f/327)+.5f:(y-.105f)/.797f;
+ if(u<0||u>1||v<0||v>1)return c;
+ const int tag=int(uv.z/depth+.5f);
+ float tx=tag?(float((tag>>5)&31)-15.f)/15.f:mat&1048576?0.f:1.f;
+ float tz=tag?(float(tag&31)-15.f)/15.f:mat&1048576?1.f:0.f;
+ V d=ray.unit();
+ float h=sat(absf(d.x*tz-d.z*tx)),grazing=sq(1-h);
+ if(sash?absf(u-.5f)<.023f||absf(v-.486f)<.018f:absf(u-.5f)<.009f||absf(v-.218f)<.009f)return c*.68f;
+ const auto& plan=roomPlan(ix,iy,tag,id,office,airport);
+ float temp=plan.temp,opening=plan.opening;
+ int style=plan.style,slot=plan.slot,page=plan.page;
+ float ox=airport?u:(u-.5f)*(sash?.58f:.81f)+.5f;
+ float oy=airport?v:(v-.5f)*(sash?.77f:.76f)+.53f;
+ float k=1.f/hi(.08f,h),reach=.82f+.36f*temp;
+ float dx=(d.x*tx+d.z*tz)*k*(airport?.56f:.34f*reach),dy=-d.y*k*(airport?.72f:.41f*reach);
+ float t=lo(1,lo((dx>=0?1-ox:ox)/hi(.00001f,absf(dx)),(dy>=0?1-oy:oy)/hi(.00001f,absf(dy))));
+ float a=sat(ox+t*dx),b=sat(oy+t*dy);
  V interior;
- int variant=airport?12+(key&7):business?8+(key&3):(key&7);
- if(t>.999f){
-  int grid=airport?3:2,tile=airport?variant-12:variant&3;
-  interior=un(fetch(roomFirst+(airport?3:variant/4),int(lo(airport?3:4,lod+1)),((tile%grid)+a*.91f+.045f)/grid,((tile/grid)+b*.91f+.045f)/grid));
- }else if(business){
-  float panel=sat((.053f-absf(t-.54f))/.031f);
-  interior=b<.001f?mix(V{148,158,166},V{331,334,319},panel):b>.999f?V{94,102,110}:V{92,107,128}*(.65f+.45f*t);
+ if(t>=.999f){
+  if(plan.flip)a=1-a;
+  float s=((slot%3)+a*.91f+.045f)/3,r=((slot/3)+b*.91f+.045f)/3;
+  int mip=int(lo(3,lod+(sash?0:1)));
+  interior=maxed&&!adaptive&&depth<48?filtered(roomFirst+page,mip,s,r):un(fetch(roomFirst+page,mip,s,r));
+ }else if(office||airport){
+  float panel=1-ease((absf(t-.54f)-.022f)/.031f);
+  interior=b<.001f?mix(V{128,138,148},V{240,245,240},panel):b>.999f?V{71,79,89}:V{92,107,128}*(.65f+.45f*t);
+ }else if(b<.001f){
+  float offset=sq((a-.38f-.23f*temp)*1.34f)+sq(t-.57f);
+  interior=V{173,145,122}*(.58f+.35f*t)+V{128,107,79}*(1.f/(1+68*offset));
+ }else if(b>.999f)interior=V{87,63,51}*(.66f+.24f*t);
+ else{
+  float recess=1-ease((absf(t-.66f)-.12f)/.04f);
+  interior=mix({120,99,89},{171,145,128},temp)*(.48f+.44f*t);
+  if(b>.22f&&b<.91f)interior=interior*(1-recess*.48f);
+  if(b>.91f)interior=interior*.61f;
  }
- else if(b<.001f){
-  interior=V{208,176,143}*(.65f+.35f*t);
-  float bulb=sq((a-.53f)*1.42f)+sq(t-.53f);
-  interior=interior+V{217,192,158}*(.004f/(bulb+.002f));
- }else if(b>.999f)interior=V{87,63,51}*(.8f+.2f*t);
- else interior=(a<.4f?V{126,101,83}:V{182,147,121})*(.61f+.32f*t+.1f*b);
- float h=hi(.15f,absf(side?ray.unit().x:ray.unit().z));
- float power=((seed>>16)&255)/255.f,temp=(seed>>24)/255.f;
- float warm=airport?.83f+.38f*power:.39f+.74f*power;
- if(climate>=5&&!airport)warm=power<(business?.67f:.43f)?.12f+.35f*power:.67f+.76f*power;
- if(!airport&&key%5==0&&v<.24f+.085f*(key%7)){
-  float slat=v*24.f;slat-=__builtin_floorf(slat);
-  if(slat>.13f)interior=mix(interior,V{161,147,129}*(.54f+.58f*slat),.91f);
+ if(airport)return mix(interior*V{.89f+.12f*temp,.98f,1.05f-.1f*temp}*(.83f+.38f*plan.power),c,.19f+.42f*grazing+.18f*sat(depth*.006f));
+ if(ultra&&face<0&&depth<38&&t>.43f){
+  float x=ox+dx*.43f,y=oy+dy*.43f;
+  if(plan.flip)x=1-x;
+  U front=fetch(roomFirst+page,depth<18?0:1,((slot%3)+x*.91f+.045f)/3,((slot/3)+y*.91f+.045f)/3);
+  float mask=1.f-(front>>24)/255.f;
+  V finish=mix({24,33,38},{61,36,22},temp);
+  interior=mix(interior,finish,mask*1.33f*(1-ease((depth-15)/23)));
  }
- if(!business&&key%7==2&&absf(.5f-u)>.337f){float fold=u*36;fold-=__builtin_floorf(fold);interior=V{172,135,105}*(.58f+.73f*absf(fold-.5f));}
- interior.x*=business?.89f+.12f*temp:1.f;
- interior.y*=business?.98f:.93f+.07f*temp;
- interior.z*=business?1.05f-.1f*temp:.77f+.25f*temp;
- if(absf(u-.5f)<.009f||absf(v-.218f)<.009f)interior={19,24,31};
- if(!airport)warm*=business?.83f:.77f;
- float reflection=lo(.94f,(airport?.19f:business?.28f:.33f)+.42f*sq(1-h)+.18f*sat(depth*.006f));
- return mix(interior*warm,c,reflection);
+ float cx=sat(u+dx*.083f),cy=sat(v+dy*.083f),fine=1-ease((depth-14)/48);
+ if(style<3||(office&&style==3)){
+  if(cy<.24f+.81f*opening){
+   float ridge=cy*22;ridge-=__builtin_floorf(ridge);
+   float slat=style==2?.91f:.89f+fine*(.23f*(ridge-.5f)-.25f*(1-ease((ridge-.04f)/.13f)));
+   interior=mix(interior,plan.fabric*slat,style==2?.76f:.92f);
+  }
+ }else if(!office&&style<7){
+  float width=.085f+.39f*opening+.18f*sq(cy-.62f);
+  if(cx<width||1-cx<width*(.69f+.47f*temp)){
+   float pleat=cx*20.f+.65f*sq(cy-.64f);pleat=absf(pleat-__builtin_floorf(pleat)-.5f);
+   interior=mix(interior,plan.fabric*(.86f+fine*(pleat-.25f)),style==6?.61f:.91f);
+  }
+ }
+ interior=interior*plan.tint;
+ V pane=c*V{.71f,.79f,.85f};
+ V reflected=mix({61,66,74},{82,122,163},sat(.42f+1.64f*d.y))*(1-.78f*plan.dusk);
+ pane=mix(pane,reflected,.085f+.26f*grazing);
+ if(ultra&&!adaptive&&!flying&&face<0&&depth<64){
+  float lateral=2*(d.x*tx+d.z*tz);
+  V r={lateral*tx-d.x,d.y,lateral*tz-d.z};
+  float reach=sat((hi(absf(r.x),absf(r.z))-absf(d.y))*5)*(1-ease((depth-28)/36));
+  if(reach>0){
+   V opposite=reflectCity(eye,r)*V{.56f,.66f,.74f};
+   pane=mix(pane,{lo(opposite.x,110),lo(opposite.y,130),lo(opposite.z,150)},reach*(.20f+.21f*grazing));
+  }
+ }
+ float transmit=plan.transmit*(1-.91f*grazing)*(1-.5f*sat(depth*.006f));
+ return mix(pane,interior,transmit);
 }
 // Local light texture shared by both renderers. One texel per 33 cm.
 constexpr int LS=384;
@@ -1080,7 +1173,10 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   c=mix(c,rain?V{143,167,193}:V{254,175,116},v*.28f*sat(1.25f-r.y));
  }
  if(climate>=6&&!(mat&512))c=atNight(c,p);
- if((mat&524288)&&z<(adaptive||lean?96:maxed?490:326)){V interior=room(p,t,ray,c,id,lod,z,mat);c=mix(interior,c,sat(maxed?(z-350)/140:(z-196)/130));}
+ if((mat&524288)&&z<(adaptive||lean?96:maxed?490:326)){
+  float blend=adaptive||lean?(z-64)/32:maxed?(z-350)/140:ultra?(z-250)/76:(z-196)/130;
+  c=mix(room(t,ray,c,id,lod,z,mat),c,ease(blend));
+ }
  bool north=absf(p.x)<11.2f&&(p.z>1420&&p.z<1804||p.z>3684&&p.z<4004),west=absf(p.z-2140)<8.5f&&p.x> -1050&&p.x< -710;
  bool tunnel=(north||west)&&p.y<(p.z>3600?54:north?23:19);
  if(tunnel&&!(mat&512)){
@@ -1127,7 +1223,13 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   }
   c=lightRoad(c,p,upper)*occ;
  }
- float fog=sat((z-18)*(flying?.000063f:lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f));fog=fog*(1.49f-.49f*fog);
+ float density=flying?.000063f:lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f;
+ // Match the highland clear-air blend in the GPU renderer.
+ if(!flying&&eye.x>14300){
+  float reach=ease((eye.x-16500)/1900)*ease((p.x-16350)/1750);
+  density+=((rain?.00068f:lean?.00024f:maxed?.000132f:.000177f)-density)*reach;
+ }
+ float fog=sat((z-18)*density);fog=fog*(1.49f-.49f*fog);
  if(flying&&climate<2)return mix(c,climate?V{188,213,226}:V{207,178,156},fog);
  if(climate==8)return mix(c,{74,29,92},sat(fog*1.29f));
  if(climate>=6)return mix(c,{43,53,89},sat(fog*1.5f));
@@ -1140,6 +1242,9 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
 }
 static bool glassPass=false;
 static void raster(Screen a,Screen b,Screen c,int index,int mat){
+ // Flat interpolation keeps the packed lot identifier exact even on
+ // very long scan lines. room() cancels the final depth multiplication.
+ if(windowFace(mat))a.t.z=b.t.z=c.t.z=__builtin_floorf(a.t.z/a.d+.5f);
  if(a.y>b.y){Screen t=a;a=b;b=t;}if(a.y>c.y){Screen t=a;a=c;c=t;}if(b.y>c.y){Screen t=b;b=c;c=t;}
  float area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
  if(absf(area)<.025f||c.y<0||a.y>=H||__builtin_ceilf(a.y)==__builtin_ceilf(c.y)||hi(a.x,hi(b.x,c.x))<0||lo(a.x,lo(b.x,c.x))>=W)return;
@@ -1208,6 +1313,7 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
   if(prop){
    auto placeVertex=[&](V v)->V{return {prop->x+v.x*prop->c+v.z*prop->s,v.y*scale+prop->elev,prop->z+v.z*prop->c-v.x*prop->s};};
    a.p=placeVertex(a.p);b.p=placeVertex(b.p);c.p=placeVertex(c.p);
+   if(windowFace(t.mat))a.t.z=b.t.z=c.t.z=windowPose(prop->x,prop->z,prop->s,prop->c,scale,t.mat);
   }
   if(hasRelative&&(vehicle||(flying&&i>=relativeFirst))){
    V delta={relativeEye.x,eye.y,relativeEye.z};

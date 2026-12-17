@@ -47,14 +47,41 @@ function createMap(){
   connect(p,node(d.x+5,d.z+5))
  }
 }
+// The route graph is static once both islands have been connected. Give
+// each 256 m tile a one-tile margin and preserve edge insertion order for
+// ties at junctions. Long segments must appear in every tile they cross.
+const roadTiles=new Map()
+let indexedRoadCount=0
+function roadTile(x,z){return roadTiles.get(floor(x/256)+4096*floor(z/256))}
+function indexRoads(){
+ roadTiles.clear()
+ for(const pair of edges){
+  const a=pair[0],b=pair[1]
+  const left=floor(min(a[0],b[0])/256)-1,right=floor(max(a[0],b[0])/256)+1
+  const bottom=floor(min(a[1],b[1])/256)-1,top=floor(max(a[1],b[1])/256)+1
+  for(let j=bottom;j<=top;j++)for(let i=left;i<=right;i++){
+   const key=i+4096*j
+   let list=roadTiles.get(key)
+   if(!list)roadTiles.set(key,list=[])
+   list.push(pair)
+  }
+ }
+ indexedRoadCount=edges.length
+}
 function snap(x,z){
  if(endless){let {s}=trailNearest(x,z);return [s.x,s.z]}
  let px,pz,edge,dist=Infinity
- for(let pair of edges){
-  let a=pair[0],b=pair[1]
-  let dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1)
-  const X=a[0]+dx*t,Z=a[1]+dz*t,d=(x-X)**2+(z-Z)**2
-  if(d<dist){px=X;pz=Z;dist=d;edge=pair}
+ let candidates=indexedRoadCount===edges.length&&roadTile(x,z)||edges
+ for(;;){
+  for(let pair of candidates){
+   let a=pair[0],b=pair[1]
+   let dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1)
+   const X=a[0]+dx*t,Z=a[1]+dz*t,d=(x-X)**2+(z-Z)**2
+   if(d<dist){px=X;pz=Z;dist=d;edge=pair}
+  }
+  // Pins in water or well off a road can be farther than the margin.
+  if(candidates===edges||dist<256*256)break
+  candidates=edges;dist=Infinity
  }
  if(!edge)return null
  let point=[px,pz];point.ends=edge
@@ -224,10 +251,19 @@ const landmarks=[
  ['Heron Falls',940,2099],['Crown Estates',942,768],['Golf Club',-1010,936],['Ferry Pier',1466,-1596],['Summit',0,3450],['Pacifica International · PCA',2090,4232],['Legacy Airfield',717,3900],['Fox Hollow',0,3684],['Copper Trail',-634,5290],['Timberline',647,5250],['Cape Aurora',0,6110],['Cape garage',-73,6347],
  ['Pacifica International Raceway',-2730,1115],['PIR • Pit Lane',-2840,1086],['Meridian Links',-1810,722],['Driving Range',-1716,865]
 ]
-for(let [j,[name]] of landmarks.entries())$('landmark').add(new Option(name,j))
+let eastern=false
+function refillLandmarks(aurelia){
+ const menu=$('landmark')
+ menu.replaceChildren(new Option('Route to…',''))
+ eastern=aurelia
+ const list=aurelia?Aurelia.landmarks():landmarks
+ for(let [j,[name]] of list.entries())menu.add(new Option(name,j))
+ menu.value=''
+}
+refillLandmarks(false)
 $('landmark').onchange=()=>{
  if(!$('landmark').value)return
- let [,X,Z]=landmarks[+$('landmark').value]
+ let [,X,Z]=(eastern?Aurelia.landmarks():landmarks)[+$('landmark').value]
  destination=snap(X,Z)
  navigation(true)
  fitRoute()
@@ -277,6 +313,7 @@ function drawAtlas(){
  if(!endless&&s>=.11)for(let p of depots)mark(p.x,p.z,14)
  labelBounds.push([r.width/2-26,r.height/2-23,21],[-r.width/2+14+meters*scale/2,-r.height/2+14,meters*scale/2+7])
  pathMap(b,scale)
+ if(Dispatch.onIsland)Aurelia.pins(b,scale,mark)
  function fitsLabel(text,X,Z){
   let u=(X-mapX)*scale,v=(Z-mapZ)*scale,half=text.length*3.64+4
   if(abs(u)+half>r.width/2||abs(v)>r.height/2-14)return false
@@ -284,6 +321,7 @@ function drawAtlas(){
   labelBounds.push([u,v,half]);return true
  }
  for(let [text,X,Z] of Dispatch.onIsland?[
+  ['HIGHLANDS',Transit.U+7730,Transit.Z+2470],['MOTOR PARK',Transit.U+7800,Transit.Z-1830],
   ['AURELIA INTL',Transit.U,Transit.Z+930],['HUDSON HEIGHTS',Transit.U+2930,Transit.Z-760],
   ['WILLOW HILLS',Transit.U+4210,Transit.Z+440],['BILLIONAIRE’S ROW',Transit.U+5570,Transit.Z+1680],
   ['SOLSTICE COAST',Transit.U+5380,Transit.Z-2470],['OCEAN LINKS',Transit.U+5110,Transit.Z-2900]
@@ -331,7 +369,8 @@ function gps(open){
  $('gpsPane').hidden=!open
  if(!open){dirty=true;return}
  const mobile=touchMedia.matches||innerHeight<550
- $('landmark').value='';$('landmark').hidden=!!endless||Dispatch.onIsland
+ if(eastern!==Dispatch.onIsland)refillLandmarks(Dispatch.onIsland)
+ $('landmark').value='';$('landmark').hidden=!!endless
  $('repairGPS').hidden=!!endless||Dispatch.onIsland
  $('allMap').textContent=endless?'Region':'Island'
  navigation(true)
@@ -344,16 +383,16 @@ function gps(open){
 // zoom, safe-area insets, and the phone's pixel ratio.
 function atlasFrame(){
  let r=$('atlas').getBoundingClientRect()
- let base=min(max(1,r.width-24)/(endless?3320:Dispatch.onIsland?8800:10600),max(1,r.height-32)/(endless?3280:9540))
+ let base=min(max(1,r.width-24)/(endless?3320:Dispatch.onIsland?11980:10600),max(1,r.height-32)/(endless?3280:9540))
  return {r,base,s:mapZoom*base,cx:r.left+r.width/2,cy:r.top+r.height/2}
 }
 function centerMap(X,Z){
- mapX=Dispatch.onIsland?clamp(X,Transit.U-2350,Transit.U+6150):clamp(X,-3800,6470)
+ mapX=Dispatch.onIsland?clamp(X,Transit.U-2350,Transit.U+9250):clamp(X,-3800,6470)
  mapZ=clamp(Z,endless?z-3700:-2960,endless?z+3700:Dispatch.onIsland?7300:6540)
 }
 function entireMap(){
  mapView='island'
- mapZoom=1;mapX=endless?x:Dispatch.onIsland?Transit.U+1880:1350;mapZ=endless?z:Dispatch.onIsland?3964:1788
+ mapZoom=1;mapX=endless?x:Dispatch.onIsland?Transit.U+3450:1350;mapZ=endless?z:Dispatch.onIsland?3964:1788
  drawAtlas()
 }
 function locateCar(){
@@ -377,9 +416,11 @@ function choosePin(X,Z){
  // Keep the tapped road under the finger. Fit both ends after rotation.
  mapView='route'
  $('landmark').value=''
- destination=snap(X,Z)
+ const pin=Dispatch.onIsland?Aurelia.pickPin(X,Z,atlasFrame().s):null
+ destination=pin?snap(pin.x,pin.z):snap(X,Z)
+ if(pin)$('landmark').value=String(Aurelia.poi.indexOf(pin))
  navigation(true)
- drawAtlas()
+ if(pin)fitRoute();else drawAtlas()
 }
 let atlasPending=false,atlasWidth=0,atlasHeight=0
 function queueAtlas(){

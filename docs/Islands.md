@@ -4,7 +4,11 @@
 
 ## Try a flight first
 
-Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. Pacifica and Aurelia are 5.00 statute miles apart between airport reference points. Allow about 3 min 20 s for a direct assisted Meridian 7 flight or 5 min 46 s in the Piperfin trainer. The aircraft starts away from the reference point and the taxi route adds distance.
+For the shortest setup, select **Free Flight** from the main menu. Pick a plane, then tap **ATC**, **AP** and **Brake** for the assisted trip. For manual phone controls, use [Tilt](Tilt.md) with AP off. After parking, choose **Explore Aurelia** for the [17 destinations](Aurelia.md) and both time trials.
+
+## Depart from the terminal
+
+Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. Pacifica and Aurelia are 5.00 statute miles apart between airport reference points. Allow about six minutes for an assisted Cessna 172 trip from the apron. The aircraft starts away from the reference point and the taxi route adds distance.
 
 For a full departure use **Taxi from apron**. Follow the yellow centerline for 465 m and trace the green lights around the bend. The **Start at runway** option skips the apron. Select Direct, North Passage or South Passage. Both coastal routes curve back onto the instrument approach. The Flight chart and the World map follow the active route.
 
@@ -40,7 +44,7 @@ For sound, press **M**. With an aircraft selected, use **P → Flight audio** to
 3. Stop within eight meters of a marker, then use **E** or tap the action bar. At restaurants, start preparation and collect when ready. Stop again to deliver. A smoother, quicker route helps preserve tips.
 4. Use **P → Fleet** to service vehicles, rent for one job, buy, sell, test-drive or install parts. The **Customize** option opens the main vehicle menu. Press **G** to inspect GPS. The **World** button opens the two-island chart and searchable directory.
 5. Select Parcel for a sorted route, SunRide for passenger requests or Chauffeur for premium trips. For Freight, load at the bay, stop, press **T** to couple, then reverse into the delivery zone. Release the brake before pressing it again for reverse. For Bus, open the doors with **E**, wait for boarding and close them before moving.
-6. Win all eight Pacifica races for a championship bonus. At level 18, drive to flight school, enroll, choose Training and board the Piperfin. Obtain clearance, climb through 400 ft and land at AUR to qualify. At level 40, send spare vehicles on paid runs while you drive.
+6. Win all eight Pacifica races for a championship bonus. At level 18, drive to flight school, enroll, choose Training and board the Cessna 172. Obtain clearance, climb through 400 ft and land at AUR to qualify. At level 40, send spare vehicles on paid runs while you drive.
 
 The game saves progress in this browser. Use **Career → Export** for a backup before changing browsers or moving from a downloaded file to a website. Import the JSON file using the main menu. Free Roam has separate saved progress. No cabin, address, shop or sporting destination requires leaving a vehicle.
 
@@ -57,11 +61,11 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | Check | What it exercises |
 | --- | --- |
 | `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
-| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 56 flights, including taxi and approach errors |
+| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 28 flights, including taxi and approach errors |
 | `node tests/journey.js --drive --campus` | Causeway heights, driving into ten charging bays and completing all four shuttle circuits from staged starting positions |
 | `node tests/journey.js --pilot-audio` | Packaged sound output, muting, unmuting and aircraft-specific level persistence |
 | `node tests/terrain.js` | Worker and fallback geometry equivalence for 880 populated blocks and transfer to the WebAssembly geometry buffer |
-| `node tests/flight-sound.js` | Offline audio for 14 aircraft, flyby Doppler, mute and peak levels |
+| `node tests/flight-sound.js` | Offline audio for seven aircraft, flyby Doppler, mute and peak levels |
 | `SCENES=/tmp node tests/journey.js --fleet` | Samples four additional views on a trainer, business jet and jumbo airliner |
 | `node tests/journey.js --drive` | The built HTML, real road physics via a scripted driver, autopilot, the career interface and local saves |
 | `SCENES=/tmp node tests/journey.js --drive` | Adds sampled software-renderer images and the median of four warm redraws per scene |

@@ -16,6 +16,7 @@ if(typeof Lands!=="undefined")Lands.init()
 if(typeof landscapeAtlas!=='undefined')landscapeAtlas=null
 await loadStage('CONNECTING THE ROADS',84)
 makeCrests()
+if(typeof Aurelia!=='undefined')Aurelia.init()
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
@@ -186,6 +187,7 @@ const selectTab=choice('tabs',0,i=>{
  if(stage===3&&i!==3)stopDemo()
  stage=i
  if(i===2&&typeof Peninsula!=='undefined')Peninsula.label()
+ if(i===2&&typeof Aurelia!=='undefined')Aurelia.explore()
  document.body.classList.toggle('showroom',i===0)
  if(i===1)showCondition()
  Array.from($('pages').children).forEach((p,j)=>p.hidden=j!==i)
@@ -488,6 +490,7 @@ function closeRace(finished=false){
  $('traffic').setAttribute('aria-pressed',traffic);clearSpawn()
  if(finished){
   Dispatch.raceFinish(r)
+  if(r.c.park)return RacePark.results(r)
   if(r.c.meridian)return Peninsula.results(r)
   let record=false
   try{
@@ -518,7 +521,8 @@ choice('challenge',0,i=>{
 })
 function eventDisplay(){
  let el=$('eventHUD'),title='',info=''
- if(race?.c.meridian){[title,info]=Peninsula.display(race)}
+ if(race?.c.park){[title,info]=RacePark.display(race)}
+ else if(race?.c.meridian){[title,info]=Peninsula.display(race)}
  else if(race){
   let r=race,[X,Z]=racePoint(r,r.gates[r.gate]),d=hypot(X-x,Z-z),a=Math.atan2(X-x,Z-z)-yaw
   let dir=['↑','↗','→','↘','↓','↙','←','↖'][(round(a*4/PI)%8+8)%8]
@@ -740,7 +744,7 @@ function instruments(){
  m.restore();m.beginPath();m.arc(0,0,95,0,tau);m.lineWidth=2;m.strokeStyle='#ffffffa8';m.stroke()
  m.save();m.rotate(-yaw);m.translate(0,-85);m.rotate(yaw);m.fillStyle='#181a23';m.beginPath();m.arc(0,0,10,0,tau);m.fill();m.fillStyle='white';m.textAlign='center';m.font='bold 13px Arial';m.fillText('N',0,4.5);m.restore()
  m.beginPath();m.moveTo(0,-16);m.lineTo(11,11);m.lineTo(0,6);m.lineTo(-11,11);m.closePath();m.strokeStyle='#191321';m.lineWidth=4;m.stroke();m.fillStyle='#ffb034';m.fill();m.strokeStyle='white';m.lineWidth=1.4;m.stroke()
- $('district').textContent=Dispatch.onIsland?(x<Transit.U+2320?'Aurelia Intl':z<Transit.Z-2520&&x>Transit.U+4800?'Solstice Coast':x<Transit.U+3520?'Hudson Heights':x>Transit.U+4910?'Billionaire’s Row':'Willow Hills'):x>1520&&!endless?'Pacifica Intl':onHighway(x,z)?district(x,z):z>937?'The Heights':z>509?'Oakwood':z>178?'Bay Bridge':z>148?'Waterfront':z< -421?'South Quay':abs(x)>336?x<0?'Marina West':'Bayside':z<-208?'Southbank':x>150?'East End':x<-150?'West End':'Downtown'
+ $('district').textContent=Dispatch.onIsland?Aurelia.district()||(x<Transit.U+2320?'Aurelia Intl':z<Transit.Z-2520&&x>Transit.U+4800?'Solstice Coast':x<Transit.U+3520?'Hudson Heights':x>Transit.U+4910?'Billionaire’s Row':'Willow Hills'):x>1520&&!endless?'Pacifica Intl':onHighway(x,z)?district(x,z):z>937?'The Heights':z>509?'Oakwood':z>178?'Bay Bridge':z>148?'Waterfront':z< -421?'South Quay':abs(x)>336?x<0?'Marina West':'Bayside':z<-208?'Southbank':x>150?'East End':x<-150?'West End':'Downtown'
 }
 let ac,motorSound,rainGain,roadGain,airGain,echoGain,bus,cabinFilter,windGain,rubberGain,rubberTone,hornGain,passers=[]
 let hitBuffer,shoreGain,gritGain,cityBed,acBump=0,acLast=-1
@@ -758,7 +762,7 @@ function noiseHit(freq,duration,vol,attack=.017,channel='motor'){
 }
 function drivelineSound(t,a,inside){
  const island=Dispatch.onIsland,regionX=island?x-Transit.U:x
- let proximity=island?min(abs(regionX-6090),abs(abs(z-Transit.Z)-3200)):min(abs(abs(x)-1500),abs(z-178),abs(z-509),abs(z+2927),abs(z-6509))
+ let proximity=island?min(abs(regionX-9250),abs(abs(z-Transit.Z)-3200)):min(abs(abs(x)-1500),abs(z-178),abs(z-509),abs(z+2927),abs(z-6509))
  let surf=endless||inside?0:clamp((128-proximity)/105,0,1)
  shoreGain.gain.setTargetAtTime(.195*clamp(1-hypot(x-934,z-1953)/213,0,1)**2+surf*(.057+.018*sin(clock*1.23)+.012*sin(clock*1.78)),t,.31)
  cityBed.gain.setTargetAtTime(inside?0:((!endless&&z<178)||endless===1)?.025:.002,t,.32)
@@ -979,6 +983,7 @@ function reset(X,Z,A=0,mode=Z>8000?endless:0,offset=mode?trailOffset:0,restore=f
  clearSpawn();curb=0;angle=yaw=A;clearDynamics();lastNav=-1;orbit=tilt=steer=speed=slide=0;dirty=true;pause(false)
 }
 function nearest(){
+ if(race?.c?.park)return RacePark.restart()
  // A trip cannot teleport during a job. Right the car in place instead,
  // preserving the destination, panel damage and service estimate.
  if(Dispatch.state.job&&runningGear.flip){
@@ -1246,7 +1251,7 @@ function nearSea(A,B){
  if(typeof Dispatch!=="undefined"&&Dispatch.plane)return false
  if(x>1600&&!endless&&typeof Transit!=="undefined"){
   const u=x-Transit.U,v=abs(z-Transit.Z)
-  return !low&&(u>5900||u>2300&&v>3000||u<2300&&v>1980)
+  return !low&&(u>9010||u>2300&&v>3000||u<2300&&v>1980)
  }
  if(endless||low)return false
  // A landward view cannot see an ocean reflection behind the camera.
@@ -1264,7 +1269,7 @@ function lampScale(focal,forward,cosPitch,vertical,sinPitch){
  return depth>.125?focal/depth:0
 }
 function onUpperRoad(){
- return !endless&&typeof Lands!=='undefined'&&x>1750&&abs(z-Transit.Z-436)<=10&&Lands.height(x,z)>Transit.H+.001
+ return !endless&&typeof Lands!=='undefined'&&x>1750&&x<Transit.U+2400&&abs(z-Transit.Z-436)<=10&&Lands.height(x,z)>Transit.H+.001
 }
 function paintScene(){
  const extra=typeof Dispatch!=="undefined"&&Dispatch.started
@@ -1301,6 +1306,7 @@ function paintScene(){
  if(paused&&!$('pausePane').hidden&&stage===0&&cam===0){d*=1.19;up+=.13;if(edition){pitch+=.084;C=sin(pitch);D=cos(pitch)}}
  if(cam<2||cam===4){
   up+=sin(tilt)*d;d*=cos(tilt)
+  if(extra&&Dispatch.onIsland)up=max(1.25,up)
   for(let k=.52;k<d;k+=.25)if(collision(x-A*k,z-B*k,.04)){
    if(edition&&paused&&stage===0&&cam===0){up+=1.4;pitch+=.179;C=sin(pitch);D=cos(pitch)}
    else d=max(.1,k-.24)
@@ -1318,7 +1324,7 @@ function paintScene(){
   prepareLighting()
   carShade(climate>=2)
   E.beam(x,z,sin(yaw),cos(yaw),2,+isBraking,+(climate>=2),models[vehicle].len||2.32)
-  if(race){raceObjects();E.pose(dynamicStart,0,Transit.H,0,0,1)}glassEnd=dynamicStart}
+  if(race&&!race.c.park){raceObjects();E.pose(dynamicStart,0,Transit.H,0,0,1)}glassEnd=dynamicStart}
  else{actors(A,B);if(typeof Peninsula!=="undefined"&&x< -1130)Peninsula.motion();coastalLife();marinaScene(A,B);furnish();glassEnd=E.size();particles(frameDt);vegetation(A,B);E.raiseSurface(dynamicStart,0)}
  if(extra){
   Lands.scene(Dispatch.state,null)
@@ -1443,7 +1449,8 @@ function dampPixels(X,Z){
 // orbits the car. The droplets trail along the velocity before dispersing.
 function tireMist(X,Y,Z,A,B,C,D){
  let ford=z< -2926||typeof shallows!=="undefined"&&shallows(x,z),wet=ford||surfaceFilm>.1&&!interiorZone(x,z)
- let dust=roughTires&&!wet&&climate<6&&z< -2852&&z> -2910
+ const dirt=typeof Aurelia!=='undefined'&&!endless&&x>Transit.U+6090&&Aurelia.onRoad(x,z)===2
+ let dust=roughTires&&!wet&&climate<6&&(dirt||z< -2852&&z> -2910)
  if(!wet&&!dust&&drift<.05&&!launch)return
  ctx.save()
  function emit(cx,cz,heading,velocity,slipSpeed,axle,halfWidth,player){
@@ -1705,7 +1712,7 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):presetName[preset])+' · v30':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):presetName[preset])+' · v31':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

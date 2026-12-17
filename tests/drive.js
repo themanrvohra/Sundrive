@@ -154,7 +154,13 @@ let diff=0;for(let i=0;i<curr.length;i++)diff+=orig[i]!==curr[i]
 console.log('Changed probe samples after moving',diff,'of',curr.length)
 assert(diff>4000)
 traffic=false;clearDynamics();x=2.57;z=232;angle=yaw=speed=0;vehicle=3;rain=false
+// Slot 3 now defaults to a Lanzador. Load the Roadster's actual physics
+// profile for its standing-start test, then restore the garage lineup.
+const storedCar=models[vehicle]
+models[vehicle]={...storedCar,...collection.find(c=>c.id==='roadster').spec}
+assert(models[vehicle].coldGas&&models[vehicle].ev)
 advance(.6,{w:true});console.log('Boost result',speed*2.237,'mph',launch);assert(abs(speed*2.237-60)<.001)
+models[vehicle]=storedCar
 for(let m=0;m<4;m++){
  vehicle=m;clearDynamics();x=-4;z=232;angle=yaw=0;speed=21
  advance(.32,{d:true,' ':true});advance(.22,{w:true,d:true})

@@ -15,7 +15,7 @@ from pathlib import Path
 import base64,re
 seen=set()
 data=Path('src/index.html').read_text()
-for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','specs.js','collection.js','dispatch.js','links-cart.js','peninsula.js','pilot.js','game.js']:
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','racepark.js','landmarks.js','highlands.js','aurelia.js','specs.js','collection.js','dispatch.js','links-cart.js','peninsula.js','pilot.js','game.js']:
  src=Path('src/'+f).read_text()
  for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
   if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)

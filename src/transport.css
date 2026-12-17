@@ -299,7 +299,7 @@ body.pilot #hint,body.pilot #flash:empty,body.pilot #rpm,body.pilot #driver{disp
    layout. The open space between the thumb controls still accepts drags. */
 #flightDock{display:contents}
 body:not(.pilot) #flightDock,body.hub #flightDock{display:none}
-#flightData,#flightAdvisory{display:none}
+#flightData,#flightAdvisory,#tiltHud,#tiltSettings{display:none}
 #dispatch .islands .version{font:700 10px/1 Inter,sans-serif;letter-spacing:.04em;color:#ffdcad;border-left:1px solid #ffdcad78;padding-left:10px;white-space:nowrap}
 @media(max-width:360px){#dispatch.front .intro .islands{font-size:10px;gap:9px}}
 @media(max-height:580px) and (min-aspect-ratio:1/1){
@@ -313,14 +313,36 @@ body:not(.pilot) #flightDock,body.hub #flightDock{display:none}
  body.pilot{
   --air-l:max(9px,env(safe-area-inset-left));--air-r:max(9px,env(safe-area-inset-right));
   --air-t:max(7px,env(safe-area-inset-top));--air-b:max(8px,env(safe-area-inset-bottom));
-  --air-key:clamp(36px,5.35dvh,46px);--air-gap:5px;--air-nav:42px
+  --air-key:clamp(36px,5.35dvh,46px);--air-gap:5px;--air-nav:clamp(34px,13vw,42px);
+  --tilt-width:clamp(49px,17vw,72px)
  }
- body.pilot .brand{top:var(--air-t);left:var(--air-l)}
- body.pilot .brand strong,body.pilot #cabControls{display:none!important}
+ body.pilot .brand,body.pilot #cabControls{display:none!important}
  body.pilot nav{top:var(--air-t);right:var(--air-r);gap:5px}
  body.pilot nav button{width:var(--air-nav);height:var(--air-nav);background:#071725cc}
- body.pilot #fps{top:var(--air-t);bottom:auto;left:var(--air-l);width:calc(100% - var(--air-l) - var(--air-r) - 4 * var(--air-nav) - 22px);transform:none;white-space:normal;font:600 9px/1.25 Inter,sans-serif;padding:4px;text-align:left}
- body.pilot:has(#fps:not([hidden])) .brand{display:none}
+ body.pilot #fps{top:calc(var(--air-t) + var(--air-nav) + 73px);bottom:auto;left:var(--air-l);max-width:calc(100% - var(--air-l) - var(--air-r));transform:none;white-space:normal;font:600 9px/1.25 Inter,sans-serif;padding:4px;text-align:left}
+ body.pilot:not(.hub) #tiltHud{
+  display:flex;gap:4px;position:fixed;z-index:2;top:var(--air-t);left:var(--air-l);
+  pointer-events:none
+ }
+ #tiltHud button{
+  width:var(--tilt-width);height:var(--air-nav);gap:4px;pointer-events:auto;touch-action:manipulation;
+  border-radius:14px;font:700 clamp(11px,2.9vw,13px)/1 Inter,Arial,sans-serif;
+  color:#eff7ff;background:#071725e6;border:1px solid #ecf7ff49
+ }
+ #tiltHud button svg{width:18px;height:18px}
+ #tiltHud button[aria-pressed=false] g+g,#tiltHud button[aria-pressed=true] g:first-child{display:none}
+ #tiltHud button[aria-pressed=true]{background:#144e49;border-color:#55b7a9;color:#bafbef}
+ #tiltHud button.pending{background:#49321e;border-color:#ffbe67;color:#ffda97}
+ #tiltHud button.pending #tiltDot{transform:none}
+ #tiltHud button:disabled{opacity:.55}
+ body.pilot #dispatch:not(.front){padding:var(--air-t) var(--air-r) var(--air-b) var(--air-l)}
+ body.pilot #dispatch:not([hidden])~:is(#tiltHud,#flightDock,#flightAdvisory,nav){visibility:hidden}
+ body.pilot #tiltSettings{display:block}
+ #tiltSettings label{margin-top:10px;font-weight:600}
+ #tiltValue{color:#88efda;font-variant-numeric:tabular-nums}
+ #dispatch #tiltGain{padding:0;margin:0 0 4px;accent-color:#73e0cb;touch-action:pan-y}
+ #dispatch #tiltInvert{width:100%}
+ #dispatch #tiltInvert[aria-pressed=true]{background:#144e49;color:#bafbef;border-color:#55b7a9}
  body.pilot:not(.hub) #flightDock{
   display:grid;position:fixed;z-index:2;pointer-events:none;
   left:var(--air-l);right:var(--air-r);bottom:var(--air-b);
@@ -363,13 +385,14 @@ body:not(.pilot) #flightDock,body.hub #flightDock{display:none}
  #flightData span:last-child b{color:#ffcf8c}
 }
 @media(pointer:coarse) and (orientation:landscape),(max-width:620px) and (orientation:landscape){
- body.pilot{--air-key:clamp(33px,10dvh,44px);--air-nav:clamp(34px,10dvh,44px);--air-gap:4px}
- body.pilot .brand{display:none}
+ body.pilot{--air-key:clamp(33px,10dvh,44px);--air-nav:clamp(34px,10dvh,44px);--air-gap:4px;--tilt-width:clamp(52px,8.5vw,70px);--tilt-span:var(--tilt-width)}
+ body.pilot.tiltActive{--tilt-span:calc(2 * var(--tilt-width) + 4px)}
+ #tiltHud button{font-size:clamp(10px,1.42vw,13px)}
  body.pilot:not(.hub) #flightAdvisory,body.pilot:not(.hub) #flash{
-  top:var(--air-t);right:calc(var(--air-r) + 4 * var(--air-nav) + 24px);text-align:left;
+  top:var(--air-t);left:calc(var(--air-l) + var(--tilt-span) + 7px);right:calc(var(--air-r) + 4 * var(--air-nav) + 24px);text-align:left;
   padding:6px 10px;font-size:clamp(10px,1.45vw,12px);max-width:none;line-height:1.2
  }
- body.pilot #fps{top:calc(var(--air-t) + var(--air-nav) + 4px);width:auto;font-size:9px}
+ body.pilot #fps{top:calc(var(--air-t) + 66px)}
  body.pilot:not(.hub) #flightDock{grid-template-columns:minmax(0,1fr) minmax(0,2.65fr) minmax(0,1fr)}
  #flightDock #flightData{grid-area:1/1/2/-1;grid-template-columns:repeat(10,minmax(0,1fr));padding:4px 0}
  #flightDock #airKeys{grid-area:2/1/3/-1;align-self:end}

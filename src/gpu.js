@@ -22,7 +22,7 @@ uniform int lightPass;
 uniform vec2 sunSlope;
 uniform vec3 shadowBox;
 out vec3 P,T,C;
-flat out int mat;
+flat out int mat,windowStamp;
 vec3 turn(vec3 p){return vec3(dot(heading.yx,p.xz),p.y,heading.y*p.z-heading.x*p.x);}
 // Original-mesh aircraft. Static vertex attributes retain their local
 // precision. Only nine vec4 uniforms change when another instance moves.
@@ -85,7 +85,7 @@ void rigAirframe(inout vec3 p,inout vec3 n){
  p+=anchor.xyz;
 }
 void main(){
- mat=int(code);C=color/255.;P=position;T=attr;
+ mat=int(code);C=color/255.;P=position;T=attr;windowStamp=int(attr.z);
  if(mode==2){gl_Position=vec4(position.xy,1.,1.);return;}
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
  if(mode==5||mode==6)rigAirframe(P,T);
@@ -105,6 +105,13 @@ void main(){
  if(lightPass==2)P.y=-P.y;
  if(mode==3){
   P=vec3(pose.x+position.x*pose.w+position.z*pose.z,position.y*length(pose.zw)+altitude+14.*smoothstep(1120.,1420.,pose.y)-4.*smoothstep(1804.,1954.,pose.y)+2.8*smoothstep(2410.,2550.,pose.y)+33.*smoothstep(2910.,3370.,pose.y)-11.*smoothstep(3370.,3626.,pose.y),pose.y+position.z*pose.w-position.x*pose.z);
+  if((mat&0xd1000)==524288&&(mat&255)!=0){
+   // Same packed placement and tangent as windowPose() in the CPU path.
+   uvec2 lot=uvec2(ivec2(floor(pose.xy*8.+.5)))*uvec2(0x9e3779b9u,0x85ebca6bu);
+   vec2 axis=(mat&1048576)!=0?pose.zw:vec2(pose.w,-pose.z);
+   uvec2 pair=uvec2(floor(axis*(15./max(.0001,length(axis)))+15.5));
+   windowStamp=int((((lot.x^lot.y)>>23)<<10)|(pair.x<<5)|pair.y);
+  }
  }
  // Bend the leaf clusters in phase around the tree's anchored trunk.
  if(mode==3&&(mat&1024)!=0&&float(mat&255)>=wind.x&&float(mat&255)<=wind.y){
@@ -165,7 +172,7 @@ uniform float surfaceY;
 uniform highp sampler2D drainage,asphaltMirror,wakeMap;
 uniform int lampsOn,glassPass,capturing,climate,glassShade,cabin;
 in vec3 P,T,C;
-flat in int mat;
+flat in int mat,windowStamp;
 out vec4 frag;
 uniform vec4 cycle;
 uniform vec3 solar,moon;
@@ -599,50 +606,121 @@ vec3 water(vec3 d){
 }
 uniform int roomFirst,dashSpeed,poolMap;
 vec3 room(vec3 c,vec3 d,int id){
- vec2 g=T.xy*6.,q=fract(g);
+ bool airport=T.x>=128.,sash=T.y>=256.,office=!sash&&T.y>=128.;
+ vec2 g=T.xy*(sash?3.:6.),q=fract(g);
  float border=(id==9||id==12)?.105:.043;
- if(q.x<border||q.x>1.-border||q.y<.105||q.y>.902)return c;
- bool side=(mat&1048576)!=0;
- vec2 xy=(q-vec2(border,.105))/vec2(1.-2.*border,.797);
- float h=abs(side?d.x:d.z);
- vec2 dir=vec2(.56*(side?d.z:d.x),-.72*d.y)/max(.08,h);
- vec2 ends=(step(vec2(0),dir)-xy)/(dir+1.e-7);
- float t=min(1.,min(ends.x,ends.y));
- vec2 wall=clamp(xy+t*dir,0.,1.);
- uint seed=uint(int(floor(g.x)))*0x9e3779b9u ^ uint(int(floor(g.y)))*0x85ebca6bu ^ uint(id)*0x27d4eb2du;
+ vec2 xy=sash?(q-.5)*vec2(512./258.,512./327.)+.5:(q-vec2(border,.105))/vec2(1.-2.*border,.797);
+ if(min(xy.x,xy.y)<0.||max(xy.x,xy.y)>1.)return c;
+ vec2 tangent=(mat&1048576)!=0?vec2(0,1):vec2(1,0);
+ if(windowStamp!=0)tangent=(vec2(float((windowStamp>>5)&31),float(windowStamp&31))-15.)/15.;
+ float h=sat(abs(dot(d.xz,vec2(tangent.y,-tangent.x)))),dist=distance(P,eye);
+ float grazing=sq(1.-h);
+ // The outer pane stays in front of all furnishings and fabrics.
+ float bars=sash?min(abs(xy.x-.5)-.023,abs(xy.y-.486)-.018):min(abs(xy.x-.5)-.009,abs(xy.y-.218)-.009);
+ if(bars<0.)return c*.68;
+ // Neighbouring bays share a household or office. Room contents, fabrics
+ // and lights still vary from one opening to the next.
+ uvec2 cell=uvec2(ivec2(floor(g)));
+ uint building=uint(id)*0x27d4eb2du ^ uint(windowStamp)*0x165667b1u;
+ uint unit=(cell.x>>1)*0x9e3779b9u ^ cell.y*0x85ebca6bu ^ building;
+ unit^=unit>>16;unit*=0x7feb352du;unit^=unit>>15;
+ uint seed=unit^(cell.x*0x9e3779b9u);
  seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;seed*=0x846ca68bu;seed^=seed>>16;
- int key=int(seed&65535u);
- bool airport=T.x>=128.,business=airport||id==6||id==10||id==13;
- int variant=airport?12+(key&7):business?8+(key&3):(key&7);
- int grid=airport?3:2,tile=airport?variant-12:variant&3;
- int layer=roomFirst+min(3,variant/4);
- vec2 st=(vec2(float(tile%grid),float(tile/grid))+wall*.91+.045)/float(grid);
- float dist=distance(P,eye);
- vec3 interior=textureLod(maps,vec3(st,float(layer)),clamp(log2(dist*.13/float(grid)),0.,airport?3.:4.)).rgb;
- if(t<.999){
-  if(wall.y<.001){
-   vec2 offset=(wall-vec2(.53))*vec2(1.42,0.)+vec2(0,t-.53);
-   interior=vec3(.816,.69,.561)*(.65+.35*t)+vec3(.85,.75,.62)*(.004/(dot(offset,offset)+.002));
-  }else if(wall.y>.999)interior=vec3(.34,.247,.2)*(.8+.2*t);
-  else interior=(wall.x<.4?vec3(.49,.396,.325):vec3(.71,.58,.47))*(.61+.32*t+.1*wall.y);
- }
- if(business&&t<.999){
-  float panel=1.-smoothstep(.022,.053,abs(t-.54));
-  interior=wall.y<.001?mix(vec3(.58,.62,.65),vec3(1.3,1.31,1.25),panel):wall.y>.999?vec3(.37,.4,.43):vec3(.36,.42,.5)*(.65+.45*t);
- }
- if(!airport&&key%5==0&&xy.y<.24+.085*float(key%7)){
-  float slat=fract(xy.y*24.);
-  if(slat>.13)interior=mix(interior,vec3(.63,.575,.51)*(.54+.58*slat),.91);
- }
- if(!business&&key%7==2&&abs(.5-xy.x)>.337)interior=vec3(.675,.53,.41)*(.58+.73*abs(fract(xy.x*36.)-.5));
- if(abs(xy.x-.5)<.009||abs(xy.y-.218)<.009)interior=vec3(.075,.094,.122);
  float power=float((seed>>16)&255u)/255.,temp=float(seed>>24)/255.;
- float warm=airport?.83+.38*power:(.39+.74*power);
- if(climate>=5&&!airport)warm=power<(business?.67:.43)?.12+.35*power:.67+.76*power;
- interior*=business?vec3(.89+.12*temp,.98,1.05-.1*temp):vec3(1.,.93+.07*temp,.77+.25*temp);
- if(!airport)warm*=business?.83:.77;
- float glassMix=(airport?.19:business?.28:.33)+.42*(1.-h)*(1.-h)+.18*sat(dist*.006);
- return mix(interior*warm,c,min(.94,glassMix));
+ float opening=float((seed>>8)&255u)/255.;
+ int style=int(seed&7u);
+ // The room extends beyond its opening. The inset keeps the street
+ // view of upper floors from becoming a wall of bright ceiling lights.
+ vec2 origin=airport?xy:(xy-.5)*(sash?vec2(.58,.77):vec2(.81,.76))+vec2(.5,.53);
+ vec2 dir=vec2(dot(d.xz,tangent),-d.y)/max(.08,h);
+ dir*=airport?vec2(.56,.72):vec2(.34,.41)*(.82+.36*temp);
+ vec2 ends=mix(origin,1.-origin,step(vec2(0),dir))/max(vec2(.00001),abs(dir));
+ float t=min(1.,min(ends.x,ends.y));
+ vec2 wall=clamp(origin+t*dir,0.,1.);
+ // Permute each three-by-three patch. Any stride coprime to nine
+ // visits every slot once, even when all bays share one office page.
+ uint plan=(cell.x/3u)*0xbb67ae85u ^ (cell.y/3u)*0x3c6ef373u ^ building;
+ int stride=1+int((plan>>16)&3u);if(stride>2)stride++;
+ int slot=airport?int(seed&7u):(int(plan>>19)+int(cell.x+3u*cell.y)*stride)%9;
+ int page=airport?3:office?2:int((seed>>15)&1u);
+ bool flip=page<2&&(seed&0x4000u)!=0u;
+ vec2 tile=vec2(float(slot%3),float(slot/3))+.045;
+ vec3 interior;
+ if(t>=.999){
+  if(flip)wall.x=1.-wall.x;
+  interior=textureLod(maps,vec3((tile+wall*.91)/3.,float(roomFirst+page)),clamp(log2(max(.01,dist)*.04333),0.,3.)).rgb;
+ }else if(office||airport){
+  float panel=1.-smoothstep(.022,.053,abs(t-.54));
+  interior=wall.y<.001?mix(vec3(.5,.54,.58),vec3(.94,.96,.94),panel):wall.y>.999?vec3(.28,.31,.35):vec3(.36,.42,.5)*(.65+.45*t);
+ }else if(wall.y<.001){
+  vec2 offset=vec2((wall.x-.38-.23*temp)*1.34,t-.57);
+  interior=vec3(.68,.57,.48)*(.58+.35*t)+vec3(.50,.42,.31)/(1.+68.*dot(offset,offset));
+ }else if(wall.y>.999)interior=vec3(.34,.247,.2)*(.66+.24*t);
+ else{
+  float recess=1.-smoothstep(.12,.16,abs(t-.66));
+  interior=mix(vec3(.47,.39,.35),vec3(.67,.57,.5),temp)*(.48+.44*t);
+  if(wall.y>.22&&wall.y<.91)interior*=1.-recess*.48;
+  if(wall.y>.91)interior*=.61;
+ }
+ if(airport)return mix(interior*vec3(.89+.12*temp,.98,1.05-.1*temp)*(.83+.38*power),c,.19+.42*grazing+.18*sat(dist*.006));
+#ifndef QUICK
+ // Close-up furniture slides against the wall with the observer. Read
+ // the alpha silhouette only if the ray reaches its depth before a side.
+ if(low>=2&&capturing==0&&dist<38.&&t>.43){
+  vec2 front=origin+dir*.43;
+  if(flip)front.x=1.-front.x;
+  float mask=1.-textureLod(maps,vec3((tile+front*.91)/3.,float(roomFirst+page)),.55).a;
+  vec3 finish=mix(vec3(.095,.13,.15),vec3(.24,.14,.085),temp);
+  interior=mix(interior,finish,mask*1.33*(1.-smoothstep(15.,38.,dist)));
+ }
+#endif
+ // Project near-window dressings a short distance behind the frame.
+ // Fine folds and slats fade away before they become sub-pixel stripes.
+ vec2 cloth=clamp(xy+dir*.083,0.,1.);
+ float fine=1.-smoothstep(14.,62.,dist);
+ if(style<3||office&&style==3){
+  if(cloth.y<.24+.81*opening){
+   float ridge=fract(cloth.y*22.);
+   float slat=style==2?.91:.89+fine*(.23*(ridge-.5)-.25*(1.-smoothstep(.04,.17,ridge)));
+   vec3 shade=office?vec3(.51,.57,.62):mix(vec3(.54,.49,.45),vec3(.72,.67,.59),temp);
+   interior=mix(interior,shade*slat,style==2?.76:.92);
+  }
+ }else if(!office&&style<7){
+  float width=.085+.39*opening+.18*sq(cloth.y-.62);
+  if(cloth.x<width||1.-cloth.x<width*(.69+.47*temp)){
+   float pleat=abs(fract(cloth.x*20.+.65*sq(cloth.y-.64))-.5);
+   vec3 linen=mix(vec3(.35,.38,.41),vec3(.71,.55,.42),temp);
+   interior=mix(interior,linen*(.86+fine*(pleat-.25)),style==6?.61:.91);
+  }
+ }
+ // Stagger switches over sunset and gradually quieten the block after
+ // dinner. The fixed-weather presets use the same evening and night states.
+ float dusk=cycle.w>0.?1.-smoothstep(-.15,.19,solar.y):climate>=6?1.:climate==5?.81:0.;
+ float late=cycle.w>0.?smoothstep(.60,.96,-solar.y):climate==7?1.:climate>=6?.34:0.;
+ float occupancy=.62*float(unit&255u)/255.+.38*power;
+ float threshold=office?.37+.29*dusk+.13*late:.91-.47*dusk+.29*late;
+ float lit=smoothstep(threshold-.045,threshold+.045,occupancy);
+ float light=(.36+.21*power)*(1.-.83*dusk)+lit*(.11+dusk*(.46+.14*temp));
+ vec3 lampTint=office?vec3(.84+.14*temp,.94,1.-.12*temp):vec3(1.,.79+.15*temp,.58+.26*temp);
+ interior*=mix(vec3(.83,.89,.98),lampTint,.37+.63*lit)*light;
+ // Filter the reflected street and sky together, then attenuate the
+ // interior at oblique angles and at a distance. No second scene trace.
+ vec3 pane=c*vec3(.71,.79,.85);
+ float up=sat(.42+1.64*d.y);
+ vec3 sky=mix(vec3(.24,.26,.29),vec3(.32,.48,.64),up)*(1.-.78*dusk);
+ pane=mix(pane,sky,.085+.26*grazing);
+#ifndef QUICK
+ // Reuse the car's four captured views. Skip during capture, in flight
+ // and on the lower presets. Blend away before the atlas ends overhead.
+ if(low>=2&&capturing==0&&flying==0&&dist<64.){
+  vec2 r=2.*dot(d.xz,tangent)*tangent-d.xz;
+  float reach=sat((max(abs(r.x),abs(r.y))-abs(d.y))*5.)*(1.-smoothstep(28.,64.,dist));
+  vec3 opposite=sceneReflection(P,vec3(r.x,d.y,r.y));
+  pane=mix(pane,min(opposite*vec3(.56,.66,.74),vec3(.43,.51,.59)),reach*(.20+.21*grazing));
+ }
+#endif
+ float transmit=(.28+.105*opening+.14*lit*dusk)*(1.-.91*grazing)*(1.-.5*sat(dist*.006));
+ return mix(pane,interior,transmit);
 }
 vec3 cityLight(vec3 c){
  float z=P.z;
@@ -932,8 +1010,10 @@ vec3 renderSurface(float sunlit){
   c=mix(c,k,.31*smoothstep(.16,.56,c.b)*smoothstep(3.,40.,P.y));
  }
  if(climate>=6&&(mat&512)==0)c=cityLight(c);
- float range=low==3?490.:326.;
- if((mat&524288)!=0&&distance(P,eye)<range)c=mix(room(c,d,id),c,smoothstep(low==3?350.:low==2?250.:196.,range,distance(P,eye)));
+ if((mat&524288)!=0){
+  float range=low==3?490.:low==1?160.:326.,dist=distance(P,eye);
+  if(dist<range)c=mix(room(c,d,id),c,smoothstep(low==3?350.:low==2?250.:low==1?94.:196.,range,dist));
+ }
  bool north=abs(P.x)<11.2&&(P.z>1420.&&P.z<1804.||P.z>3684.&&P.z<4004.),west=abs(P.z-2140.)<8.5&&P.x> -1050.&&P.x< -710.;
  bool tunnel=(north||west)&&P.y<(P.z>3600.?54.:north?23.:19.);
  if(tunnel&&(mat&512)==0){
@@ -1157,7 +1237,14 @@ vec3 renderSurface(float sunlit){
    c+=vec3(.66,.71,.78)*gain*(climate>=5||tunnel?.88:.27);
   }
  }
- float fog=sat((distance(P,eye)-12.)*(flying==1?.000061:low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048));fog*=1.53-.53*fog;
+ // Long clear sightlines across the eastern lakes. The city retains
+ // its shorter blend, which conceals the edge of streamed blocks.
+ float density=flying==1?.000061:low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048;
+ if(flying==0&&eye.x>14300.){
+  float reach=smoothstep(16500.,18400.,eye.x)*smoothstep(16350.,18100.,P.x);
+  density=mix(density,wet==1?.00068:low==1?.00024:low==3?.000132:.000177,reach);
+ }
+ float fog=sat((distance(P,eye)-12.)*density);fog*=1.53-.53*fog;
  if(climate>=6)return mix(c,vec3(.169,.208,.349),sat(fog*1.5));
  if(climate==2){float z=distance(P,eye);return mix(c,vec3(.804,.827,.84),sat(z/(z+93.)*1.33));}
  if(climate==4)return mix(c,vec3(.522,.588,.655),sat(fog*1.65));
