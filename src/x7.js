@@ -33,6 +33,19 @@ function calibrateCockpit(rig){
  })[rig.key]||[0,0]
  rig.eye.y+=dy;rig.eye.z+=dz
  rig.gaze=angle;rig.focal=focal
+ // The Nuvolari's rear tread sits 4.5 mm above the model datum.
+ // Use the actual diameter of each tire and keep the brake calipers on
+ // the steering knuckle. Only the disc, tread, spokes and rim spin.
+ if(rig.key==='audi'&&rig.wheels)for(const w of rig.wheels){
+  for(const part of [...w.roll.children]){
+   if(part.material.name==='metal_red')w.yaw.add(part)
+   if(part.material.name==='tire'){
+    const g=part.geometry
+    g.computeBoundingBox()
+    w.radius=(g.boundingBox.max.y-g.boundingBox.min.y)/2
+   }
+  }
+ }
 }
 const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},idle:null,request:0}
 const seatFields=['seatX','seatY','seatZ']
@@ -92,7 +105,7 @@ function originalCar(rig,m){
  const baseSpec=designerBases[m.base]
  const tall=m.base===1||m.base===4
  const car={original:true,key:m.key,base:m.base,id:'designer-'+m.key,name:m.make+' '+m.name,make:m.make,group:'Designer',info:m.sound[0]+(m.awd?' · AWD':' · RWD'),beam:hub,coldGas,
-  sound:m.sound,spec:{...baseSpec,wb,radius,hub,len:rig.length*.5,width:bus?1.23:hub+.15,mass:m.mass,power:m.kw*1000,limit:m.limit,
+  sound:m.sound,spec:{...baseSpec,wb,radius,...(m.key==='audi'?{wheelRadii:wheels.map(w=>w.radius)}:null),hub,len:rig.length*.5,width:bus?1.23:hub+.15,mass:m.mass,power:m.kw*1000,limit:m.limit,
    drive:bus?46800:coldGas?27600:clamp(m.kw*22+7130,9800,m.mass*14),awd:m.awd,ev:!m.sound[1],coldGas,
    mu:bus?.84:m.key==='urus'?1.13:m.key==='lucid'?1.19:baseSpec.mu,
    height:bus?1.04:tall?Math.min(.85,rig.height*.385):Math.max(.34,rig.height*.32),
@@ -146,7 +159,7 @@ async function cabinData(key){
  if(cabinBytes[key]){
   return Uint8Array.from(atob(cabinBytes[key]),c=>c.charCodeAt(0))
  }
- const r=await fetch('coach/'+key+'.sdc')
+ const r=await fetch('coach/'+key+'.sdc'+(key==='audi'?'?v=32':''))
  if(!r.ok)throw Error('Model unavailable. Check your connection and try again.')
  return new Uint8Array(await r.arrayBuffer())
 }

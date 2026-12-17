@@ -147,6 +147,16 @@ const Lands=(()=>{
   if(u>4809&&v< -2569&&v> -3191)return u>5920&&u<5971&&abs(v+2830)<84||Transit.onCourse(u,v)
   return u>=2300&&u<=6130&&abs(v)<=3250&&(abs(u-round(u/160)*160)<10||abs(v-round(v/160)*160)<10)
  }
+ // Race vehicles query fixed scenery without animating airport traffic
+ // or changing any of the player camera's streaming state.
+ function raceBarriers(solve,X,V){
+  for(const b of sites)if(abs(X-b.x)<b.w+5&&abs(V-b.z)<b.d+5)solve(b,false)
+  if(abs(V-Z)<2220&&abs(X-P)<2370){
+   if(X>P+2340)solve({x:P+2350,z:Z,w:1,d:2250},false)
+   if(V<Z-2090)solve({x:P,z:Z-2100,w:2350,d:1},false)
+   if(V>Z+2195)solve({x:P,z:Z+2205,w:2350,d:1},false)
+  }
+ }
  function barriers(solve,dt=0){
   if(x<1200)return
   if(x>U+5750&&typeof Aurelia!=='undefined')Aurelia.boundary(solve)
@@ -2159,32 +2169,7 @@ const Lands=(()=>{
 
  function airframe(s,ai=false){
   if(ai)aircraft.push(s)
-  const m=Aviation.types[s.id],L=m.length,S=m.span,R=L*(s.id===0?.087:.062)
-  const a=sin(s.yaw),b=cos(s.yaw),base=s.y+2.1*R
-  AirModels.draw(s,ai)
-  if(s.alt<32&&(s.alt<1||!ai||near(s.x,s.z,1600))){
-   let first=E.size()
-   const c=0x262935
-   disc(0,0,R*.94,L*.48,H+.137,c,0,24)
-   for(let j of [-1,1]){
-    const tip=s.id<3?-.034:-.175
-    quad([0,H+.14,L*.154],[S*.487*j,H+.14,(tip+.051)*L],[S*.488*j,H+.14,(tip-.027)*L],[0,H+.14,-.096*L],c)
-    if(s.id>=4){
-     disc(S*.159*j,L*.101,L*.028,L*.053,H+.143,c,0,12)
-     if(s.id===6)disc(S*.327*j,0,L*.023,L*.046,H+.143,c,0,12)
-    }
-    disc(S*.08*j,-L*.402,S*.094,L*.042,H+.145,c,0,10)
-   }
-   const [sx,sz]=projectedSun()
-   E.pose(first,s.x+sx*(base-H),0,s.z+sz*(base-H),a,b)
-   if(s.alt<.25&&s.gear&&s.id>=4){
-    first=E.size()
-    const wr=clamp(L*.011,.28,.65)
-    disc(0,s.id===5?25.5:.349*L,wr,wr*.86,H+.151,0x171822,0,12)
-    for(let t of [-1,1])disc((s.id===5?4.78:.084*S)*t,-.043*L,wr*1.11,wr*(L>50?2.28:1),H+.151,0x171822,0,14)
-    E.pose(first,s.x,0,s.z,a,b)
-   }
-  }
+  AirModels.draw(s,ai,!ai&&(s.camera===0||s.camera===4))
  }
  function passenger(u,v,y=0){
   oval(u,1.14+y,v,.103,.137,.115,0xb87a50,8,5)
@@ -2402,9 +2387,9 @@ const Lands=(()=>{
    rig(s.car,yaw,Dispatch.doors,job&&[1,4,5,7].includes(job.kind)&&job.stage,Dispatch.trailer,height(x,z))
   }else{
    localFirst=E.size()
-   if(plane.camera!==0&&plane.camera!==4)airframe({...plane,x:0,z:0})
+   airframe({...plane,x:0,z:0})
   }
  }
- return {init,scene,get localFirst(){return localFirst},cabEye,invalidate,get cache(){return cache},barriers,trafficAhead,height,extension,surface,airframe,air,aircraft}
+ return {init,scene,get localFirst(){return localFirst},cabEye,invalidate,get cache(){return cache},barriers,raceBarriers,trafficAhead,height,extension,surface,airframe,air,aircraft}
 })()
 

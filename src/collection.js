@@ -513,13 +513,13 @@ function applyStyle(c){
  rememberPaint()
 }
 let edition=null,editionCabin=false,editionRequest=0
-async function decodeEdition(car){
+async function decodeEdition(car,signal=null){
  if(car.parts)return
  const key=car.source||car.id,src=collectionFiles[key]
  let bytes
  if(src)bytes=Uint8Array.from(atob(src),v=>v.charCodeAt(0))
  else{
-  const response=await fetch('vehicles/'+key+'.bin')
+  const response=await fetch('vehicles/'+key+'.bin',{signal})
   if(!response.ok)throw Error('Missing vehicle')
   bytes=await response.arrayBuffer()
  }
@@ -574,27 +574,29 @@ async function decodeEdition(car){
  if(total<(key==='cyber'?3000:6000))throw Error('Empty vehicle')
  car.bounds=garageBounds(parts)
  car.parts=parts
+ if(signal)return
  // Bound decoded mesh memory. Vehicle bytes remain available through the browser cache.
  for(const other of collection)if(other!==edition&&other!==car&&!other.pending){delete other.parts;delete other.bounds}
 }
-function buildEdition(car){
+function buildEdition(car,rival=false){
+ const inside=!rival&&editionCabin,trim=rival?-1:exteriorTrim
  // Keep the front sheet metal below the windscreen. A cab-over bus has
  // its original dashboard and bulkhead in that volume, but no visible hood.
  const bonnet=car.id==='bus'?-1:.98+cabinOffset(car)
  for(const {flags,color,v,indices,shade} of car.parts){
-  let c=flags===20480&&exteriorTrim>=0?exteriorTrim:color===0xe3ddda?alloys[alloy]:color===0x413941?hides[upholstery]||car.trim:color
+  let c=flags===20480&&trim>=0?trim:color===0xe3ddda?alloys[rival?0:alloy]:color===0x413941?hides[rival?0:upholstery]||car.trim:color
   for(let j=0;j<indices.length;j+=3){
    let a=indices[j],b=indices[j+1],d=indices[j+2]
-   if(editionCabin&&(Math.min(v[a+2],v[b+2],v[d+2])<1.02||Math.max(v[a+1],v[b+1],v[d+1])>bonnet))continue
+   if(inside&&(Math.min(v[a+2],v[b+2],v[d+2])<1.02||Math.max(v[a+1],v[b+1],v[d+1])>bonnet))continue
    const tint=shade?shadeColor(c,shade[j/3]):color===0x99161b&&v[a+2]>0?0xabb7c1:color===0x67131e&&v[a+2]>0?0x202838:c
-   const mat=flags===20480&&exteriorTrim>=0?69632:flags
+   const mat=flags===20480&&trim>=0?69632:flags
 
    E.tri(v[a],v[a+1],v[a+2],v[a+3],v[a+4],v[b],v[b+1],v[b+2],v[b+3],v[b+4],v[d],v[d+1],v[d+2],v[d+3],v[d+4],tint,mat,v[a+5],v[b+5],v[d+5])
   }
  }
  // The contiguous imported shell precedes suspension, calipers and spinning parts.
  car.shellEnd=E.size()
- editionDetails(car)
+ editionDetails(car,rival)
 }
 function syncEdition(){
  const status=$('editionStatus')
@@ -610,6 +612,10 @@ function syncEdition(){
 async function selectEdition(c,restore=false){
  const id=++editionRequest,s=Dispatch.state
  const inGarage=!$('pausePane').hidden
+ if(!restore&&Company.busy(s,false,c.base)){
+  $('editionStatus').textContent='This car is working. Stop its shift in Career → Taxi service first.'
+  return
+ }
  if(!restore&&!s.free&&!s.owned.includes(c.base)){
   $('editionStatus').textContent='Unlock with '+defaults[c.base].name+' in Fleet, or choose Free Roam.'
   return
@@ -822,8 +828,8 @@ function brandTiles(b){
 }
 // A flush circular decal follows the sampled slope. The same UV region can
 // be used on the steering boss or, with a different basis, a wheel cap.
-function crestFace(make,center,w,slope,material,axis=0,body=false){
- const i=body&&edition.id==='mustang'?ponyTile:marques.indexOf(make),tex=brandSheet
+function crestFace(make,center,w,slope,material,axis=0,body=false,owner=edition){
+ const i=body&&owner.id==='mustang'?ponyTile:marques.indexOf(make),tex=brandSheet
  const u=(51+102*(i%6))/614.4,v=(51+102*floor(i/6))/614.4,r=49/614.4
  const wide=body&&i!==ponyTile&&['Audi','Ford','Jeep','Jaguar','Chevrolet','Aston Martin','Hyundai'].includes(make)
  const height=wide?.48:1
@@ -900,9 +906,9 @@ function bonnetCrest(car){
 // Fill empty source shells. Seat pitch, shoulder height and track width are
 // derived from the body so the glass retains both depth and opacity cues.
 const seatShells=new Set('model3 miura veyron procar mirage ek9 gto250 300zx 240z beetle stagea mazda3 stella tanga chevelle lp500 silverado rogue venue model-s s13 ae86 eg6 demon e36 one1 ke80 rrvogue rrsport x5m'.split(' '))
-function touringSeats(car){
+function touringSeats(car,rival=false){
  const h=1.387+cabinOffset(car),half=car.spec.width,sep=half*.414
- const hide=hides[upholstery]||car.trim,edge=shadeColor(hide,.6),M=plastic|hideGrain
+ const hide=hides[rival?0:upholstery]||car.trim,edge=shadeColor(hide,.6),M=plastic|hideGrain
  const y=h-.528,t=car.spec.cab?-.19:-.276
  box(0,y-.37,-.073,half*1.42,.11,1.9,0x10141c,plastic)
  box(0,y-.01,.49,half*1.38,.108,.346,0x1a1c22,plastic)
@@ -925,27 +931,28 @@ function touringSeats(car){
 
 // Imported cars record the top of the plate bracket. The renderer uses its center.
 const plateTopIDs=new Set('model3 miura fastback q7 escalade ext continental roadster quattro-s1 countach cayman cts c6 q3 rs5 veyron r8lms procar m8 mirage ranger ek9 focus enzo modelx gto250 laferrari stepside fusion mazda6 300zx slr r32 240z beetle stagea mazda3 stella tanga chevelle bravo ducato lp500 murano f150 i30 silverado charger baja bronco chiron gls navigator kona riviera duster grsupra expedition gt3 taycan rrvogue i8 etron rrsport x5m rogue p1 c8 ct5 venue hilux model-s jetta xc90 ghost gtblack ke80 fortuner lc500 cobra stockcar e36 one1 db11 a45 shelby senna demon cinque mx5 s13 eg6 ae86'.split(' '))
-function editionDetails(car){
- if(!editionCabin){
+function editionDetails(car,rival=false){
+ const inside=!rival&&editionCabin
+ if(!inside){
   bonnetCrest(car)
-  if(seatShells.has(car.id))touringSeats(car)
+  if(seatShells.has(car.id))touringSeats(car,rival)
  }
  const [by,bz,bw,slope,plateY,pz,,recess]=car.mounts
  const py=plateY&&plateTopIDs.has(car.source||car.id)?plateY-.081:plateY
- if(!editionCabin&&by){
+ if(!inside&&by){
   const script=rearScripts.indexOf(car.make)
   if(script>=0)trunkScript(script,by,bz-.0007,bw,slope)
-  else crestFace(car.make,[0,by,bz-.0007],bw,slope,plastic,0,true)
+  else crestFace(car.make,[0,by,bz-.0007],bw,slope,plastic,0,true,car)
  }
- if(!editionCabin&&py){
+ if(!inside&&py){
   box(0,py-.081,pz+recess/2,.397,.162,recess,0x10131a,plastic)
   box(0,py-.075,pz,.383,.15,.002,0x9b9da1,plastic)
   front(0,py-.072,pz-.002,.377,.144,W,plate|plastic)
   for(let s of [-1,1])oval(.145*s,py+.059,pz-.004,.005,.005,.002,0xa1a5ac,6,4,plastic)
  }
  const {wb,hub,radius}=car.spec
- if(!editionCabin&&car.forged)for(let s of [-1,1])for(let d of [-1,1])wheel(s*(hub+.13),d*wb/2,s,radius)
- if(!editionCabin&&car.id==='cyber'){
+ if(!inside&&car.forged)for(let s of [-1,1])for(let d of [-1,1])wheel(s*(hub+.13),d*wb/2,s,radius,rival?car:null)
+ if(!inside&&car.id==='cyber'){
   // Dark bed liner with longitudinal ribs, a brushed lower sill and lamps.
   box(0,.787,-1.952,1.485,.022,1.56,0x212429,plastic)
   for(let j=-11;j<=11;j++)box(j*.063,.81,-1.952,.036,.015,1.55,0x343841,plastic)
@@ -954,12 +961,12 @@ function editionDetails(car){
    box(.751*s,.87,-2.796,.143,.019,.022,0x80121c,plastic)
   }
  }
- if(!editionCabin&&['raptor','defender'].includes(car.id))for(const s of [-1,1]){
+ if(!inside&&['raptor','defender'].includes(car.id))for(const s of [-1,1]){
   const u=s*(hub+.107)
   box(u,.277,0,.165,.044,wb-.9,0x27282e,plastic)
   for(let j=-11;j<=11;j++)box(u,.323,(wb-.98)*j/22,.13,.006,.016,0x3e4149,plastic)
  }
- if(!editionCabin&&car.wing){
+ if(!inside&&car.wing){
   if(car.id!=='m4-club')aeroBlade(...car.wing)
   for(let s of [-1,1]){
    box(s*(hub+.124),.147,0,.071,.045,wb-.69,0x18191d,plastic|weave)
@@ -976,7 +983,7 @@ function editionDetails(car){
    }
   }
  }
- if(editionCabin){
+ if(inside){
   const lift=cabinOffset(car),start=E.size()
   if(!['elva-2021','f488','sls','i8','cobra','mx5'].includes(car.id)){
    // Header and seals meet the visor and mirror mount.

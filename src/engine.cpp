@@ -919,6 +919,113 @@ inline V room(V uv,V ray,V c,int id,int lod,float depth,int mat){
  float transmit=plan.transmit*(1-.91f*grazing)*(1-.5f*sat(depth*.006f));
  return mix(pane,interior,transmit);
 }
+// A local mask for the selected aircraft, then a dozen smaller ones
+// for nearby traffic. Both renderers sample the same masks on the actual
+// receiving surface, including runway paint and pavement aggregate.
+namespace airCast {
+using Byte=unsigned char;
+constexpr int mainSide=512,side=128,slots=13;
+struct Pt{float x,y;};
+struct Patch{float x,z,scale,gain;};
+static Pt points[1536];
+static unsigned short indices[6144];
+static Patch bounds[slots];
+static Byte tiles[mainSide*mainSide+(slots-1)*side*side],tmp[mainSide*mainSide];
+static int count;
+inline int dim(int slot){return slot?side:mainSide;}
+inline Byte *tile(int slot){return slot?tiles+mainSide*mainSide+(slot-1)*side*side:tiles;}
+inline void swap(Pt &a,Pt &b){Pt t=a;a=b;b=t;}
+// The projection contains overlapping faces. Fill once without blending,
+// including both windings of thin wings, flaps and stabilizers.
+inline void triangle(Byte *mask,int n,Pt a,Pt b,Pt c){
+ if(a.y>b.y)swap(a,b);
+ if(a.y>c.y)swap(a,c);
+ if(b.y>c.y)swap(b,c);
+ int y=hi(0,__builtin_ceilf(a.y)),end=lo(n,__builtin_ceilf(c.y));
+ if(y>=end)return;
+ float slope=(c.x-a.x)/(c.y-a.y);
+ auto span=[&](Pt p,Pt q,int stop){
+  if(y>=stop)return;
+  float m=(q.x-p.x)/(q.y-p.y);
+  for(;y<stop;y++){
+   float u=a.x+(y-a.y)*slope,v=p.x+(y-p.y)*m;
+   int left=hi(0,__builtin_ceilf(lo(u,v))),right=lo(n,__builtin_ceilf(hi(u,v)));
+   if(right>left)__builtin_memset(mask+y*n+left,255,right-left);
+  }
+ };
+ span(a,b,lo(end,__builtin_ceilf(b.y)));span(b,c,end);
+}
+// Two sliding windows give a tent filter at constant cost. Running
+// column sums avoid strided writes and four full passes on mobile.
+static void blur(const Byte *from,Byte *to,int n,int r,float strength){
+ int sum[mainSide+2*(mainSide/8+1)]={};
+ const int k=2*r+1;
+ const float scale=strength/(k*k);
+ int *col=sum+r+1;
+ for(int y=0;y<r;y++)for(int i=0;i<n;i++)col[i]+=from[n*y+i];
+ for(int y=0;y<n;y++){
+  const Byte *row=from+n*y;
+  if(y+r<n)for(int i=0;i<n;i++)col[i]+=row[n*r+i];
+  if(y>r)for(int i=0;i<n;i++)col[i]-=row[i-n*(r+1)];
+  int s=0;
+  for(int i=0;i<r;i++)s+=col[i];
+  for(int i=0;i<n;i++){
+   s+=col[i+r]-col[i-r-1];
+   to[i]=Byte(s*scale+.5f);
+  }
+  to+=n;
+ }
+}
+extern "C" Pt *airPoints(){return points;}
+extern "C" unsigned short *airIndices(){return indices;}
+extern "C" Patch *airBounds(int total){count=total>=0&&total<=slots?total:0;return bounds;}
+extern "C" Byte *airMask(int slot){return slot>=0&&slot<slots?tile(slot):nullptr;}
+extern "C" void airProject(int slot,int faces,int radius,float direct){
+ if(slot<0||slot>=slots||faces<0||faces>2048)return;
+ int n=dim(slot);Byte *dst=tile(slot);
+ __builtin_memset(dst,0,n*n);
+ if(direct<.001f)return;
+ for(int i=0;i<faces*3;i+=3){
+  if(indices[i]>=1536||indices[i+1]>=1536||indices[i+2]>=1536)continue;
+  triangle(dst,n,points[indices[i]],points[indices[i+1]],points[indices[i+2]]);
+ }
+ int r=lo(n/8,hi(0,radius));
+ if(r){
+  blur(dst,tmp,n,r,1);blur(tmp,dst,n,r,direct);
+ }else for(int i=0;i<n*n;i++)dst[i]=Byte(dst[i]*direct);
+}
+// Soft ambient occlusion under the fuselage, engine nacelles and the
+// individual wheel contact patches, independent of the sun position.
+extern "C" void airContact(int slot,float x,float z,float a,float b,float w,float d,float strength){
+ if(slot<0||slot>=slots||w<=0||d<=0||strength<=0)return;
+ int n=dim(slot);Byte *dst=tile(slot);
+ float W=absf(b)*w+absf(a)*d,D=absf(a)*w+absf(b)*d;
+ int u0=hi(0,x-W),u1=lo(n,x+W+1),v0=hi(0,z-D),v1=lo(n,z+D+1);
+ for(int j=v0;j<v1;j++)for(int i=u0;i<u1;i++){
+  float u=((i-x)*b-(j-z)*a)/w,v=((i-x)*a+(j-z)*b)/d;
+  float k=hi(0,1-u*u-v*v);
+  auto &p=dst[n*j+i];
+  p=Byte(p+(255-p)*(k*k*strength));
+ }
+}
+inline V receive(V c,V p){
+ if(!count||absf(p.y-34.86f)>.14f)return c;
+ float value=0;
+ for(int i=0;i<count;i++){
+  Patch q=bounds[i];
+  float u=(p.x-q.x)*q.scale+.5f,v=(p.z-q.z)*q.scale+.5f;
+  if(u<=0||u>=1||v<=0||v>=1||q.gain<=0)continue;
+  int n=dim(i);
+  float x=u*n-.5f,y=v*n-.5f;
+  if(x<0||x>=n-1||y<0||y>=n-1)continue;
+  auto b=tile(i)+(int)y*n+(int)x;
+  float dx=x-(int)x,dy=y-(int)y;
+  float lo=b[0]+dx*(b[1]-b[0]),hiRow=b[n]+dx*(b[n+1]-b[n]);
+  value=hi(value,(lo+dy*(hiRow-lo))*(q.gain/255.f));
+ }
+ return c*(V{1,1,1}-V{1,.93f,.82f}*value);
+}
+}
 // Local light texture shared by both renderers. One texel per 33 cm.
 constexpr int LS=384;
 // Traffic below the departures road has independent lights and contact shadows.
@@ -1204,8 +1311,8 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
   float tire=sq(side-trackWidth)+sq(absf(along)-wheelBase*.5f);
   bool upper=(mat&1048576)!=0;
   float delta=absf(p.y-(lift+grade*(along*noseC-(dx*ca-dz*sa)*noseS)));
-  if(upper==bool(deck)&&delta<.85f)occ*=1-.71f*sat(1-tire*7);
-  if(lampsOn&&!(deadLamps&(dx*ca-dz*sa>0?2:1))&&along>2&&along<56&&delta<1.1f+along*.041f&&(upper==bool(deck)||delta<.48f)){
+  if(!flying&&upper==bool(deck)&&delta<.85f)occ*=1-.71f*sat(1-tire*7);
+  if(!flying&&lampsOn&&!(deadLamps&(dx*ca-dz*sa>0?2:1))&&along>2&&along<56&&delta<1.1f+along*.041f&&(upper==bool(deck)||delta<.48f)){
    float distance=along-2;
    float lens=side-beamWidth-.036f*distance;
    float t=lens/(.51f+.13f*distance),b=lens/(1.2f+.28f*distance);
@@ -1221,8 +1328,9 @@ inline V shade(V p,V t,V tint,int mat,float z,V ray,int lod){
     c=mix(c,mix(c*.51f,reflected,.06f+.45f*sq(sat(1+d.y))),climate==8?1:waterLoad);
    }else if(climate<2&&!tunnel)c=c+V{189,106,45}*(spec*sunlit*polish*hi(0,1+m*.86f))+V{55,43,47}*(sat(1+d.y*3)*.65f);
   }
-  c=lightRoad(c,p,upper)*occ;
+  c=(flying?c:lightRoad(c,p,upper))*occ;
  }
+ c=airCast::receive(c,p);
  float density=flying?.000063f:lean?.00205f:rain?(ultra?.00086f:.0011f):maxed?.000256f:ultra?.000344f:.00048f;
  // Match the highland clear-air blend in the GPU renderer.
  if(!flying&&eye.x>14300){
@@ -1276,7 +1384,7 @@ static void raster(Screen a,Screen b,Screen c,int index,int mat){
     float z=1/dd;V ray=dir((x-K)/F,(L-y)/F),n=(tt*z).unit();
     if(!(mat&512))n={ca*n.x+sa*n.z,n.y,ca*n.z-sa*n.x};
     float fr=1-absf(n.dot(ray.unit()));
-    V coat=shade(eye+ray*z,tt*z,tris[index].tint,mat,z,ray,lod);
+    V coat=shade(eye+ray*z,tt*z,index<0?V{}:tris[index].tint,mat,z,ray,lod);
     float smoky=(mat&512)?1.f:cabin?.33f:float(glazing);
     V transmit=mix({.984f,.993f,1},{.74f,.835f,.93f},smoky);
     if(smoky>1.5f)transmit=transmit*.38f;
@@ -1294,6 +1402,157 @@ extern "C" void trimProps(int n){numProps=n;}
 extern "C" void place(int a,int b,float x,float z,float s,float c,float h,float r,float range,int farFirst,int farLast){
  if(numProps>=74000)__builtin_trap();
  props[numProps++]={a,b,x,z,s,c,h,r,range,ground(z),farFirst,farLast};
+}
+static inline void projectTriangle(Vertex a,Vertex b,Vertex c,int i,int mat){
+  if(hi(a.p.z,hi(b.p.z,c.p.z))<.09f)return;
+  if(a.p.y*F>L*a.p.z&&b.p.y*F>L*b.p.z&&c.p.y*F>L*c.p.z)return;
+  if(a.p.y*F< -L*a.p.z&&b.p.y*F< -L*b.p.z&&c.p.y*F< -L*c.p.z)return;
+  if(a.p.x*F < -K*a.p.z && b.p.x*F < -K*b.p.z && c.p.x*F < -K*c.p.z)return;
+  if(a.p.x*F > K*a.p.z && b.p.x*F > K*b.p.z && c.p.x*F > K*c.p.z)return;
+  constexpr float near=.09f;
+  if(lo(a.p.z,lo(b.p.z,c.p.z))>=near){raster(project(a),project(b),project(c),i,mat);return;}
+
+  Vertex list[]={a,b,c,a},out[5];int n=0;
+  for(int j=0;j<3;j++){
+   Vertex q=list[j],s=list[j+1];
+   if(q.p.z>=near)out[n++]=q;
+   if((q.p.z>=near)!=(s.p.z>=near)){
+    float w=(near-q.p.z)/(s.p.z-q.p.z);out[n++]={mix(q.p,s.p,w),mix(q.t,s.t,w)};
+   }
+  }
+  for(int j=2;j<n;j++)raster(project(out[0]),project(out[j-1]),project(out[j]),i,mat);
+}
+// A grid uses independent poses over four immutable, indexed garage meshes.
+// Keep this out of the 2.01M scene triangles. Weld only identical attributes,
+// including material, tint, UV and normal. No triangle is dropped or decimated.
+constexpr int gridSize=24, gridCars=4, gridV=65536, gridF=64000;
+struct GridPoint {Vertex v; U tint; float mat;};
+struct GridMesh {
+ GridPoint vertices[gridV];
+ unsigned short indices[gridF*3];
+ int faces,solid,n,opaque;
+};
+static GridMesh grids[gridCars];
+static union {Vertex view[gridV]; int table[2*gridV];} workGrid;
+static float poses[gridSize][64];
+static int gridCount;
+extern "C" float *rivalPoses(int size){
+ gridCount=(U(size)<=gridSize)?size:0;
+ return poses[0];
+}
+extern "C" GridPoint *rivalVertices(int slot){return grids[slot].vertices;}
+extern "C" unsigned short *rivalIndices(int slot){return grids[slot].indices;}
+extern "C" int rivalGlass(int slot){return grids[slot].faces-grids[slot].solid;}
+extern "C" int bakeRival(int slot,int begin,int end){
+ if(U(slot)>=gridCars||!carStorage(begin,end)||end-begin>gridF)return -1;
+ GridMesh &m=grids[slot];
+ m.faces=m.solid=m.n=m.opaque=0;
+ __builtin_memset(workGrid.table,0,sizeof workGrid.table);
+ for(int pane=0;pane<2;pane++){
+  for(int i=begin;i<end;i++){
+   const Tri &t=tris[i];
+   if(bool(t.mat&8192)!=bool(pane))continue;
+   const Vertex corners[]={t.a,t.b,t.c};
+   for(int j=0;j<3;j++){
+    GridPoint p={corners[j],rgb(t.tint),float(t.mat)};
+    U bits[8],h=2166136261u;
+    __builtin_memcpy(bits,&p,sizeof p);
+    for(U b:bits)h=(h^b)*16777619u;
+    h=(h^(h>>16))&(2*gridV-1);
+    while(workGrid.table[h]){
+     const auto &q=m.vertices[workGrid.table[h]-1];
+     if(q.mat==p.mat&&q.tint==p.tint&&q.v.p.x==p.v.p.x&&q.v.p.y==p.v.p.y&&q.v.p.z==p.v.p.z&&q.v.t.x==p.v.t.x&&q.v.t.y==p.v.t.y&&q.v.t.z==p.v.t.z)break;
+     h=(h+1)&(2*gridV-1);
+    }
+    if(!workGrid.table[h]){
+     if(m.n==gridV)return -2;
+     m.vertices[m.n]=p;
+     workGrid.table[h]=++m.n;
+    }
+    m.indices[m.faces*3+j]=workGrid.table[h]-1;
+   }
+   m.faces++;
+  }
+  if(!pane){m.solid=m.faces;m.opaque=m.n;}
+ }
+ return m.n;
+}
+// Negative raster owners encode a grid slot and face. The material is
+// resolved per visible sample, preserving every car's own lights and paint.
+static inline V gridTint(int owner,int &mat){
+ int code=~owner;
+ const float *u=poses[code>>16];
+ const auto &m=grids[int(u[15])];
+ const auto &p=m.vertices[m.indices[3*(code&65535)]];
+ mat=int(p.mat);
+ V tint=mat==4096?color(int(u[28])):un(p.tint);
+ if(mat&4096)mat|=512;
+ if(mat&32768){
+  int id=mat&255;
+  bool brake=u[29]>0;
+  if(u[29]<0)tint=tint*.061f+V{23,24,27};
+  else if(id==1)tint=brake?V{255,30,19}:tint*(u[30]?1.f:.81f);
+  else if(id==2&&brake)tint={255,100,57};
+  else if(id==6&&u[30])tint={244,249,255};
+  else if(id==10&&brake)tint={255,44,24};
+  mat=65536;
+ }
+ return tint*(1-.86f*u[31]);
+}
+static void drawRivals(){
+ for(int car=0;car<gridCount;car++){
+  const float *u=poses[car];
+  if(U(u[15])>=gridCars)continue;
+  const auto &m=grids[int(u[15])];
+  const V origin={u[0],u[1],u[2]},d=camera(origin);
+  if(d.z< -4||absf(d.x)>K/F*hi(0,d.z)+4*(1+K/F)||absf(d.y)>L/F*hi(0,d.z)+4*(1+L/F))continue;
+  const float ss=u[3],cs=u[4],roll=u[12],pitch=u[13];
+  const float cr=1/__builtin_sqrtf(1+roll*roll),cp=1/__builtin_sqrtf(1+pitch*pitch);
+  int hits=0;
+  for(int j=32;j<64&&u[j+4]>0;j+=8){
+   motorDent(hits++,u[j],u[j+1],u[j+2],u[j+3],u[j+4],u[j+5]);
+  }
+  auto yaw=[&](V q)->V{return {q.x*cs+q.z*ss,q.y,q.z*cs-q.x*ss};};
+  auto suspension=[&](V q)->V{
+   float bank=(q.y+q.x*roll)*cr;
+   return {(q.x-q.y*roll)*cr,(bank+q.z*pitch)*cp,(q.z-bank*pitch)*cp};
+  };
+  for(int j=glassPass?m.opaque:0,last=glassPass?m.n:m.opaque;j<last;j++){
+   const GridPoint &q=m.vertices[j];
+   Vertex v=q.v;
+   const int mat=int(q.mat);
+   V p=v.p;
+   if(mat&4194304){
+    int k=(p.z>0?0:2)+(p.x>0);
+    float hub=p.x>0?u[10]:-u[10],axle=p.z>0?u[9]:-u[9];
+    if(!(mat&1048576)){
+     float y=p.y-u[11],z=p.z-axle;
+     p.y=u[11]+y*u[20+k]-z*u[16+k];
+     p.z=axle+y*u[16+k]+z*u[20+k];
+    }
+    p.y+=u[24+k];
+    if(axle>0){
+     float ratio=u[7]/hi(.15f,u[8]-hub/(2*u[9])*u[7]);
+     float c=1/__builtin_sqrtf(1+ratio*ratio),x=p.x-hub,z=p.z-axle;
+     p.x=hub+c*(x+ratio*z);p.z=axle+c*(z-ratio*x);
+    }
+   }else{
+    if(hits)v=crush(v,mat,false,streetDents,hits);
+    p=suspension(v.p-V{0,.39f,0});
+    p.y+=.39f+u[14];
+    if(mat&4096)v.t=yaw(suspension(v.t));
+   }
+   p.y+=p.x*u[5]+p.z*u[6];
+   v.p=orientCamera((origin-eye)+yaw(p));
+   workGrid.view[j]=v;
+  }
+  for(int i=glassPass?m.solid:0,end=glassPass?m.faces:m.solid;i<end;i++){
+   const auto *ix=m.indices+3*i;
+   int mat=int(m.vertices[ix[0]].mat);
+   if(mat&4096)mat|=512;
+   projectTriangle(workGrid.view[ix[0]],workGrid.view[ix[1]],workGrid.view[ix[2]],~((car<<16)|i),mat);
+  }
+ }
 }
 static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullptr,bool reflected=false){
  float scale=prop?__builtin_sqrtf(prop->s*prop->s+prop->c*prop->c):1;
@@ -1319,23 +1578,7 @@ static void draw(int start,int end,bool vehicle,bool hood=false,Prop *prop=nullp
    V delta={relativeEye.x,eye.y,relativeEye.z};
    a.p=orientCamera(a.p-delta);b.p=orientCamera(b.p-delta);c.p=orientCamera(c.p-delta);
   }else{a.p=camera(a.p);b.p=camera(b.p);c.p=camera(c.p);}
-  if(hi(a.p.z,hi(b.p.z,c.p.z))<.09f)continue;
-  if(a.p.y*F>L*a.p.z&&b.p.y*F>L*b.p.z&&c.p.y*F>L*c.p.z)continue;
-  if(a.p.y*F< -L*a.p.z&&b.p.y*F< -L*b.p.z&&c.p.y*F< -L*c.p.z)continue;
-  if(a.p.x*F < -K*a.p.z && b.p.x*F < -K*b.p.z && c.p.x*F < -K*c.p.z)continue;
-  if(a.p.x*F > K*a.p.z && b.p.x*F > K*b.p.z && c.p.x*F > K*c.p.z)continue;
-  constexpr float near=.09f;
-  if(lo(a.p.z,lo(b.p.z,c.p.z))>=near){raster(project(a),project(b),project(c),i,t.mat);continue;}
-
-  Vertex list[]={a,b,c,a},out[5];int n=0;
-  for(int j=0;j<3;j++){
-   Vertex q=list[j],s=list[j+1];
-   if(q.p.z>=near)out[n++]=q;
-   if((q.p.z>=near)!=(s.p.z>=near)){
-    float w=(near-q.p.z)/(s.p.z-q.p.z);out[n++]={mix(q.p,s.p,w),mix(q.t,s.t,w)};
-   }
-  }
-  for(int j=2;j<n;j++)raster(project(out[0]),project(out[j-1]),project(out[j]),i,t.mat);
+  projectTriangle(a,b,c,i,t.mat);
  }
 }
 // Cached spatial bounds over the streamed geometry. Index once per change
@@ -1583,6 +1826,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  if(baySize.x>0)draw(carStart,carEnd,true,false,nullptr,true);
  if(baySize.x<=0){
  drawStream(dynStart,count);
+ if(!flying)drawRivals();
  // Coarse front-to-back order builds a depth buffer early in dense streets.
  int heads[192]={};
  if(x<=10800.f)for(int i=nGroup-1;i>=0;i--){
@@ -1605,8 +1849,13 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  // shade alternate samples only on continuous spans of a single triangle.
  auto sample=[](int i,V r){
   if(!dep[i])return baySize.x>0?rgb(studioRay(eye,r.unit(),false)*255):rgb(sky(r.unit(),true));
-  auto&t=tris[owner[i]];float z=1/dep[i];
+  float z=1/dep[i];
   V p=eye+r*z;
+  if(owner[i]<0){
+   int mat;V tint=gridTint(owner[i],mat);
+   return rgb(shade(p,params[i]*z,tint,mat,z,r,mipLevel[i]));
+  }
+  auto&t=tris[owner[i]];
   if(baySize.x>0&&p.y<0){
    V reflection=shade({p.x,-p.y,p.z},params[i]*z,t.tint,t.mat,z,{r.x,-r.y,r.z},mipLevel[i]);
    return rgb(mix(studioRay(eye,r.unit(),false)*255,reflection,.245f/(1+4.8f*p.y*p.y)));
@@ -1635,14 +1884,17 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  if(adaptive)for(int j=1;j+1<H;j+=2){
   V r=dir(-K/F,(L-j)/F),step={(bankC*cy-bankS*sp*sy)/F,-bankS*cp/F,(-bankC*sy-bankS*sp*cy)/F};
   for(int i=j*W,last=i+W;i<last;i++,r=r+step){
-   bool same=dep[i]?dep[i-W]&&dep[i+W]&&owner[i-W]==owner[i]&&owner[i+W]==owner[i]&&!(tris[owner[i]].mat&(4096|2097152)):!dep[i-W]&&!dep[i+W];
+   bool same=dep[i]?dep[i-W]&&dep[i+W]&&owner[i-W]==owner[i]&&owner[i+W]==owner[i]&&owner[i]>=0&&!(tris[owner[i]].mat&(4096|2097152)):!dep[i-W]&&!dep[i+W];
    if(same){U a=pix[i-W],b=pix[i+W];pix[i]=(a&b)+(((a^b)&0xfefefefeu)>>1);}
    else pix[i]=sample(i,r);
   }
  }
  __builtin_memcpy(glassData,pix,w*h*4);glassPass=true;
  if(mode!=1)draw(carStart,carEnd,true,mode==2);
- if(baySize.x<=0)drawStream(dynStart,glassEnd>dynStart?glassEnd:count);
+ if(baySize.x<=0){
+  drawStream(dynStart,glassEnd>dynStart?glassEnd:count);
+  if(!flying)drawRivals();
+ }
  glassPass=false;
  if(!lean&&!adaptive){
   // Smooth high-contrast triangle boundaries without blurring the whole frame.
@@ -1654,7 +1906,7 @@ extern "C" U* render(int w,int h,float f,float x,float y,float z,float ss,float 
  }
  return pix;
 }
-extern "C" int materialAt(int x,int y){int p=y*W+x;return dep[p]?tris[owner[p]].mat:-1;}
+extern "C" int materialAt(int x,int y){int p=y*W+x;if(!dep[p])return -1;if(owner[p]>=0)return tris[owner[p]].mat;int mat;gridTint(owner[p],mat);return mat;}
 extern "C" float visibleSun(){return sunVis;}
 
 // Film and wheel displacement share the same drainage data as the tire model.
@@ -1673,7 +1925,7 @@ extern "C" void dampRoad(int concrete,int useTracks,float amount,int storm){
  float height=eye.y-ground(eye.z);
  int start=hi(0,L-F*sp/hi(.01f,cp)+height*F/66);
  constexpr int asphalt=256|131072;
- auto mat=[](int i){return dep[i]?tris[owner[i]].mat:-1;};
+ auto mat=[](int i){return dep[i]&&owner[i]>=0?tris[owner[i]].mat:-1;};
  for(int j=start;j<H-3;j++){
   float v=(L-j)/F,t=height/(sp-v*cp);
   if(t<.15f||t>69)continue;

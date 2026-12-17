@@ -7,10 +7,19 @@ const courses=[
  {name:'North Freeway',points:[[0,1080],[0,2690]],pace:62},
  {name:'Runway 09 · Drag',points:[[2110,3964],[2512.336,3964]],pace:73},
  {name:'PCA · Runway Mile',points:[[2110,3964],[3719.344,3964]],pace:85},
- {name:'Summit Ascent',points:[[-887,3240],[-733,3060],[-510,3120],[-228,3030],[0,3220],[294,3120],[500,2810]],pace:27},
+ {name:'Summit Ascent',road:'Summit Road',points:[[-887,3240],[-733,3060],[-510,3120],[-228,3030],[0,3220],[294,3120],[500,2810]],pace:27},
  {name:'Pacifica Endurance',points:[[0,-535],[0,3450]],pace:48}
 ]
 function trackFor(c){
+ // The mountain road bows well away from the chords of its control
+ // polygon. Use the same curve for the pavement, gates, racers and tows.
+ const road=c.road&&typeof routes!=='undefined'&&routes.find(p=>p.name===c.road)
+ if(road){
+  const path=road.pieces.map(({x,z,A,B,len,start})=>({x,z,A,B,l:len,s:start}))
+  const total=road.dist,n=ceil(total/60)
+  const gates=Array.from({length:n},(_,i)=>total*((i+1)/n))
+  return {path,gates,total}
+ }
  let raw=c.points,pts=[raw[0]],total=0
  function add(p){let d=metric(pts.at(-1),p);if(d>.01){total+=d;pts.push(p)}}
  for(let j=1;j<raw.length-1;j++){
@@ -41,32 +50,86 @@ const challengeNames=['Race','Time trial','Drift','Speed trap']
 function eventKey(c,mode){
  return mode?'pacifica.challenge.'+mode+'.'+vehicle+'.'+c.name:'pacifica.best.'+c.name
 }
+const skillNames=['Easy','Novice','Average','Hard','Very Hard']
+let raceDifficulty=2
+function entrant(r,d,lane,color,tint){
+ const [X,Z,a]=racePoint(r,d,lane)
+ const b={rival:r.bots.length+1,x:X,z:Z,a,lane,base:lane,d,v:0,lat:0,spin:0,braking:false,
+  color,rivalPaint:tint,ox:0,oz:0,oa:0,vx:0,vz:0,damage:0}
+ r.bots.push(b)
+ return b
+}
 function raceGrid(c,mode=0){
  let r={...trackFor(c),c,time:-3,gate:0,bots:[],place:mode?1:4,mode,points:0,chain:0,peak:0,split:0,previous:0}
- if(mode)return r
- for(let i=0;i<3;i++){
-  let lane=(i%2?-1:1)*(c===courses[0]?3.45:2.55),d=i<2?9:0,[x,z,a]=racePoint(r,d,lane)
-  r.bots.push({rival:i+1,x,z,a,lane,d,v:0,limit:c.pace*(1-i*.066),color:[1,7,2][i],ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
+ if(!mode)for(let i=0;i<3;i++){
+  const lane=(i%2?-1:1)*(c===courses[0]?3.45:2.55)
+  entrant(r,i<2?9:0,lane,[1,7,2][i])
  }
  return r
 }
+// Queue the countdown behind the actual meshes. Cancelling a download
+// or leaving to choose a car must never start a stale race later.
+function stageRace(r){
+ race=r;r.difficulty=raceDifficulty;r.traffic=traffic
+ traffic=false;localTraffic=[];noticeEnd=0
+ $('quitRace').hidden=false;$('traffic').disabled=true
+ $('traffic').setAttribute('aria-pressed','false');$('raceTraffic').hidden=false
+ $('reset').textContent='Back on track';$('hint').hidden=true
+ RaceRecovery.init(r)
+ if(!r.bots.length){r.ready=Promise.resolve(true);return r}
+ r.waiting=true
+ const issue=()=>{
+  if(r===race){
+   closeRace();eventNote('Could not load the grid · Retry in Explore')
+   if(paused)flash('Could not load the grid')
+  }
+  return false
+ }
+ const timer=setTimeout(()=>{if(r.waiting&&race===r)issue()},60000)
+ r.loadTimer=timer
+ r.ready=Promise.resolve().then(()=>race===r&&RivalModels.assign(r)).then(ok=>{
+  if(r!==race)return false
+  if(!ok)return issue()
+  for(const b of r.bots)RivalPhysics.init(b)
+  Drivers.init(r)
+  r.waiting=false;dirty=true
+  return true
+ }).catch(issue).finally(()=>clearTimeout(timer))
+ return r
+}
+function racePlace(r,progress){
+ let pos=1
+ for(const b of r.bots)if(!b.retired&&(b.done||!r.finished&&b.d>progress))pos++
+ r.place=pos
+}
+function advanceField(r,dt){
+ if(!r.bots.length||!r.drivers)return
+ // Physics and controllers run at the same fixed rate even when a test
+ // or slow frame supplies a longer interval.
+ const n=max(1,ceil(dt*120-1e-8)),h=dt/n
+ for(let i=0;i<n;i++){
+  RaceContacts.capture(r)
+  Drivers.step(r,h)
+  RaceContacts.step(r,h)
+  RivalFX.step(r,h)
+  for(const b of r.bots)if(b.retired&&!b.outPosted){
+   b.outPosted=true;r.outUntil=clock+2.1
+   r.outNote='Car '+b.rival+' retired'
+  }
+ }
+}
 function advanceRace(r,dt){
- if(r.c?.park)return RacePark.advance(r,dt)
- if(r.c?.meridian)return Peninsula.advance(r,dt)
+ if(r.finished||r.waiting)return
+ if(r.c?.park)RacePark.advance(r,dt)
+ else if(r.c?.meridian)Peninsula.advance(r,dt)
+ else advanceStreet(r,dt)
+ if(r.recovery)RaceRecovery.update(r,dt)
+}
+function advanceStreet(r,dt){
  r.time+=dt
  if(r.time<0)return
- for(let b of r.bots){
-  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.vx)+abs(b.vz)+abs(b.spin)+abs(b.oa)>.0001)recoverTraffic(b,dt)
-  if(b.stun>0||b.done)continue
-  let target=b.limit,oldX=b.x,oldZ=b.z,oldA=b.a
-  for(let u=4;u<=68;u+=4)if(cos(racePoint(r,b.d+u)[2]-oldA)<.97){target=min(target,sqrt(105+17*max(0,u-6)));break}
-  for(let o of r.bots)if(o.lane===b.lane&&o.d>b.d&&!o.done)target=min(target,o.v+max(-8,(o.d-b.d-7)*2))
-  b.braking=target+1<b.v;b.v=max(0,b.v+clamp(target-b.v,-11*dt,8.8*dt))
-  b.d+=dt*b.v
-  ;[b.x,b.z,b.a]=racePoint(r,b.d,b.lane)
-  rollTraffic(b,oldX,oldZ,oldA,dt)
-  if(b.d>=r.total){b.done=true;b.v=0}
- }
+ advanceField(r,dt)
+ if(r.cup?.type==='rush'&&r.time>=r.cup.limit){r.cup.expired=true;r.finished=true;return}
  let gate=r.gates[r.gate],p=racePoint(r,gate),gap=metric(p,[x,z])
  let along=(x-p[0])*sin(p[2])+(z-p[1])*cos(p[2])
  let side=abs((x-p[0])*cos(p[2])-(z-p[1])*sin(p[2]))
@@ -82,22 +145,20 @@ function advanceRace(r,dt){
   }else r.chain=hitTimer>0?0:max(0,r.chain-3*dt)
  }
  let oldGate=r.gate
- if((finish?side<9&&along>=0&&along<4:gap<12)&&cos(yaw-p[2])>.05)r.gate++
+ if(((finish||r.cup?.type==='line')?side<9&&along>=0&&along<4:gap<12)&&cos(yaw-p[2])>.05)r.gate++
  if(r.gate!==oldGate){
+  if(r.cup)CoastCup.cross(r,(x-p[0])*cos(p[2])-(z-p[1])*sin(p[2]))
   r.split=r.time-r.previous;r.previous=r.time
   if(r.mode===3)r.peak=max(r.peak,max(0,speed)*cos(yaw-p[2]))
  }
  let progress=clamp(gate-gap,r.gates[r.gate-1]||0,gate)
- r.place=1+r.bots.filter(b=>b.d>progress).length
- if(r.gate===r.gates.length){r.place=1+r.bots.filter(b=>b.done).length;r.finished=true}
+ r.finished=r.gate===r.gates.length
+ racePlace(r,progress)
 }
 function raceObjects(){
  let r=race
  if(r.c?.park)return RacePark.objects(r)
  if(r.c?.meridian)return Peninsula.objects(r)
- for(let b of r.bots)if(!b.done&&hypot(x-b.x,z-b.z)<365){
-  showTraffic(b,0,false);E.beam(b.x,b.z,sin(b.a),cos(b.a),1,+!!b.braking,+(climate>=2),2.25)
- }
  for(let j=r.gate;j<min(r.gate+3,r.gates.length);j++){
   let [X,Z,a]=racePoint(r,r.gates[j])
   orient(X,Z,a,()=>{
@@ -110,7 +171,9 @@ function raceObjects(){
    if(j===r.gates.length-1){
     for(let i=0;i<32;i++)for(let k=0;k<2;k++)rect(-6.2+i*.4,k*.4, .4,.4,.055,(k+i)%2?ink:W,solid)
     for(let i=0;i<32;i++)for(let k=0;k<2;k++)front(-6.2+i*.4,3.55+k*.4,0,.4,.4,(k+i)%2?ink:W,solid)
-   }else for(let k of [-1,1])line([k*1.26,3.29,0],[0,2.69,0],.11,c,solid)
+   }
+   if(r.cup?.type==='line')CoastCup.target(r,j)
+   else if(j!==r.gates.length-1)for(let k of [-1,1])line([k*1.26,3.29,0],[0,2.69,0],.11,c,solid)
   })
  }
 }

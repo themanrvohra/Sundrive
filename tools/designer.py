@@ -308,6 +308,9 @@ info=dict(key=key,unit=unit,centers=centers.tolist(),pivot=pivot.tolist(),axis=a
 header=json.dumps(info,default=int,separators=(',',':')).encode();header+=b' '*(-len(header)%4)
 dest=Path(sys.argv[3]);dest.mkdir(parents=True,exist_ok=True)
 data=gzip.compress(struct.pack('<4sI',b'SDC2',len(header))+header+blob,compresslevel=6,mtime=0)
+if key=='audi':
+ from nuvolari import rebind
+ data=rebind(data)
 print('runtime bytes',len(data))
 for old in dest.glob(key+'*.sdc'):old.unlink()
 for i,a in enumerate(range(0,len(data),7400000)):

@@ -1,0 +1,54 @@
+/* Scenic Passport inside the Career phone. */
+#dispatch .pp{--pp-paper:#15273b;--pp-green:#8df0d1;--pp-muted:#a4bbcd;padding-bottom:8px}
+#dispatch .pp-cover{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;padding:15px 16px;min-height:107px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#dispatch .pp-view{width:100%;height:100%;position:absolute;inset:0;z-index:-1}
+#dispatch .pp-cover small{color:#ffdc9a;letter-spacing:.2em}
+#dispatch .pp-cover h2{margin:3px 0 5px;font-size:clamp(31px,9vw,41px);line-height:1.07}
+#dispatch .pp-cover span{font-weight:650;font-size:12px;color:#e7f2f6;text-shadow:0 2px 5px #071225}
+#dispatch .pp-meter{margin:13px 2px 9px}
+#dispatch .pp-meter div{display:flex;justify-content:space-between;gap:3px;color:var(--pp-muted);font-size:12px}
+#dispatch .pp-meter b{color:var(--pp-green);font-variant-numeric:tabular-nums}
+#dispatch .pp-meter i{flex:1;height:6px;margin-bottom:7px;background:#304859;border-radius:3px}
+#dispatch .pp-meter i:nth-child(6){margin-right:5px}
+#dispatch .pp-meter i.filled{background:var(--pp-green)}
+#dispatch .pp p{color:#c3d3e0;line-height:1.46;font-size:12px}
+#dispatch .pp .pp-warning{color:#ffcd88}
+#dispatch .pp-book,#dispatch .pp-away{margin-top:13px;border-radius:16px;border:1px solid #98d7e223;background:var(--pp-paper);overflow:hidden}
+#dispatch .pp-active{border-color:#72e4cc94}
+#dispatch .pp-head{display:grid;grid-template-columns:39px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(112deg,#263c50,#1a3046)}
+#dispatch .pp-active .pp-head,#dispatch .pp-complete .pp-head{background:linear-gradient(112deg,#204a4f,#18303d)}
+#dispatch .pp-seal{width:40px;height:40px;color:#ffca78;transform:rotate(-10deg)}
+#dispatch .pp-complete .pp-seal{color:var(--pp-green)}
+#dispatch .pp-head h3{font-size:15px;line-height:1.16}
+#dispatch .pp-head div span{display:block;font-size:11px;color:#c3d8e6;margin-top:4px}
+#dispatch .pp-head button{padding:9px 12px;min-width:68px;min-height:43px;font-size:12px}
+#dispatch .pp button{box-shadow:none;white-space:normal}
+#dispatch .pp .pp-go{background:#ffcd81;color:#1d2230;border:none}
+#dispatch .pp .pp-go:hover{background:#ffdf9d}
+#dispatch .pp-stops{padding:2px 5px}
+#dispatch button.pp-stop{display:grid;grid-template-columns:23px minmax(0,1fr) auto;width:100%;text-align:left;gap:10px;padding:6px 10px;min-height:44px;border:0;background:transparent;font-size:13px;position:relative}
+#dispatch .pp-stop:not(:disabled):hover{background:#ffffff10}
+#dispatch .pp-stop:not(:last-child)::after{position:absolute;content:"";left:21px;top:calc(50% + 12px);height:calc(100% - 24px);border-left:1px dashed #6b8395}
+#dispatch .pp-spot{display:grid;place-items:center;width:23px;height:23px;font-size:11px;font-weight:700;border-radius:50%;border:1px solid #7794a7;color:#c3d8e6}
+#dispatch .pp-stop span:last-child{font-size:11px;font-variant-numeric:tabular-nums;font-weight:550;color:var(--pp-muted)}
+#dispatch .pp-stop:not(:disabled) span:last-child::after{content:"";display:inline-block;margin:0 1px 1px 7px;width:5px;height:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#dispatch .pp-stop.pp-seen:disabled{opacity:1;color:#a4c7cd}
+#dispatch .pp-stop.pp-now{background:#183b43}
+#dispatch .pp-now .pp-spot,#dispatch .pp-seen .pp-spot{background:var(--pp-green);border-color:transparent;color:#10342f}
+#dispatch .pp-now span:last-child,#dispatch .pp-seen:disabled span:last-child{color:var(--pp-green)}
+#dispatch .pp-away{padding:15px}
+#dispatch .pp-away h3{margin-top:4px}
+#dispatch .pp-flight{width:100%;margin-top:12px;min-height:44px}
+@media(max-width:365px){
+ #dispatch .pp-head{grid-template-columns:31px minmax(0,1fr) auto;gap:8px;padding:9px}
+ #dispatch .pp-seal{width:32px;height:32px}
+ #dispatch .pp-head h3,#dispatch button.pp-stop{font-size:12px}
+ #dispatch button.pp-stop{padding-right:6px}
+ #dispatch .pp-head button{min-width:55px;padding-inline:8px}
+}
+@media(max-height:510px){
+ #dispatch .pp-cover{min-height:64px;padding:8px 13px}
+ #dispatch .pp-cover small{display:none}
+ #dispatch .pp-cover h2{font-size:24px}
+ #dispatch .pp-meter{margin:8px 2px 4px}
+}

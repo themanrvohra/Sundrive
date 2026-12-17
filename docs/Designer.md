@@ -2,6 +2,8 @@
 
 Enter **Free Roam → Pause → Garage → Designer**. Choose a card and then Drive or Driver view. Cars load on demand in WebGL 2. Drag to look around, hold **Q** or use **Look back**, and tap **Center** to face forward. The game saves the selected finish for each vehicle. Interior coverage varies by model.
 
+The Nuvolari uses corrected tire centres and separate front and rear rolling radii. Fixed wheel wells and calipers stay with their mounting points. The packer runs `tools/nuvolari.py` on the original Audi export. Run `node tests/nuvolari.js` with Playwright and Chromium to check both sides through a complete revolution, steering and reverse.
+
 The Roadster features a new yoke, speed and tank displays. Apply full throttle from rest on pavement with at least 30% pressure for the simulated cold-gas launch. The tank also supplies assisted braking. Use **Repair & reset** to clear damage. Impact deformation depends on contact location, direction and energy. The visual damage is a localized approximation.
 
 Traffic uses simplified versions of 36 garage models in three levels of detail. Wheels rotate with distance traveled and steer on bends. The closest bodies share an on-demand package. The lower two levels are available even if that download fails. Pedestrians use leg and arm motion tied to walking distance and planted footsteps. The airport uses commercial bays and 3D check-in fixtures. Window lighting varies by building, floor and room.

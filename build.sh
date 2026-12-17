@@ -15,7 +15,7 @@ from pathlib import Path
 import base64,re
 seen=set()
 data=Path('src/index.html').read_text()
-for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','racepark.js','landmarks.js','highlands.js','aurelia.js','specs.js','collection.js','dispatch.js','links-cart.js','peninsula.js','pilot.js','game.js']:
+for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet.js','footpaths.js','actors.js','events.js','contacts.js','motors.js','resonance.js','gps.js','gpu.js','region.js','districts.js','frontier.js','marina.js','shower.js','transit.js','aero.js','propulsion.js','horizon.js','approach.js','aircraft.js','lands.js','racepark.js','landmarks.js','highlands.js','aurelia.js','specs.js','collection.js','rivalphysics.js','drivers.js','recovery.js','rivalfx.js','rivalmodels.js','coastcup.js','condition.js','company.js','business.js','passport.js','dispatch.js','links-cart.js','peninsula.js','pilot.js','game.js']:
  src=Path('src/'+f).read_text()
  for ident in re.findall(r'^function (\w+)\(',src,re.MULTILINE):
   if ident in seen:raise RuntimeError('Conflicting function '+ident+' in '+f)
@@ -24,7 +24,8 @@ for f in ['world.js','geometry.js','car.js','physics.js','impacts.js','roadfleet
  data=data.replace('@'+f,src)
 data=data.replace('/*local-controls*/',Path('src/x7.js').read_text())
 data=data.replace('@audio-credits.html',Path('src/audio-credits.html').read_text())
-data=data.replace('@transport.css',Path('src/transport.css').read_text())
+for sheet in ['transport.css','passport.css','business.css']:
+ data=data.replace('@'+sheet,Path('src',sheet).read_text())
 for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/designer.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp',*[f'src/fleet{i}.webp' for i in (0,1,2,3,4,6)]]:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 assert Path('dist/coach/x7.sdc').is_file(), 'Missing BMW X7 game asset'

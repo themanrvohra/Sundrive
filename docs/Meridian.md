@@ -16,7 +16,7 @@ Pause and choose **Explore**, then **Pacifica International Raceway**. You can d
 
 A qualifying run sets a grid position for that layout and vehicle for the session. Without a qualifying time you start at the back. Choose one, three or five laps with a standing or rolling start. Select rain, storm or night rain from the existing weather controls for a wet session. The guide line changes color as your speed approaches or exceeds the corner target. Switch it off in Explore.
 
-Drive through the timing points in order. The HUD shows the direction and distance back to a missed gate. Complete each third of a lap to get a sector split. The game saves personal records for each layout and car in this browser. Practice repeats until **Leave race**. On a timed run, the clock for a flying lap starts when you cross the gantry.
+Drive through the timing points in order. A missed gate or a long excursion triggers an automatic return near your last valid position. The clock continues and damage stays on the car. Complete each third of a lap to get a sector split. The game saves personal records for each layout and car in this browser. Practice repeats until **Leave race**. On a timed run, the clock for a flying lap starts when you cross the gantry.
 
 The pit entrance is on the right after the tunnel and the final corner. Follow the lane alongside the numbered garages and stop for three seconds for fuel, tires and repairs. The event's fuel gauge is separate from career fuel. The assisted start and service are automatic. Pit speed signs are advisory.
 

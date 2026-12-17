@@ -86,6 +86,7 @@ const AirModels=(()=>{
  }
  function begin(){
   submissions.length=0
+  shade.begin()
   frameNumber++
   // Cockpit and nose cameras hide the exterior. Keep the selected model
   // warm for the next camera change even during an extended cockpit leg.
@@ -248,7 +249,146 @@ const AirModels=(()=>{
  const hubs=[[0,1.351],[3.89,3.186],[2.03,3.42],null,[5.66,2.263],null,[14.69,4.47]]
  const legs={5:[4.78,3.7,25.5,3.36,1],3:[1.02,1.49,3.6,1.25,1]}
  const retro=[2,4,6]
- function draw(s,ai){
+ // Project the embedded mesh in its current pose instead of placing
+ // dark geometry above the runway. Camera movement and taxi translation
+ // only change the world-space origin of an existing projection.
+ const shade=(()=>{
+  const saved=[]
+  let total=0,others=0,bounds,points,indices
+  // Measured tire centres in the supplied airframes, in local metres.
+  // Procedural bogies on the remaining models share their rig below.
+  const wheels=[
+   [[0,3.01,.23],[1.26,1.32,.26]],
+   [[.155,11.86,.235],[1.94,.83,.3],[2.27,.83,.3]],null,
+   [[0,3.22,.24],[1.4,-2.22,.315]],null,
+   [[.31,26.65,.45],[3.90,-.09,.59],[5.07,-.09,.59],[3.90,1.62,.59],[4.99,1.62,.59]]
+  ]
+  function begin(){
+   if(typeof E==='undefined'||!E.airBounds)return
+   total=others=0
+   const ptr=E.airBounds(0)
+   if(!bounds||!bounds.byteLength){
+    bounds=new Float32Array(E.memory.buffer,ptr,52)
+    points=new Float32Array(E.memory.buffer,E.airPoints(),3072)
+    indices=new Uint16Array(E.memory.buffer,E.airIndices(),6144)
+   }
+   bounds.fill(0)
+  }
+  function cast(s,ai,gear,sink,cy,hub,flex,flap,aileron,elevator,rudder){
+   if(!bounds)return
+   const id=s.id,t=Aviation.types[id],L=t.length,S=t.span,size=max(S,L)
+   const h=max(0,s.y-Transit.H),limit=max(75,size*3.75)
+   if(h>=limit||ai&&others>=12)return
+   const X=ai?s.x:x,Z=ai?s.z:z,dist=ai?hypot(X-x,Z-z):0
+   const range=low?580:1050
+   if(dist>=range)return
+   const [sx,sz]=projectedSun()
+   const altitude=typeof dayMode!=='undefined'&&dayMode?sin((islandHour-6)*PI/12):1
+   const light=clamp(altitude*6,0,1)*(climate>=5?0:rain?.055:climate>=2?.135:.46)
+   const ao=1/(1+(h/(L*.085))**2)
+   if(light+ao<.013)return
+   const slot=ai?++others:0,n=ai?128:512
+   const old=saved[slot]
+   const key=[id,round(s.yaw*950),round(s.pitch*900),round(s.roll*900),round(h*16),
+    round(sx*500),round(sz*500),round(gear*80),round(sink*70),round(light*150),
+    round(flex*14),round(flap*50),round(aileron*10),round(elevator*18),round(rudder*10)]
+   // Changes smaller than a fraction of one texel can reuse the mask.
+   if(!old||key.some((k,i)=>old.key[i]!==k)){
+    const m=basic(id),{nv,nf,xyz,joint}=m
+    if(nv>1536||nf>2048)return
+    const a=sin(s.yaw),b=cos(s.yaw),sp=sin(s.pitch),cp=cos(s.pitch),sr=sin(s.roll),cr=cos(s.roll)
+    const base=cy+h-sink+.01
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+    for(let i=0,j=0;i<nv;i++,j+=7){
+     let u=xyz[j],y=xyz[j+1],d=xyz[j+2]
+     const role=joint[i],w=xyz[j+6]
+     if(role===1){
+      if(id===5&&d>.22*L)y-=.237*gear*clamp(2-y,0,1)
+      y+=sink*max(0,1-y/max(.01,hub))
+      u*=gear;y+=(cy-y)*(1-gear)
+      if(gear<.03)d=0
+     }else if(role>=3&&role<=5){
+      y+=(abs(u)*2/S)**3*flex
+      if(role===3){y-=w*flap;d-=w*flap*.22}
+      if(role===4)y+=(u<0?-1:1)*w*aileron
+     }else if(role===6)y+=elevator*w
+     else if(role===7)u-=rudder*w
+     const top=(y-cy)*cr-u*sr,right=u*cr+(y-cy)*sr,fore=d*cp-top*sp
+     const rise=max(0,base+top*cp+d*sp)
+     const U=b*right+a*fore+rise*sx,V=b*fore-a*right+rise*sz
+     points[i*2]=U;points[i*2+1]=V
+     x0=min(x0,U);x1=max(x1,U);z0=min(z0,V);z1=max(z1,V)
+    }
+    if(ao>.012){
+     const side=size*.61
+     x0=min(x0,-side);x1=max(x1,side);z0=min(z0,-side);z1=max(z1,side)
+    }
+    const du=(x1+x0)*.5,dv=(z1+z0)*.5
+    const penumbra=size*(light<.2?.019:.0031)+h*.026
+    const span=max(x1-x0,z1-z0)*1.045+penumbra*5
+    const px=n/span,radius=min(n/8,max(1,round(penumbra*px)))
+    for(let i=0;i<2*nv;i+=2){
+     points[i]=(points[i]-du)*px+(n-1)*.5
+     points[i+1]=(points[i+1]-dv)*px+(n-1)*.5
+    }
+    indices.set(m.faces)
+    E.airProject(slot,nf,radius,light)
+    function contact(u,d,w,l,gain){
+     const i=(b*u+a*d-du)*px+(n-1)*.5,j=(b*d-a*u-dv)*px+(n-1)*.5
+     E.airContact(slot,i,j,a,b,max(1.3,w*px),max(1.3,l*px),gain)
+    }
+    if(ao>.012){
+     contact(0,.035*L,.122*L,.55*L,.31*ao)
+     contact(0,-.038*L,.412*S,.175*L,.13*ao)
+     if(id>=4)for(const side of [-1,1]){
+      contact(side*S*.159,L*.073,.068*L,.136*L,.19*ao)
+      if(id===6)contact(side*S*.327,0,.064*L,.124*L,.19*ao)
+     }
+     function wheel(u,d,r){
+      const lift=max(0,h+d*sp-u*sr),k=clamp((gear-.68)*3.125,0,1)/(1+(lift/(r*.62))**2)
+      if(k<.01)return
+      contact(u,d,r*3.42,r*3.65,.43*k)
+      contact(u,d,r*1.13,r*1.44,.83*k)
+     }
+     if(wheels[id])for(const [u,d,r] of wheels[id]){
+      wheel(u,d,r);if(u)wheel(-u,d,r)
+     }else bogies(id,L,S,gear,(u,d,wr,axles)=>{
+      for(let q=0;q<axles;q++)for(const j of [-1,1])wheel(u+j*.57*wr,d+(q-(axles-1)*.5)*wr*2.38,wr)
+     })
+    }
+    saved[slot]={key,du,dv,span,dirty:true}
+   }
+   const p=saved[slot],fade=clamp((limit-h)/(.56*limit),0,1)*clamp((range-dist)*.0045,0,1)
+   bounds.set([X+p.du,Z+p.dv,1/p.span,fade*fade*(3-2*fade)],slot*4)
+   total=max(total,slot+1)
+   E.airBounds(total)
+  }
+  function upload(gl,u,tex){
+   gl.uniform1i(u.castCount,total)
+   if(!total)return
+   gl.uniform4fv(u.castBox,bounds)
+   for(let i=0;i<total;i++){
+    const item=saved[i]
+    if(!item||!bounds[i*4+3]||!item.dirty&&item.texture===tex)continue
+    const n=i?128:512
+    gl.activeTexture(gl.TEXTURE15)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,i?(i-1)%4*n:0,i?512+floor((i-1)/4)*n:0,n,n,
+      gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(E.memory.buffer,E.airMask(i),n*n))
+    item.dirty=false;item.texture=tex
+   }
+  }
+  return {begin,cast,upload}
+ })()
+ function bogies(id,L,S,gear,visit){
+  for(const side of id===6?[0,-1,1,-.45,.45]:[0,-1,1]){
+   const rear=side!==0,axles=rear&&L>50?(id===6&&abs(side)<.6?3:2):1
+   const wr=clamp((rear?.011:.008)*L,.28,.65)
+   const u=side*(id===4?.115:.084)*S*(.4+.6*gear)
+   const d=rear?L*(abs(side)<.6?-.077:-.043):L*.349
+   visit(u,d,wr,axles,rear)
+  }
+ }
+ function draw(s,ai,hidden=false){
   const id=s.id,t=Aviation.types[id],L=t.length,S=t.span
   const dist=ai?hypot(x-s.x,z-s.z):0,close=dist<L*4.4+35
   // Distant traffic must not download all seven original aircraft just
@@ -273,6 +413,8 @@ const AirModels=(()=>{
   const aileron=.37*clamp((s.p||0)+.64*(s.aileron||0),-1,1),flap=min(.65,(s.flapTravel||0)*.258)
   const elevator=clamp((s.q||0)*2.9+(s.pitch||0)*.8,-.5,.5)
   const rudder=(s.tiller||0)*.44
+  shade.cast(s,ai,gear,sink,cy,hub,flex,flap,aileron,elevator,rudder)
+  if(hidden)return
   const c1=sin(rudder),c2=cos(rudder)
   const retract=1-gear,leg=legs[id]
   const fold=1.57*retract*retract*(3-2*retract),sf=sin(fold),cf=cos(fold)
@@ -295,6 +437,9 @@ const AirModels=(()=>{
     let u=xyz[j],y=xyz[j+1],d=xyz[j+2],nx=xyz[j+3],ny=xyz[j+4],nz=xyz[j+5]
     const role=joint[i],w=xyz[j+6],side=u<0?-1:1
     if(role===1){
+     // The A350's imported nose tires end 237 mm above the main
+     // gear plane. Extend the lower oleo while retaining its hinge.
+     if(id===5&&d>.22*L)y-=.237*gear*clamp(2-y,0,1)
      if(d>.22*L&&s.ground){
       const x=leg?leg[2]:nose,h=d-x,tx=nx
       d=x+c2*h-c1*u;u=c2*u+c1*h
@@ -344,13 +489,8 @@ const AirModels=(()=>{
    return [s.x+b*r+a*f,base+h*cp+d*sp,s.z-a*r+b*f]
   }
   if(gear>.03&&retro.includes(id)&&(close||dist<650)){
-   const heavy=id===6
-   for(let side of heavy?[0,-1,1,-.45,.45]:[0,-1,1]){
-    const rear=side!==0,axles=rear&&L>50?(id===6&&abs(side)<.6?3:2):1
-    const wr=clamp((rear?.011:.008)*L,.28,.65)
+   bogies(id,L,S,gear,(u,d,wr,axles,rear)=>{
     const h=(id===4?.076:rear?.058:.068)*L
-    const u=side*(id===4?.115:.084)*S*(.4+.6*gear)
-    const d=rear?L*(abs(side)<.6?-.077:-.043):L*.349
     const y=(wr+sink)*gear+h*(1-gear)
     rod(pt(u,h,d),pt(u,y,d),wr*.25,wr*.16,0xa2a9aa,6)
     if(close)rod(pt(u*.79,h,d+.035*L),pt(u,y+wr*.52,d),wr*.11,wr*.09,0x606873)
@@ -366,7 +506,7 @@ const AirModels=(()=>{
       }
      }
     }
-   }
+   })
   }
   for(const k of [-1,1]){
    if(s.lights&&dist<1450){
@@ -384,5 +524,5 @@ const AirModels=(()=>{
   if(!inFlight.has(id)&&retry.has(id))return 'failed'
   return 'loading'
  }
- return {load,begin,submissions,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
+ return {load,begin,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
 })()

@@ -1064,7 +1064,7 @@ const Peninsula=(()=>{
   }
   return c.curve={v,lane,n,interval}
  }
- const skill=(i,n)=>.986-.198*i/max(n-2,1)
+ const skill=(i,n)=>[.535,.65,.77,.87,.96][raceDifficulty]*(1-.135*i/max(n-2,1))
  const wetFactor=()=>1-.19*clamp(surfaceFilm,0,1)
  function position(c,q){
   limits(c)
@@ -1095,44 +1095,12 @@ const Peninsula=(()=>{
    const [u,v,a]=sample(r,d,racing?lane:0)
    if(i===place-1){reset(u,v,a);r.progress=d;r.start=d;continue}
    const rank=r.bots.length
-   r.bots.push({rival:rank+1,rivalPaint:teamPaint[rank%teamPaint.length],color:rank%8,x:u,z:v,a,lane,base:lane,d,v:0,
-    limit:skill(rank,config.count),rolls:[0,0,0,0],turn:0,ox:0,oz:0,oa:0,vx:0,vz:0,spin:0,stun:0})
+   entrant(r,d,lane,rank%8,teamPaint[rank%teamPaint.length])
   }
-  race=r;r.traffic=traffic;traffic=false;localTraffic=[];noticeEnd=0
-  $('quitRace').hidden=false;$('traffic').disabled=true
-  $('traffic').setAttribute('aria-pressed','false');$('raceTraffic').hidden=false
   if(kind==='practice')r.time=-1
-  return r
+  return stageRace(r)
  }
-
  function index(curve,d){return (floor(d/curve.interval)%curve.n+curve.n)%curve.n}
- function pilot(r,b,dt,grip){
-  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.vx)+abs(b.vz)+abs(b.spin)+abs(b.oa)>.0001)recoverTraffic(b,dt)
-  if(b.stun>0||b.done)return
-  const {curve}=r,i=index(curve,b.d+6),oldX=b.x,oldZ=b.z,oldA=b.a
-  let target=curve.v[i]*b.limit*grip
-  const bend=curve.lane[index(curve,b.d+28)]
-  const offset=b.base+bend*.42
-  // Stagger the field into two flowing lines. Keep space on either
-  // side and brake behind a slower car, including after side contact.
-  function follow(d,lane,v){
-   const gap=d-b.d
-   if(gap>0&&gap<52&&abs(lane-b.lane)<2.62)
-    target=min(target,v+clamp((gap-6.55-b.v*.17)*.95,-11,26))
-  }
-  for(let o of r.bots)if(!o.done&&o!==b)follow(o.d,o.lane,o.v)
-  if(abs(x-oldX)+abs(z-oldZ)<70){
-   const dx=x-oldX,dz=z-oldZ
-   follow(b.d+dx*sin(oldA)+dz*cos(oldA),b.lane+dx*cos(oldA)-dz*sin(oldA),speed*cos(yaw-oldA))
-  }
-  b.braking=target+1<b.v
-  b.v=max(0,b.v+clamp(target-b.v,-11.2*dt,dt*min(7.8,265/max(1,b.v))*b.limit*grip))
-  b.d+=dt*b.v
-  b.lane+=clamp(offset-b.lane,-2.9*dt,2.9*dt)*min(1,b.v*.12)
-  ;[b.x,b.z,b.a]=sample(r,b.d,b.lane)
-  rollTraffic(b,oldX,oldZ,oldA,dt)
-  if(b.d>=r.total){b.done=true;b.v=0}
- }
  function service(r,dt){
   const delta=abs(speed)*dt
   // A race has its own tank, so an event in free drive never edits
@@ -1173,13 +1141,12 @@ const Peninsula=(()=>{
    }
   }
   if(r.time<0)return
-  const grip=wetFactor()
-  for(const b of r.bots)pilot(r,b,dt,grip)
+  advanceField(r,dt)
   service(r,dt)
   if(!r.started){
    if(x<startX||x>startX+3||abs(z-straight)>10||sin(yaw)<.3){
     r.progress=clamp(x-startX,r.start,0)
-    if(!r.mode)r.place=1+r.bots.filter(b=>b.d>r.progress).length
+    if(!r.mode)racePlace(r,r.progress)
     return
    }
    r.started=true;r.previous=r.lapStart=r.time;r.progress=0
@@ -1188,7 +1155,7 @@ const Peninsula=(()=>{
   const along=(x-u)*sin(a)+(z-v)*cos(a),side=abs((x-u)*cos(a)-(z-v)*sin(a))
   const pitEntry=v===straight&&u>=-3265&&u<=-2300&&z>=1073&&z<1107
   r.progress=clamp(gate+along,r.gates[r.gate-1]||0,gate)
-  if(!r.mode)r.place=1+r.bots.filter(b=>b.d>r.progress).length
+  if(!r.mode)racePlace(r,r.progress)
   if(along<0||along>5||side>10.5&&!pitEntry||cos(yaw-a)<.06)return
   r.gate++
   const third=r.perLap/3
@@ -1206,18 +1173,10 @@ const Peninsula=(()=>{
    r.gate=0;r.progress=0
   }else if(r.gate===r.gates.length){
    r.finished=true
-   if(!r.mode)r.place=1+r.bots.filter(b=>b.done).length
+   if(!r.mode)racePlace(r,r.total)
   }
  }
  function objects(r){
-  const cars=r.bots.filter(b=>!b.done&&hypot(x-b.x,z-b.z)<(low?275:455))
-  cars.sort((a,b)=>hypot(a.x-x,a.z-z)-hypot(b.x-x,b.z-z))
-  for(let b of cars){
-   if(E.size()>=1715000)break
-   const dist=hypot(b.x-x,b.z-z)
-   showTraffic(b,dist<(low?16:32)?0:16,false)
-   E.beam(b.x,b.z,sin(b.a),cos(b.a),1,+!!b.braking,+(climate>=2),2.25)
-  }
   if(!config.guide)return
   const grip=wetFactor()
   for(let d=ceil((r.progress+4)/8)*8;d<r.progress+126;d+=8){
@@ -1240,13 +1199,7 @@ const Peninsula=(()=>{
   else if(r.split>0&&r.time-r.previous<4){
    const completed=floor(r.gate/(r.perLap/3))%3
    title=(completed?'Sector '+completed+' · '+formatRace(r.split):'Lap '+(lap-1)+' · '+formatRace(r.lapTimes.at(-1)))+(r.splitBest?' • PB':'')
-  }else{
-   const p=sample(r,r.gates[r.gate])
-   if(dist([x,z],p)>49||cos(yaw-p[2])<-.3){
-    const a=Math.atan2(p[0]-x,p[1]-z)-yaw
-    title='Rejoin '+['↑','↗','→','↘','↓','↙','←','↖'][(round(a*4/PI)%8+8)%8]+' '+round(dist([x,z],p))+' m'
-   }else if(r.fuel<.2)info+=' • Pit soon'
-  }
+  }else if(r.fuel<.2)info+=' • Pit soon'
   return [title,info]
  }
  function results(r){

@@ -4,6 +4,7 @@ const fs=require('node:fs')
 const harness=fs.readFileSync('tests/mobile.js','utf8').split('const stick=')[0]
 new Function('require','process',harness+';return ('+check.toString()+')()')(require,process).catch(e=>{console.error(e.stack.slice(0,1350));process.exitCode=1})
 async function check(){
+ global.fetch=async url=>new Response(fs.readFileSync('dist/'+url.split('?')[0]))
  const cache=new Map()
  localStorage.getItem=k=>cache.get(k)??null
  localStorage.setItem=(k,v)=>cache.set(k,v)
@@ -111,7 +112,7 @@ async function check(){
  $('pirPractice').click();checkRace('practice')
  $('pirGrid').children[2].click()
  $('pirLaps').children[1].click()
- $('pirLaunch').click();sim.trigger()
+ $('pirLaunch').click();assert(await sim.race.ready);sim.trigger()
  assert.equal(sim.race.bots.length,23)
  assert.equal(sim.race.laps,3)
  capture('race')
@@ -125,7 +126,7 @@ async function check(){
  $('pirQualify').click();checkRace('qualify')
  assert.equal(sim.race,null)
  $('pirStart').children[1].click()
- $('pirLaunch').click();assert(sim.race.rolling);checkRace('race')
+ $('pirLaunch').click();assert(await sim.race.ready);assert(sim.race.rolling);checkRace('race')
  sim.wet(3)
  $('pirCourse').children[2].click()
  $('pirTime').click();assert(!sim.race.bots.length);checkRace('trial')

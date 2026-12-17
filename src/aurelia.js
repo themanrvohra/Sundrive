@@ -419,7 +419,7 @@ const Aurelia=(()=>{
    let best=motors.best(i)
    return '<article class="aurCircuit '+(i?'gravel':'')+'"><div><small>'+(i?'Dirt':'Asphalt')+' · '+(km?(c.total/1000).toFixed(2)+' km':(c.total/1609.344).toFixed(2)+' mi')+' · '+c.turns+' turns</small><strong>'+c.name+'</strong>'+
    (best?'<small>Best lap '+formatRace(best)+'</small>':'')+'</div>'+outline(c)+
-   '<footer><button data-route="'+poi.indexOf(tracks[i])+'">Route</button><button class="aurStart" data-trial="'+i+'" '+(canDrive?'':'disabled')+'>Start time trial</button></footer></article>'
+   '<footer><button data-route="'+poi.indexOf(tracks[i])+'">Route</button><button data-trial="'+i+'" '+(canDrive?'':'disabled')+'>Time trial</button><button class="aurStart" data-grid="'+i+'" '+(canDrive?'':'disabled')+'>Race</button></footer></article>'
   }
   function stop(p){
    const n=poi.indexOf(p)
@@ -427,7 +427,7 @@ const Aurelia=(()=>{
    '<span>'+p.name+(visited(p)?' <b class="aurCheck" aria-label="Visited">✓</b>':'')+'</span><button data-route="'+n+'">Route</button>'+(free?'<button data-go="'+n+'">Go</button>':'')+'</div>'
   }
   panel.innerHTML='<h2>Aurelia Motor Park</h2>'+motors.courses.map(trial).join('')+
-   (canDrive?'':'<p>Finish your trip or rental to start a time trial.</p>')+
+   (canDrive?'':'<p>Finish your trip or rental to race.</p>')+
    '<div class="aurProgress"><span>Places visited</span><progress max="'+poi.length+'" value="'+count+'"></progress><b>'+count+' / '+poi.length+'</b></div>'+
    '<h2>Highlands</h2>'+natural.map(stop).join('')+
    '<h2>City landmarks</h2>'+poi.filter(p=>p.kind==='City').map(stop).join('')+
@@ -435,8 +435,9 @@ const Aurelia=(()=>{
   panel.onclick=e=>{
    const btn=e.target.closest('button')
    if(!btn||btn.disabled)return
-   const {go,route,trial}=btn.dataset
-   if(trial!=null)motors.start(+trial)
+   const {go,route,trial,grid}=btn.dataset
+   if(grid!=null)motors.start(+grid,true)
+   else if(trial!=null)motors.start(+trial)
    else if(go!=null)travel(poi[+go])
    else if(route!=null)chart(poi[+route])
   }

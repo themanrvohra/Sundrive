@@ -39,8 +39,8 @@ const RacePark=(()=>{
   const dx=abs(cos(a))*b.w+abs(sin(a))*b.d,dz=abs(cos(a))*b.d+abs(sin(a))*b.w
   insert(solids,b,X-dx,V-dz,X+dx,V+dz,18)
  }
- function barriers(solve){
-  const nearby=solids.get(cell(x,z))
+ function barriers(solve,X=x,V=z){
+  const nearby=solids.get(cell(X,V))
   if(nearby)for(let b of nearby)solve(b,false)
  }
  const unit=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz);return [dx/l,dz/l]}
@@ -165,24 +165,35 @@ const RacePark=(()=>{
   }catch{}
   return null
  }
- function start(index=0){
+ function start(index=0,grid=false){
   if(Dispatch.busy||!Dispatch.onIsland)return flash('Finish your trip and visit Aurelia')
   const c=courses[index]
   if(!c)return
-  closeRace();clearNav();reset(...c.spawn)
-  const key=keyFor(index)
-  const r={...c,c,key,mode:1,kind:'trial',time:-3,bots:[],place:1,gate:0,started:false,
+  closeRace();clearNav()
+  if(grid)reset(...racePoint(c,-32,-2.35))
+  else reset(...c.spawn)
+  const key=keyFor(index)+(grid?'.race.'+raceDifficulty:'')
+  const r={...c,c,key,mode:+!grid,kind:grid?'race':'trial',time:-3,bots:[],place:grid?4:1,gate:0,started:false,
    prevX:x,prevZ:z,traffic,best:read(key),benchmark:readSplits(key),sectors:[],off:0,penalty:0,flashEnd:0,split:'',missed:false}
-  race=r;traffic=false;localTraffic=[];noticeEnd=0
-  $('quitRace').hidden=false;$('traffic').disabled=true
-  $('traffic').setAttribute('aria-pressed','false');$('raceTraffic').hidden=false
-  return r
+  if(grid)for(let i=0;i<3;i++)entrant(r,-11-7*i,i%2?-2.35:2.35,[1,7,2][i])
+  return stageRace(r)
  }
- function restart(){if(race?.c.park)return start(race.c.id)}
+ function restart(){if(race?.c.park)return start(race.c.id,!race.mode)}
  function advance(r,dt){
   if(r.finished)return
   if(r.time<0){r.time=min(0,r.time+dt);return}
   if(r.started)r.time+=dt
+  advanceField(r,dt)
+  checkTiming(r,dt)
+  if(!r.mode){
+   const t=r.started?r.gates[r.gate]??r.total:0
+   const [X,V,a]=r.timing[r.started?min(r.gate+1,r.timing.length-1):0]
+   const d=t+(x-X)*sin(a)+(z-V)*cos(a)
+   r.progress=clamp(d,r.started?r.gates[r.gate-1]||0:-32,t)
+   racePlace(r,r.progress)
+  }
+ }
+ function checkTiming(r,dt){
   const [X,V,a]=r.timing[r.started?r.gate+1:0],A=sin(a),B=cos(a)
   const before=(r.prevX-X)*A+(r.prevZ-V)*B,now=(x-X)*A+(z-V)*B
   const dx=x-r.prevX,dz=z-r.prevZ
@@ -227,7 +238,6 @@ const RacePark=(()=>{
   const distance=n=>km?round(n)+' m':round(n*3.28084)+' ft'
   let label=r.c.name
   if(r.time<0)label='Start in '+ceil(-r.time)+'  ·  '+label
-  else if(r.missed)label='Missed gate  ·  Return or reset'
   else if(!r.started)label='Go!  ·  Cross the line'
   else if(r.flashEnd>r.time)label=r.split
   else if(speed*cos(yaw-a)<-2.4)label='Wrong way'
@@ -239,7 +249,7 @@ const RacePark=(()=>{
   const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(round(bearing*4/PI)%8+8)%8]
   const info=r.started?formatRace(r.time)+'   ·   '+min(r.gate+1,r.gates.length)+'/'+r.gates.length+'   '+arrow+' '+distance(range):
    (r.best?'Best  '+formatRace(r.best)+'   ·   ':'')+(km?(r.total/1000).toFixed(2)+' km':(r.total/Transit.mile).toFixed(2)+' mi')+'   ·   1 lap'
-  return [label,info]
+  return [label,r.mode?info:'P'+r.place+'/4  ·  '+info]
  }
  function results(r){
   const pb=read(r.key)
@@ -251,7 +261,7 @@ const RacePark=(()=>{
     localStorage.setItem(r.key+'.splits',JSON.stringify(r.sectors))
    }catch{}
   }
-  eventNote('Lap  '+formatRace(r.time)+(r.record?'  ·  New best':'  ·  Best '+formatRace(pb))+(r.penalty?'  ·  +'+r.penalty+' s included':''))
+  eventNote((r.mode?'Lap  ':'P'+r.place+' / 4  ·  ')+formatRace(r.time)+(r.record?'  ·  New best':'  ·  Best '+formatRace(pb))+(r.penalty?'  ·  +'+r.penalty+' s included':''))
  }
  const white=0xfff8e5,red=0xe03627,gold=0xffb62d,coal=0x182733,teal=0x068483,steel=0x7d8687
  let atlas=0,clay=0,detail=0

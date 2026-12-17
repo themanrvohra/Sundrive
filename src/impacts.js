@@ -287,7 +287,7 @@ function tumble(dt){
    if(contactEnergy<.43){
     h.rest=section%4
     h.flip=h.rest*quarter;h.rate=0
-    if(h.rest&&typeof document!=='undefined')flash('Overturned · Repair & reset')
+    if(h.rest&&typeof document!=='undefined')flash(race?'Overturned · Returning to track':'Overturned · Repair & reset')
    }else if(!h.flip)h.flip=Math.sign(h.rate)*.0001
   }
  }
@@ -301,7 +301,7 @@ function tumble(dt){
  z+=dt*(cos(yaw)*speed-sin(yaw)*lat)
  roll*=Math.exp(-10*dt);dive*=Math.exp(-10*dt)
  for(let t of tireState)t.rim*=Math.exp(-dt*.97)
- for(let i=0;i<4;i++)wheelRoll[i]=(wheelRoll[i]+tireState[i].rim*dt/axleRadius(v))%tau
+ for(let i=0;i<4;i++)wheelRoll[i]=(wheelRoll[i]+tireState[i].rim*dt/(v.wheelRadii?.[i]??axleRadius(v)))%tau
  angle=smooth(angle,yaw,6,dt)
  contacts(dt,dx,dz,heading)
 }
@@ -398,7 +398,7 @@ function onImpact(a,b,nx,nz,strength,work,span,lateral,scrape=0,tangentSpeed=0){
   if(strength>9&&gap(lens,(i<2?1:-1)*(length-.12))<.54)h.lamps|=1<<i
  }
  h.toe=.028*(tireState[1].bent-tireState[0].bent)+.014*(tireState[3].flat-tireState[2].flat)
- if(power>.23&&typeof document!=='undefined')flash(h.engine>.36?'Engine damaged · Repair & reset':h.lamps?'Lamp damage · Repair & reset':'Impact · Repair & reset')
+ if(power>.23&&typeof document!=='undefined')flash((h.engine>.36?'Engine damaged':h.lamps?'Lamp damage':'Impact')+(race?'':' · Repair & reset'))
  E.clearDamage()
  for(const d of dents)E.dent(...d)
  needsCrush=true
@@ -429,25 +429,54 @@ function impactFace(c,s,w,d,tx,tz,nx,nz,sign,shift){
  const slope=(right?nf:nr)/(right?s*tx+c*tz:c*tx-s*tz)
  return {lo:mid-extent,hi:mid+extent,normal:t=>depth+(t-mid)*slope}
 }
-function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
- let s=sin(yaw),c=cos(yaw),cfg=models[vehicle]
- const {width:w,length:d}=bodyGeometry(cfg)
+// Player and race opponents share the swept contact solver. Each body
+// keeps its own velocities. A contact never adds a spring to the race line.
+function rivalHit(b,dv,X,Z,work){
+ if(dv<=.95)return
+ RivalPhysics.impact(b,dv,X,Z)
+ RivalFX.impact(b,dv,X,Z,work)
+}
+const RaceContacts={
+ capture(r){
+  for(const b of r.bots){b.prevRaceX=b.x;b.prevRaceZ=b.z}
+ },
+ step(r,dt){
+  const a=r.bots
+  for(let i=0;i<a.length;i++){
+   const b=a[i]
+   if(b.done)continue
+   const dx=b.x-b.prevRaceX,dz=b.z-b.prevRaceZ
+   if(!(dx*dx+dz*dz<max(4,160*dt)**2)){b.prevRaceX=b.x;b.prevRaceZ=b.z}
+   solveVehicle(dt,b.prevRaceX,b.prevRaceZ,b,r,i)
+  }
+ }
+}
+function solveVehicle(dt,oldX,oldZ,bot,field,index){
+ let X0=bot?bot.x:x,Z0=bot?bot.z:z,spinA=bot?bot.spin:omega
+ const heading=bot?bot.a:yaw,s=sin(heading),c=cos(heading),cfg=bot?bot.spec:models[vehicle]
+ const forward=bot?bot.v:speed,right=bot?bot.lat:lat
+ const w=bot?cfg.width:bodyGeometry(cfg).width,d=bot?cfg.len:bodyGeometry(cfg).length
  const im=1/cfg.mass,ii=1/yawInertia(cfg)
- let changed=false,vx=s*speed+c*lat,vz=c*speed-s*lat
+ let changed=false,vx=s*forward+c*right,vz=c*forward-s*right
  function solve(b,mobile){
-  const bx=mobile?b.x+b.ox:b.x,bz=mobile?b.z+b.oz:b.z
+  const racer=mobile&&b.rival
+  let bx=mobile?b.x+b.ox:b.x,bz=mobile?b.z+b.oz:b.z
   const bw=mobile?b.spec?.width??.936:b.w,bd=mobile?b.spec?.len??2.27:b.d
-  let dx=x-bx,dz=z-bz
-  const motionX=x-oldX,motionZ=z-oldZ
+  let dx=X0-bx,dz=Z0-bz
+  const motionX=X0-oldX,motionZ=Z0-oldZ
+  // Use relative displacement for moving rivals. Do not treat a track
+  // recovery as a one-tick, high-speed drive across the whole field.
+  let travelX=racer?b.x-(b.prevRaceX??b.x):0,travelZ=racer?b.z-(b.prevRaceZ??b.z):0
+  if(travelX*travelX+travelZ*travelZ>max(4,dt*160)**2)travelX=travelZ=0
   const maxD=b.a||mobile?bw+bd:0
-  if(abs(dx)>(maxD||bw)+d+w+abs(motionX)||abs(dz)>(maxD||bd)+d+w+abs(motionZ))return
+  if(abs(dx)>(maxD||bw)+d+w+abs(motionX)+abs(travelX)||abs(dz)>(maxD||bd)+d+w+abs(motionZ)+abs(travelZ))return
   const A=mobile?b.a+b.oa:b.a||0,S=sin(A),C=cos(A)
   let nx=0,nz=0,depth=1e5,enter=-1,exit=1,hitX=0,hitZ=0
   // Slab times on all four separating axes, including narrow poles.
   // Angles are sampled per 120 Hz tick. Translation is swept continuously.
   function axis(u,v){
    const radius=w*abs(c*u-s*v)+d*abs(s*u+c*v)+bw*abs(C*u-S*v)+bd*abs(S*u+C*v)
-   const end=dx*u+dz*v,travel=motionX*u+motionZ*v,start=end-travel
+   const end=dx*u+dz*v,travel=(motionX-travelX)*u+(motionZ-travelZ)*v,start=end-travel
    const sep=radius-abs(end)
    if(sep<depth){depth=sep;let side=end<0?-1:1;nx=u*side;nz=v*side}
    if(abs(travel)<1e-8)return sep>0
@@ -463,7 +492,8 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   let remain=0
   if(enter>=0&&enter<=1){
    remain=dt*(1-enter)
-   x=oldX+motionX*enter;z=oldZ+motionZ*enter;dx=x-bx;dz=z-bz
+   bx-=travelX*(1-enter);bz-=travelZ*(1-enter)
+   X0=oldX+motionX*enter;Z0=oldZ+motionZ*enter;dx=X0-bx;dz=Z0-bz
    nx=hitX;nz=hitZ;depth=0
   }else if(depth<0)return
   const tx=nz,tz=-nx,offset=dx*tx+dz*tz
@@ -481,14 +511,19 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   if(r-l<.032)l=r=(l+r)*.5
   const inv=mobile?1/(b.spec?.mass||b.mass||(b.park?1880:1420+90*((b.color||0)%5))):0
   const rot=mobile?(b.spec?.wb&&b.spec.mass?1/yawInertia(b.spec):inv/(.31*bw*bw+.34*bd*bd)):0
-  const ux=mobile?b.vx+S*(b.v||0):0,uz=mobile?b.vz+C*(b.v||0):0
+  const ux=racer?S*b.v+C*b.lat:mobile?b.vx+S*(b.v||0):0
+  const uz=racer?C*b.v-S*b.lat:mobile?b.vz+C*(b.v||0):0
   const spinB=mobile?b.spin:0
   const sep=min(depth+.001,.65)/(im+inv)
-  x+=nx*sep*im;z+=nz*sep*im
-  if(mobile){b.ox-=nx*sep*inv;b.oz-=nz*sep*inv}
-  const closing=t=>-((vx-ux)*nx+(vz-uz)*nz-omega*t+spinB*(t+offset))
+  X0+=nx*sep*im;Z0+=nz*sep*im
+  if(racer){b.x-=nx*sep*inv;b.z-=nz*sep*inv}
+  else if(mobile){b.ox-=nx*sep*inv;b.oz-=nz*sep*inv}
+  const closing=t=>-((vx-ux)*nx+(vz-uz)*nz-spinA*t+spinB*(t+offset))
   const jA=closing(l),jB=closing(r),approach=max(jA,jB)
-  if(approach<.01)return
+  if(approach<.01){
+   if(remain){X0+=motionX*(1-enter);Z0+=motionZ*(1-enter)}
+   return
+  }
   // Resolve both endpoints together. The 2x2 effective mass matrix
   // includes yaw inertia about the two centres of gravity. A negative
   // pressure would imply pulling on an edge, so drop that endpoint.
@@ -512,21 +547,22 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
   const j=jl+jr,t=(l*jl+r*jr)/j,n=me.normal(t)
   const px=tx*t+nx*n,pz=tz*t+nz*n,qx=px+dx,qz=pz+dz
   const arm=-t,arm2=-(t+offset),ht=n,ht2=n+dx*nx+dz*nz
-  const slipNow=(vx-ux)*tx+(vz-uz)*tz+omega*ht-spinB*ht2+j*(arm*ht*ii+arm2*ht2*rot)
+  const slipNow=(vx-ux)*tx+(vz-uz)*tz+spinA*ht-spinB*ht2+j*(arm*ht*ii+arm2*ht2*rot)
   const friction=(mobile?.33:.285)*(rain?.74:1)*j
   const tangentK=im+inv+ht*ht*ii+ht2*ht2*rot
   const jt=clamp(-slipNow/tangentK,-friction,friction)
   const ix=nx*j+tx*jt,iz=nz*j+tz*jt
-  changed=true;vx+=ix*im;vz+=iz*im;omega=clamp(omega+(pz*ix-px*iz)*ii,-7.3,7.3)
-  if(approach>3.5)impactGlide=max(impactGlide,min(.54,.014*approach)*min(1,.09+.32*abs(omega)))
+  changed=true;vx+=ix*im;vz+=iz*im;spinA=clamp(spinA+(pz*ix-px*iz)*ii,-7.3,7.3)
+  if(!bot&&approach>3.5)impactGlide=max(impactGlide,min(.54,.014*approach)*min(1,.09+.32*abs(spinA)))
   if(mobile){
-   b.vx=ux-ix*inv;b.vz=uz-iz*inv
+   const postX=ux-ix*inv,postZ=uz-iz*inv
    b.spin=clamp(b.spin-(qz*ix-qx*iz)*rot,-7.3,7.3)
-   if(b.rival){
-    b.v=clamp(b.vx*S+b.vz*C,0,90)
-    b.vx-=S*b.v;b.vz-=C*b.v
-    b.stun=b.v<1&&approach>8?.45:0
-   }else{b.stun=1.55+min(3,approach*.09);b.v=0}
+   if(racer){
+    b.v=postX*S+postZ*C;b.lat=postX*C-postZ*S
+    if(remain){b.x+=(postX*dt-travelX)*(1-enter);b.z+=(postZ*dt-travelZ)*(1-enter)}
+   }else{
+    b.vx=postX;b.vz=postZ;b.stun=1.55+min(3,approach*.09);b.v=0
+   }
   }
   // Integrate J·v using the mean pre- and post-impulse velocities.
   // Friction at the contact is a separate energy sink from crush work.
@@ -544,19 +580,56 @@ function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
     const X=tx*mid+nx*anchor+dx,Z=tz*mid+nz*anchor+dz
     markTraffic(b,clamp(X*C-Z*S,-bw,bw),clamp(X*S+Z*C,-bd,bd),
      -nx*C+nz*S,-nx*S-nz*C,max(compression,rub),(r-l)*.5)
+    if(racer)rivalHit(b,dv,clamp(X*C-Z*S,-bw,bw),clamp(X*S+Z*C,-bd,bd),work*(1-share)/share)
    }
   }
   const localX=(tx*mid+nx*anchor)*c-(tz*mid+nz*anchor)*s
   const localZ=(tx*mid+nx*anchor)*s+(tz*mid+nz*anchor)*c
-  onImpact(localX,localZ,nx,nz,sqrt(max(0,2*work*im)),work,(r-l)*.5,(ix*c-iz*s)*im,scrape,slipNow)
-  if(remain){x+=vx*remain;z+=vz*remain}
+  const dv=sqrt(max(0,2*work*im))
+  if(bot){
+   const crush=clamp(max((dv-.95)/23,.035*sqrt(scrape*im)),0,1)
+   if(crush>.001){
+    markTraffic(bot,localX,localZ,nx*c-nz*s,nx*s+nz*c,crush,(r-l)*.5)
+    rivalHit(bot,dv,localX,localZ,work)
+    if(dv>4&&typeof ac!=='undefined'&&ac&&!mute){
+     const q=hypot(x-X0,z-Z0)
+     if(q<65&&ac.currentTime>=(race?.soundAfter||0)){
+      if(race)race.soundAfter=ac.currentTime+.095
+      crashSound(min(.62,dv/36)/(1+q*q*.009))
+     }
+    }
+   }
+  }else{
+   x=X0;z=Z0;omega=spinA
+   onImpact(localX,localZ,nx,nz,dv,work,(r-l)*.5,(ix*c-iz*s)*im,scrape,slipNow)
+  }
+  if(remain){X0+=vx*remain;Z0+=vz*remain}
  }
- if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve,dt)
- if(endless)trailContacts(solve)
- else for(let b of cells.get(cellID(floor(x/24),floor(z/24)))||[])solve(b,false)
- if(traffic){for(let b of parkedCars)solve(b,true);for(let b of localTraffic)solve(b,true)}
- if(race)for(let b of race.bots)if(!b.done)solve(b,true)
- if(changed){speed=vx*s+vz*c;lat=vx*c-vz*s}
+ if(bot){
+  if(field.c.park)RacePark.barriers(solve,X0,Z0)
+  else{
+   for(const b of cells.get(cellID(floor(X0/24),floor(Z0/24)))||[])solve(b,false)
+   if(X0>1540&&typeof Lands!=='undefined')Lands.raceBarriers(solve,X0,Z0)
+  }
+  // Every unordered pair gets exactly one equal and opposite impulse.
+  for(let j=index+1;j<field.bots.length;j++){
+   const b=field.bots[j]
+   if(!b.done&&abs(X0-b.x)<9&&abs(Z0-b.z)<9)solve(b,true)
+  }
+  bot.x=X0;bot.z=Z0;bot.spin=spinA
+  if(changed){bot.v=vx*s+vz*c;bot.lat=vx*c-vz*s}
+ }else{
+  if(!endless&&typeof Lands!=="undefined")Lands.barriers(solve,dt)
+  if(endless)trailContacts(solve)
+  else for(let b of cells.get(cellID(floor(X0/24),floor(Z0/24)))||[])solve(b,false)
+  if(traffic){for(let b of parkedCars)solve(b,true);for(let b of localTraffic)solve(b,true)}
+  if(race&&race.bots.length&&!RaceRecovery.protected(race))for(let b of race.bots)if(!b.done)solve(b,true)
+  x=X0;z=Z0;omega=spinA
+  if(changed){speed=vx*s+vz*c;lat=vx*c-vz*s}
+ }
+}
+function contacts(dt,oldX=x,oldZ=z,oldYaw=yaw){
+ solveVehicle(dt,oldX,oldZ,null,null,0)
  if(wreckage.length)advanceWreckage(dt)
  hitTimer=max(0,hitTimer-dt);bump*=Math.exp(-9*dt)
  shockV+=(-shock*193-shockV*21)*dt;shock+=shockV*dt

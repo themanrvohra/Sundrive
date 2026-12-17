@@ -44,11 +44,12 @@ const alloys=[0x9fa6b0,0x242730,0x213650,0xe2e5e8]
 // Shared millimetre sections from tools/forge_wheels.py. Each face stores
 // three vertex indices and a bevel finish. No model parsing during a drive.
 const wheelForgings=[[5,1,[-20,1,53,-4,1,53,2,5,53,2,9,52,-4,17,50,-1,22,48,-20,22,48,-11,2,95,5,2,95,11,6,95,10,12,94,3,23,92,6,29,91,-13,29,91,-3,20,149,13,20,149,18,23,148,17,29,147,8,38,145,10,43,144,-9,43,144,-1,60,220,15,60,220,20,62,219,19,66,218,12,73,216,14,77,215,-5,77,215,-8,90,265,8,90,265,14,93,264,14,99,262,8,108,258,11,114,256,-8,114,256],[1,7,0,1,2,8,1,4,2,10,9,3,3,11,10,2,4,12,11,3,5,13,12,0,0,13,6,0,8,14,7,1,9,15,8,4,10,16,9,3,11,17,10,2,12,18,11,3,12,20,19,0,13,14,20,0,15,21,14,1,16,22,15,4,17,23,16,3,18,24,17,2,19,25,18,3,19,27,26,0,20,21,27,0,21,29,28,1,23,29,22,4,24,30,23,3,25,31,24,2,26,32,25,3,27,33,26,0,27,28,34,0,1,0,4,0,29,31,32,0,1,8,7,1,2,9,8,4,2,3,10,3,3,4,11,2,4,5,12,3,5,6,13,0,0,7,13,0,8,15,14,1,9,16,15,4,10,17,16,3,11,18,17,2,12,19,18,3,12,13,20,0,13,7,14,0,15,22,21,1,16,23,22,4,17,24,23,3,18,25,24,2,19,26,25,3,19,20,27,0,20,14,21,0,21,22,29,1,23,30,29,4,24,31,30,3,25,32,31,2,26,33,32,3,27,34,33,0,27,21,28,0,0,6,4,0,6,5,4,0,4,3,1,0,3,2,1,0,34,28,32,0,28,29,32,0,29,30,31,0,32,33,34,0]],[9,0,[-20,-13,51,-4,-13,51,2,-9,52,1,-3,53,-6,7,52,-3,13,51,-22,13,51,-12,-17,92,4,-17,92,9,-10,93,8,1,94,-1,19,92,1,29,89,-18,29,89,-3,-2,156,13,-2,156,18,8,156,15,24,154,5,49,148,6,63,143,-13,63,143,0,42,228,16,42,228,21,52,226,18,68,222,8,94,212,9,108,205,-10,108,205,-6,73,270,10,73,270,15,82,268,14,97,263,7,121,253,9,135,246,-10,135,246],[1,7,0,1,2,8,1,4,3,9,2,3,4,10,3,1,5,11,4,2,5,13,12,0,6,7,13,0,8,14,7,1,9,15,8,4,10,16,9,3,11,17,10,1,12,18,11,2,12,20,19,0,13,14,20,0,15,21,14,1,16,22,15,4,17,23,16,3,18,24,17,1,19,25,18,2,19,27,26,0,20,21,27,0,21,29,28,1,23,29,22,4,24,30,23,3,25,31,24,1,26,32,25,2,27,33,26,0,27,28,34,0,1,0,4,0,32,33,34,0,1,8,7,1,2,9,8,4,3,10,9,3,4,11,10,1,5,12,11,2,5,6,13,0,6,0,7,0,8,15,14,1,9,16,15,4,10,17,16,3,11,18,17,1,12,19,18,2,12,13,20,0,13,7,14,0,15,22,21,1,16,23,22,4,17,24,23,3,18,25,24,1,19,26,25,2,19,20,27,0,20,14,21,0,21,22,29,1,23,30,29,4,24,31,30,3,25,32,31,1,26,33,32,2,27,34,33,0,27,21,28,0,0,6,4,0,6,5,4,0,4,3,1,0,3,2,1,0,34,28,32,0,28,29,30,0,32,28,31,0,30,31,28,0]]]
-function wheel(x,z,s,r=.363){
+function wheel(x,z,s,r=.363,rival=null){
+ const rig=rival||edition,vehicleBase=rival?.base??buildID,rimChoice=rival?0:alloy,ceramicFinish=rival?-1:ceramicPaint
  let y=r,M=plastic|4194304,k=r/.363
  function pt(q,u,v){return [x+u*s,y+k*v*sin(q),z+k*v*cos(q)]}
  let rings=[[-.27,.28],[-.259,.344],[-.233,.362],[-.16,.363],[-.095,.363],[-.031,.36],[-.004,.347],[.009,.326],[.01,.302],[.008,.292],[.015,.289],[.011,.274],[-.015,.267],[-.066,.265],[-.084,.003]]
- let colors=[0x151519,0x202126,0x191920,0x242429,0x1f1f25,0x222329,0x15151b,0x101016,0x26252c,0x434347,alloys[alloy],0x3a373e,0x14131b,0x0c0c10]
+ let colors=[0x151519,0x202126,0x191920,0x242429,0x1f1f25,0x222329,0x15151b,0x101016,0x26252c,0x434347,alloys[rimChoice],0x3a373e,0x14131b,0x0c0c10]
  for(let i=0;i<48;i++){
   let a=i*tau/48,b=(i+1)*tau/48
   for(let j=1;j<rings.length;j++){
@@ -65,12 +66,12 @@ function wheel(x,z,s,r=.363){
   }
  }
  // Period steel dishes and utility wheels have deeper tire shoulders.
- const key=edition?.id,steel=['bus','defender','volvo','sprinter','gullwing','cinque','ke80','ae86','riviera','duster','beetle','stepside','stella','tanga','ducato'].includes(key)
+ const key=rig?.id,steel=['bus','defender','volvo','sprinter','gullwing','cinque','ke80','ae86','riviera','duster','beetle','stepside','stella','tanga','ducato'].includes(key)
  const truck=['cyber','raptor','defender','bronco','hilux','fortuner','ranger','ext','f150','silverado','baja'].includes(key)
  const aero=key==='cyber'||key==='model3'||key==='modelx'
  if(truck||steel||aero){
   const edge=truck?.209:.235,depth=truck?.311:.295
-  const rimColor=alloy?alloys[alloy]:key==='defender'?0xd7ccb3:key==='bus'?0xe9ded2:truck?0x383941:0xa8abb6
+  const rimColor=rimChoice?alloys[rimChoice]:key==='defender'?0xd7ccb3:key==='bus'?0xe9ded2:truck?0x383941:0xa8abb6
   const segments=60
   for(let j=0;j<segments;j++){
    const a=j*tau/segments,b=(j+1)*tau/segments
@@ -111,27 +112,27 @@ function wheel(x,z,s,r=.363){
   }
   if(steel||aero){
    const h=key==='bus'||key==='gullwing'||key==='beetle'||key==='stepside'||key==='stella'||key==='tanga'?.074:.044
-   crestFace(edition.make,[x+h*s,y,z],.081*k,0,M,s)
+   crestFace(rig.make,[x+h*s,y,z],.081*k,0,M,s)
    return
   }
  }
 
  // Separate stationary caliper behind the machined spokes.
  const clampMat=M|1048576
- const ceramic=edition&&ceramicPaint>=0?ceramicPaint:edition&&vintageIDs.has(edition.id)?0x676970:buildID===3||buildID===12?0xe9b73d:0xba2c24
+ const ceramic=rig&&ceramicFinish>=0?ceramicFinish:rig&&vintageIDs.has(rig.id)?0x676970:vehicleBase===3||vehicleBase===12?0xe9b73d:0xba2c24
  for(let j=0;j<10;j++){
   let a=2.73+.085*j,b=a+.085
   quad(pt(a,-.043,.155),pt(b,-.043,.155),pt(b,-.043,.232),pt(a,-.043,.232),shadeColor(ceramic,.83+.19*sin(a*3)),clampMat)
   quad(pt(a,-.043,.232),pt(b,-.043,.232),pt(b,-.093,.232),pt(a,-.093,.232),shadeColor(ceramic,.51),clampMat)
  }
  for(let a of [2.87,3.42])oval(...pt(a,-.042,.195),.003,.01,.01,0x2b2b2e,7,4,clampMat)
- const vintage=edition&&vintageIDs.has(edition.id)
- const [n,split,v,faces]=wheelForgings[models[buildID].ev||vintage||edition&&['Audi','Mercedes-Benz','Ford','Nissan'].includes(edition.make)?1:0]
- const count=edition?({bus:5,kenmeri:8,integra:10,volvo:8,quattro:12,gullwing:10,defender:6,raptor:6,rx7:6,zproto:5,gtr:6,sclass:12,sls:7,cyber:7,a8:10,micra:6,nsx:5,
+ const vintage=rig&&vintageIDs.has(rig.id)
+ const [n,split,v,faces]=wheelForgings[models[vehicleBase].ev||vintage||rig&&['Audi','Mercedes-Benz','Ford','Nissan'].includes(rig.make)?1:0]
+ const count=rig?({bus:5,kenmeri:8,integra:10,volvo:8,quattro:12,gullwing:10,defender:6,raptor:6,rx7:6,zproto:5,gtr:6,sclass:12,sls:7,cyber:7,a8:10,micra:6,nsx:5,
   miura:8,fastback:5,q7:7,escalade:12,ext:6,continental:10,roadster:6,'quattro-s1':12,countach:5,cayman:10,cts:7,c6:5,q3:5,rs5:6,veyron:9,r8lms:10,procar:8,m8:6,mirage:7,ranger:6,ek9:7,focus:5,
   enzo:5,gto250:13,laferrari:5,fusion:7,mazda6:7,'300zx':5,slr:9,r32:5,'240z':8,stagea:5,mazda3:9,
-  chevelle:5,bravo:8,lp500:5,murano:6,f150:6,i30:7,silverado:6,charger:5,baja:8}[edition.id]||n):n
- const finishes=[.16,.35,.62,.93,1.23].map(g=>shadeColor(alloys[alloy],g))
+  chevelle:5,bravo:8,lp500:5,murano:6,f150:6,i30:7,silverado:6,charger:5,baja:8}[rig.id]||n):n
+ const finishes=[.16,.35,.62,.93,1.23].map(g=>shadeColor(alloys[rimChoice],g))
  for(let j=0;j<count;j++){
   let a=tau*j/count+.24,A=cos(a),B=sin(a)
   for(let sign of split?[-1,1]:[1]){
@@ -151,7 +152,7 @@ function wheel(x,z,s,r=.363){
   quad(pt(a,.006,.073),pt(b,.006,.073),pt(b,.025,.047),pt(a,.025,.047),dark(silver,.46+.23*sin(a)),M)
   tri(pt(a,.026,.047),pt(b,.026,.047),pt(a,.03,0),0x14161e,M)
  }
- if(edition)crestFace(edition.make,[x+.031*s,y,z],.064*k,0,M,s)
+ if(rig)crestFace(rig.make,[x+.031*s,y,z],.064*k,0,M,s)
  for(let j=0;j<5;j++){let a=tau*j/5;oval(...pt(a,.017,.057),.008,.008,.008,silver,5,2,M)}
 }
 function faceDetail(x,y,z,skin,hair,style=0,M=0,n=9){

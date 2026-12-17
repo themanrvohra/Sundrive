@@ -1,8 +1,17 @@
-# SunDrive 31 • Aurelia
+# SunDrive 32 • Coast Cup
 
 Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
-## What to try in V31
+## What to try in V32
+
+- **Race right away.** Start a Career and open the phone with **P → Cup**. The Coast Cup starts at level 1. Race, weave through precision gates, bank time and chain drifts. Stars unlock three prize cars.
+- **Build two businesses.** In **P → Career**, hire taxi drivers at level 5 and pilots after flight training at level 20. Name the companies, choose routes, train staff and compare net fares. See the [career guide](docs/Islands.md).
+- **Take a road trip.** **P → World → Scenic passport** has 24 stops. Slow down at each destination to collect stamps. Six on one island earn a garage and twelve earn a hangar.
+- **Choose your opponents.** In **Pause → Explore**, select Easy, Novice, Average, Hard or Very Hard. The game matches full garage cars to your performance before the lights go out. Aurelia now has both races and solo trials.
+- **Check condition.** Compare handling, reliability and durability in Fleet. Hard driving and impacts shorten the service interval. Install cooling, visit a workshop or use a roadside fix.
+- **Try Auto · 30 FPS** in Graphics for a higher detail target. Aircraft shadows follow the airframe and sunlight. The Audi Nuvolari's wheels now turn about the measured hubs.
+
+## Exploring the islands
 
 - **Fly by tilting your phone.** In Free Flight tap **Tilt** on a secure site. Grant motion access and hold still until the button turns green. Pull the top edge toward you to climb and lower one edge to bank. **Center** resets your grip. Leave AP off to fly manually. See [sensitivity and controls](docs/Tilt.md).
 - **Land on Aurelia.** Choose **Explore Aurelia** after parking or open **Pause → Explore** while driving on that island. The [island guide](docs/Aurelia.md) covers all 17 stops. Start with Osprey Bridge, Veil Falls and Starwatch Observatory on the [highland roads](docs/Highlands.md).
@@ -19,7 +28,7 @@ Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** betwee
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V31** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V32** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
@@ -126,13 +135,17 @@ Under World, toggle Traffic and Walkers independently.
 
 ## Racing
 
-Press J or open Explore. Choose Race, Time trial, Drift or Speed trap. Pick Bay Bridge Sprint, Downtown Circuit, Oakwood Loop or North Freeway. After the countdown, follow the gold markers in order and cross the checkered finish line. Race adds three opponents. The other challenges run solo. Scores are stored locally. Your traffic setting returns after the race. Use J and Leave race to quit early. Resetting, changing cars or traveling to a new location also ends the race.
+Open **Explore** with **J**. Pacifica has eight street events, three raceway layouts and a choice of 4, 12 or 24 cars at the raceway. Choose a 4-car event or solo time trial on either course at Aurelia Motor Park. Street time trials, drift and speed traps are solo. Choose **Leave race** to quit. The game restores your traffic setting afterward.
+
+Pass the gates in order. If you miss one or stray well outside the course, you return automatically near your last valid position. **R** or **Back on track** can request an earlier return. Your clock keeps running. Damage, tire wear and earned checkpoints carry through the return. A brief collision shield lets you pull away.
+
+Rivals share the four-tire physics solver and have separate steering, suspension, impacts and damage. Heavy crashes can retire a vehicle. A critical hit can lead to a fire and, in extreme cases, an explosion. Each grid selects up to four distinct full garage models from 100 compatible cars, reusing geometry across paint schemes without reducing distant race cars to street-traffic models. Difficulty affects launch reaction, speed, braking, corner choices and following distance. The class and any speed limit for unusually slow vehicles are set before the start.
 
 Traffic tire rotation follows distance traveled. The steering model accounts for different turning radii at each front wheel, using the curvature of the car's path.
 
 ### Auto graphics
 
-Auto is the new WebGL default. It aims for 60 FPS using observed frame intervals and GPU timings when available. The five steps in the FPS display run from Light (1) through Efficient, Balanced, High and Ultra (5). The controller cuts scenery and reflection work before scaling below the base resolution. Resolution is capped by total pixels and your scale slider. Manual presets are saved separately from older graphics preferences. Choose Auto again to restart the measurement. The edge filter runs on the 3D scene before the dashboard overlay.
+Auto · 60 FPS is the WebGL default. Auto · 30 FPS allows roughly 33 ms per frame, starts at higher detail and can raise detail to Extra High when the device has headroom. Both options use observed frame intervals and GPU timings when available. These are adaptive targets. Frame rates can go above or below them. The five steps in the FPS display run from Light (1) through Efficient, Balanced, High and Ultra (5). The controller cuts scenery and reflection work before scaling below the base resolution. Resolution is capped by total pixels and your scale slider. Manual presets are saved separately from older graphics preferences. Choose Auto again to restart the measurement. The edge filter runs on the 3D scene before the dashboard overlay.
 
 Run `node tests/auto.js` for controller timing traces and `python3 tests/edges.py` on Linux with Mesa to verify the edge filter.
 

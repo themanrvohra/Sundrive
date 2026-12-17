@@ -38,6 +38,7 @@ void rigAirframe(inout vec3 p,inout vec3 n){
  p.x=-p.x;n.x=-n.x;
  float side=p.x<0.?-1.:1.;
  if(role==1){
+  if(hinge.w==5.&&p.z>.22*len)p.y-=.237*landing.x*clamp(2.-p.y,0.,1.);
   if(p.z>.22*len){
    mat2 steer=airTurn(fold.zw);
    vec2 origin=vec2(0.,landing.w);
@@ -84,11 +85,83 @@ void rigAirframe(inout vec3 p,inout vec3 n){
  n.xy=roll*n.xy;n.yz=pitch*n.yz;n.xz=yaw*n.xz;
  p+=anchor.xyz;
 }
+// Race entrants share immutable indexed garage meshes. Position, four wheel
+// speeds, steering, suspension, paint, lamps and impact fields are per car.
+uniform vec4 rivalRig[16];
+void rigRival(){
+ vec4 origin=rivalRig[0],road=rivalRig[1],axle=rivalRig[2],motion=rivalRig[3],coat=rivalRig[7];
+ mat2 yaw=airTurn(vec2(road.x,origin.w));
+ if((mat&4194304)!=0){
+  int i=(P.z>0.?0:2)+(P.x>0.?1:0);
+  vec2 hub=vec2(sign(P.x)*axle.z,sign(P.z)*axle.y);
+  if((mat&1048576)==0){
+   vec2 center=vec2(axle.w,hub.y);
+   P.yz=center+airTurn(vec2(rivalRig[5][i],-rivalRig[4][i]))*(P.yz-center);
+  }
+  P.y+=rivalRig[6][i];
+  if(hub.y>0.){
+   float steer=road.w/max(.15,axle.x-hub.x/(2.*axle.y)*road.w);
+   P.xz=hub+airTurn(normalize(vec2(1.,steer)))*(P.xz-hub);
+  }
+ }else{
+  if(rivalRig[9].x>0.){
+   // Same bounded deformation as crush() in software. Move the dents,
+   // glass and trim in the body frame before applying suspension.
+   vec3 delta=vec3(0.);
+   float sum=0.;
+   for(int j=8;j<16;j+=2){
+    vec4 hit=rivalRig[j];
+    float power=rivalRig[j+1].x;
+    if(power<=0.)break;
+    vec2 offset=P.xz-hit.xy;
+    float deep=dot(offset,hit.zw)/(.63+.48*power);
+    float tangent=dot(offset,vec2(hit.w,-hit.z));
+    float edge=max(0.,abs(tangent)-rivalRig[j+1].y)/(.42+.68*power);
+    float y=(P.y-.54)*1.04;
+    float weight=max(0.,1.-deep*deep-edge*edge-y*y);
+    float depth=weight*weight*power*(abs(hit.w)<.65?.18:.45);
+    float k=deep-.323,ridge=hit.w<-.6?max(0.,1.-9.*k*k):0.;
+    float bend=(.34+.29*power*ridge*ridge)*clamp((P.y-.26)*1.55,0.,1.)-.057;
+    delta+=vec3(hit.z,bend,hit.w)*depth;
+    sum+=depth;
+   }
+   P+=delta*inversesqrt(1.+sum*sum*1.73*1.73);
+   if(sum>0.)P.y=max(.035,P.y);
+  }
+  mat2 roll=airTurn(normalize(vec2(1.,-motion.x)));
+  mat2 pitch=airTurn(normalize(vec2(1.,motion.y)));
+  P.y-=.39;
+  P.xy=roll*P.xy;P.yz=pitch*P.yz;
+  P.y+=.39+motion.z;
+  if((mat&4096)!=0){
+   T.xy=roll*T.xy;T.yz=pitch*T.yz;T.xz=yaw*T.xz;
+   if(mat==4096){
+    int rgb=int(coat.x);
+    C=vec3(rgb>>16,(rgb>>8)&255,rgb&255)/255.;
+   }
+   mat|=512;
+  }
+  if((mat&32768)!=0){
+   int id=mat&255;
+   if(coat.y<0.)C=C*.061+vec3(23.,24.,27.)/255.;
+   else if(id==1)C=coat.y>0.?vec3(1.,.116,.073):C*(coat.z>0.?1.:.81);
+   else if(id==2&&coat.y>0.)C=vec3(1.,.39,.225);
+   else if(id==6&&coat.z>0.)C=vec3(.955,.978,1.);
+   else if(id==10&&coat.y>0.)C=vec3(1.,.174,.094);
+   mat=65536;
+  }
+ }
+ C*=1.-.86*coat.w;
+ P.y+=dot(P.xz,road.yz);
+ P.xz=yaw*P.xz;
+ P+=origin.xyz;
+}
 void main(){
  mat=int(code);C=color/255.;P=position;T=attr;windowStamp=int(attr.z);
  if(mode==2){gl_Position=vec4(position.xy,1.,1.);return;}
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
  if(mode==5||mode==6)rigAirframe(P,T);
+ if(mode==7)rigRival();
  vec3 localPosition=P;
  if(mode==1&&rigidShell.z>.5){
   // Orthogonal chassis rotation about the roll centre. Vertical
@@ -161,6 +234,9 @@ uniform highp usampler2DArray alpine;
 uniform sampler2D boxes,env,livery;
 uniform vec4 enamelBase;
 uniform highp sampler2D street,ocean,beams;
+uniform highp sampler2D castMap;
+uniform int castCount;
+uniform vec4 castBox[13];
 uniform int seaPhase,mirrorOn,pavingID,flying;
 uniform vec2 bank;
 uniform ivec3 roadMaps;
@@ -1207,8 +1283,8 @@ vec3 renderSurface(float sunlit){
   float delta=abs(P.y-bodyFrame.y-dot(off,groundSlope));
   bool sameRoad=layer==axleLight.w;
   vec2 tire=vec2(side-axleLight.x,abs(along)-axleLight.y);
-  if(sameRoad&&delta<.85)c*=1.-.71*sat(1.-dot(tire,tire)*7.);
-  if(lampsOn==1&&along>1.65&&along<63.&&delta<1.1+along*.041&&(sameRoad||delta<.48)){
+  if(flying==0&&sameRoad&&delta<.85)c*=1.-.71*sat(1.-dot(tire,tire)*7.);
+  if(flying==0&&lampsOn==1&&along>1.65&&along<63.&&delta<1.1+along*.041&&(sameRoad||delta<.48)){
    float t=along-1.65;
    vec2 r=vec2(side-axleLight.z-.036*t,side+axleLight.z+.036*t);
    vec2 u=r/(.52+.122*t),v=r/(1.18+.29*t);
@@ -1218,14 +1294,14 @@ vec3 renderSurface(float sunlit){
    float gain=smoothstep(.0,2.65,t)*(1.-smoothstep(31.,61.,t))/(1.+.0021*t*t);
    c+=vec3(.79,.819,.85)*gain*(lobes.x+lobes.y)*(climate>3||tunnel?.89:.39);
   }
-  if(max(abs(off.x),abs(off.y))<63.8){
+  if(flying==0&&max(abs(off.x),abs(off.y))<63.8){
    vec4 light=textureLod(beams,vec2(off.x/128.+.5,(off.y/128.+.5+layer)*.5),0.);
    c=c*(1.-light.a)+light.rgb;
   }
 
  }
  // Spill the two low beams onto nearby walls, signs and shop fronts.
- if(lampsOn==1&&mode!=1&&capturing==0&&(mat&768)==0){
+ if(flying==0&&lampsOn==1&&mode!=1&&capturing==0&&(mat&768)==0){
   vec2 q=P.xz-car.xz;
   float l=dot(q,heading),y=P.y-bodyFrame.y-dot(q,groundSlope);
   if(l>1.9&&l<48.&&y>-.42&&y<3.5){
@@ -1236,6 +1312,21 @@ vec3 renderSurface(float sunlit){
    gain*=1.-(dot(q,vec2(heading.y,-heading.x))<0.?contactAxis.z:contactAxis.w);
    c+=vec3(.66,.71,.78)*gain*(climate>=5||tunnel?.88:.27);
   }
+ }
+ // Receive aircraft shadows on the actual landing surface. Vertices
+ // above the apron, emissive lights and the aircraft itself stay clear.
+ if(castCount>0&&abs(P.y-34.86)<.14){
+  float shade=0.;
+  for(int i=0;i<castCount;i++){
+   vec4 box=castBox[i];
+   vec2 uv=(P.xz-box.xy)*box.z+.5;
+   if(box.w<=0.||any(lessThanEqual(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))continue;
+   float side=i==0?512.:128.;
+   vec2 origin=i==0?vec2(0.):vec2(float((i-1)%4)*128.,512.+float((i-1)/4)*128.);
+   vec2 st=(origin+clamp(uv*side,.5,side-.5))/vec2(512.,896.);
+   shade=max(shade,textureLod(castMap,st,0.).r*box.w);
+  }
+  c*=1.-vec3(1.,.93,.82)*shade;
  }
  // Long clear sightlines across the eastern lakes. The city retains
  // its shorter blend, which conceals the edge of streamed blocks.
@@ -1253,6 +1344,12 @@ vec3 renderSurface(float sunlit){
  return mix(c,wet==1?vec3(.605,.69,.771):vec3(1.,.737,.574),fog);
 }
 void main(){
+ if(mode==8){
+  // Depth-tested race smoke and flame slices, sorted back to front.
+  vec4 puff=texture(maps,vec3(T.xy,float(mat)));
+  frag=vec4(C*puff.rgb,T.z*puff.a);
+  return;
+ }
  if(lightPass==1){
   if((mat&8192)!=0||(mat&2048)!=0)discard;
   if((mat&1024)!=0&&texture(maps,vec3(T.xy,float(mat&255))).a<.31)discard;
@@ -1448,7 +1545,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose'.split(' ')
+ const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose rivalRig castMap castBox castCount'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -1721,6 +1818,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    const shadowEnd=x>1540&&!endless?E.size():glassEnd
    drawPrefix(a,b,sx,sz,0,-extent)
    drawMoving(staticEnd,shadowEnd)
+   drawRivals(false,a,0,b,0,0,0,0,extent)
    if(typeof Dispatch!=='undefined'&&Dispatch.state.car>=16)continue
    drawCar()
   }
@@ -1751,6 +1849,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform3f(u.rigidShell,0,0,0)
  }
  let uploaded=false,carCount=-1,cachedShell=null,bayView=false
+ function drawRivals(glass,X,Y,Z,A,B,C,D,extent){
+  if(typeof RivalModels!=='undefined'&&RivalModels.submit(gl,u,glass,X,Y,Z,A,B,C,D,extent))bind(dyn)
+ }
  function drawMoving(start,end,mode=0){
   if(end<=start)return
   bind(moving)
@@ -1768,6 +1869,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.drawArrays(gl.TRIANGLES,3*(start-staticEnd),3*(end-start))
   bind(dyn)
  }
+ const castMap=textureUnit(15,gl.TEXTURE_2D,u.castMap)
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,512,896)
+ for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR)
  const hangarBuffers=new WeakMap()
  const whiteSkin=textureUnit(14,gl.TEXTURE_2D,u.livery)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))
@@ -2002,6 +2106,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   streamPrefix()
   const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
   gl.uniform1i(u.flying,+flying)
+  if(typeof AirModels!=='undefined'&&AirModels.shade)AirModels.shade.upload(gl,u,castMap)
   if(flying){
    const plane=Dispatch.plane,bank=[0,2,3,4,5].includes(plane.camera)?plane.roll:0
    gl.uniform2f(u.bank,sin(bank),cos(bank))
@@ -2150,6 +2255,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    drawPrefix(X,Z,A,B,w*.65/f+.42,225)
    let end=min(glassEnd,staticEnd+76000)
    drawMoving(staticEnd,end)
+   drawRivals(false,X,2*plane-Y,Z,A,B,-C,D)
    scenery(X,Z,A,B,true)
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,roadMirror)
    gl.uniform1i(u.capturing,0)
@@ -2176,6 +2282,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    drawMoving(Lands.localFirst,E.size(),4)
   }else drawMoving(staticEnd,E.size())
   drawAirframes()
+  if(!flying)drawRivals(false,X,Y,Z,A,B,C,D)
   if(mode===2)batch(...carRanges[vehicle],1)
   else if(mode!==1)drawCar()
   bind(back);gl.uniform1i(u.mode,2);gl.drawArrays(gl.TRIANGLES,0,3)
@@ -2183,6 +2290,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   glazing=2;gl.uniform1i(u.glassPass,1)
   drawAirframes(true)
+  if(!flying)drawRivals(true,X,Y,Z,A,B,C,D)
   if(staticEnd>dynamicStart&&glassEnd>=staticEnd&&glassCount){
    bind(streamGlass);gl.uniform1i(u.mode,0)
    gl.drawArrays(gl.TRIANGLES,0,3*glassCount);bind(dyn)
@@ -2194,6 +2302,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
     if(glassShellSize){bind(shellGlass);gl.uniform1i(u.mode,1);rigidDraw(glassShellSize);bind(dyn)}
     batch(edition.shellEnd,range[1],1)
    }else batch(range[0],range[1],1)
+  }
+  if(!flying&&typeof race!=='undefined'&&race?.bots?.length&&!race.waiting&&typeof RivalFX!=='undefined'&&RivalFX.vertices){
+   bind(dyn);RivalFX.composite(gl,u)
   }
   gl.disable(gl.BLEND)
   if(smoothEdges)resolveEdges()

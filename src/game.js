@@ -42,22 +42,28 @@ let gpuFrameMs=0
 // Use complete frame windows, with slower recovery than backoff. A missed
 // frame on a 60 Hz display can cost 33 ms even with 18 ms of GPU work.
 function tuneWindow(state,ms,gpu){
- const slow=ms>19.6||gpu>17.3,headroom=ms<17.8&&(gpu?gpu<12.5:ms<15.6)
+ const thirty=state.fps===30
+ // Two refreshes at 60 Hz are on target for Auto 30. Without a GPU
+ // timer that cadence alone doesn't prove there is room for more work.
+ const slow=thirty?ms>35.6||gpu>33.5:ms>19.6||gpu>17.3
+ const headroom=thirty?ms<34.3&&(gpu?gpu<24.5:ms<29):ms<17.8&&(gpu?gpu<12.5:ms<15.6)
  state.good=headroom?state.good+1:0
  if(slow){
-  if(state.tier>0)state.tier=Math.max(0,state.tier-(ms>36?2:1))
+  if(state.extra)state.extra=false
+  else if(state.tier>0)state.tier=Math.max(0,state.tier-(ms>(thirty?58:36)?2:1))
   else state.scale=Math.max(.90,state.scale-.05)
   state.cool=5
  }else if(state.cool>0)state.cool--
  else if(state.good>=4){
   if(state.scale<1)state.scale=Math.min(1,state.scale+.05)
+  else if(thirty&&state.tier===4)state.extra=true
   else state.tier=Math.min(4,state.tier+1)
   state.good=0
  }
 }
 let automatic=false,tune={tier:2,scale:1,good:0,cool:0},warmup=3
-let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0
-const presetName={safeMode:'Safe',lite:'Low',lo:'Performance',regular:'Balanced',hi:'High',ultra:'Ultra High',super:'Extra High',cinema:'Cinematic',userQuality:'Custom',balanced:'Auto'}
+let hardware=null,low=false,ultra=false,balanced=false,autoRatio=1,budgetTime=0,budgetFrames=0,budgetPeak=0
+const presetName={safeMode:'Safe',lite:'Low',lo:'Performance',regular:'Balanced',hi:'High',ultra:'Ultra High',super:'Extra High',cinema:'Cinematic',userQuality:'Custom',balanced:'Auto · 60 FPS',auto30:'Auto · 30 FPS'}
 let preset='regular',customDetail='hi'
 await loadStage('PREPARING DISPLAY',86)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
@@ -107,7 +113,7 @@ function resize(){
  // supersampling and device pixel ratio before the first frame.
  const cap=automatic&&hardware?(tune.tier===4?3600000:2800000):hardware?(low?1550000:balanced?2073600:superUltra?5300000:ultra?3600000:2560000)
                    :(low?410000:balanced?500000:superUltra?860000:ultra?720000:610000)
- const density=automatic&&hardware?1.6:hardware?(low?1.34:balanced?1.6:superUltra?2.5:2):1.25
+ const density=automatic&&hardware?(tune.fps===30&&tune.tier>=3?2:1.6):hardware?(low?1.34:balanced?1.6:superUltra?2.5:2):1.25
  const densityGoal=hardware&&!automatic?(devicePixelRatio||1):min(max(1,min(devicePixelRatio||1,density)),sqrt(cap/(innerWidth*innerHeight)))
  const factor=preset==='cinema'?1.25:preset==='lite'?.85:preset==='safeMode'?.6:1
  const requested=densityGoal*renderScale*factor*(automatic?autoRatio:1)
@@ -124,16 +130,17 @@ function resize(){
 addEventListener('resize',resize)
 function applyTune(){
  low=tune.tier===0;balanced=tune.tier===1||tune.tier===2
- ultra=tune.tier===4;superUltra=false;autoRatio=tune.scale
- $('renderLabel').textContent='WebGL 2 • Auto · '+['Light','Efficient','Balanced','High','Ultra'][tune.tier]+' · '+round(autoRatio*renderScale*100)+'% scale'
+ ultra=tune.tier===4;superUltra=tune.extra;autoRatio=tune.scale
+ const detail=tune.extra?'Extra High':['Light','Efficient','Balanced','High','Ultra'][tune.tier]
+ $('renderLabel').textContent='WebGL 2 · '+presetName[preset]+' · '+detail+' · '+round(autoRatio*renderScale*100)+'% scale'
  resize()
 }
 function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true,id=null){
  const level=id||(adaptive?'balanced':supreme?'super':reduced?'lo':maxed?'ultra':'hi')
  preset=level
  const detail=level==='userQuality'?customDetail:level
- automatic=!!hardware&&level==='balanced'
- warmup=3;gpuFrameMs=0;autoRatio=1;budgetFrames=budgetTime=0
+ automatic=!!hardware&&(level==='balanced'||level==='auto30')
+ warmup=3;gpuFrameMs=0;autoRatio=1;budgetFrames=budgetTime=budgetPeak=0
  balanced=detail==='regular'||detail==='balanced'
  low=['safeMode','lite','lo'].includes(detail)
  superUltra=detail==='super'||detail==='cinema'
@@ -148,7 +155,8 @@ function quality(reduced,maxed=false,supreme=false,adaptive=false,save=true,id=n
   'Software rendering · '+presetName[level]+' · Limited resolution. Restart with GPU for full detail.'
  $('retryGPU').hidden=!!hardware
  if(automatic){
-  tune={tier:matchMedia('(pointer:coarse)').matches?1:2,scale:1,good:0,cool:0}
+  const fps=level==='auto30'?30:60
+  tune={fps,tier:fps===30?3:matchMedia('(pointer:coarse)').matches?1:2,extra:false,scale:1,good:0,cool:0}
   applyTune()
  }else resize()
 }
@@ -186,7 +194,11 @@ const headlight=()=>!runningGear.flip&&(runningGear.lamps&3)!==3&&(lightMode===1
 const selectTab=choice('tabs',0,i=>{
  if(stage===3&&i!==3)stopDemo()
  stage=i
- if(i===2&&typeof Peninsula!=='undefined')Peninsula.label()
+ if(i===2){
+  Peninsula.label()
+  const group=RivalModels.match()
+  $('carClass').textContent=group.label+' class · Rivals matched to your current car'
+ }
  if(i===2&&typeof Aurelia!=='undefined')Aurelia.explore()
  document.body.classList.toggle('showroom',i===0)
  if(i===1)showCondition()
@@ -486,10 +498,14 @@ function closeRace(finished=false){
  if(!race)return
  let r=race
  race=null;traffic=r.traffic
+ clearTimeout(r.loadTimer)
+ if(r.bots.length)RivalModels.release(r)
+ $('reset').textContent='Repair & reset';$('hint').hidden=false
  $('traffic').disabled=false;$('raceTraffic').hidden=true;dirty=true;$('quitRace').hidden=true
  $('traffic').setAttribute('aria-pressed',traffic);clearSpawn()
  if(finished){
   Dispatch.raceFinish(r)
+  if(r.cup)return
   if(r.c.park)return RacePark.results(r)
   if(r.c.meridian)return Peninsula.results(r)
   let record=false
@@ -508,11 +524,19 @@ function beginRace(c){
  closeRace();clearNav()
  let r=raceGrid(c,challenge)
  reset(...racePoint(r,0,challenge?2.55:c===courses[0]?0:-2.55))
- race=r;r.traffic=traffic;traffic=false;localTraffic=[];noticeEnd=0
- $('quitRace').hidden=false;$('traffic').disabled=true
- $('traffic').setAttribute('aria-pressed','false')
- $('raceTraffic').hidden=false
+ return stageRace(r)
 }
+const selectRaceSkill=choice('raceSkill',2,i=>{
+ raceDifficulty=i
+ $('skillHint').textContent=[
+  'Gentle starts and early braking. Plenty of space to pass.',
+  'Slower turns and longer gaps between cars.',
+  'Balanced pace on straights and through corners.',
+  'Fast launches and later braking into turns.',
+  'Quick reactions, close racing and full throttle on straights.'
+ ][i]
+ if(Dispatch.state)Peninsula.label()
+},true)
 $('quitRace').onclick=()=>{closeRace();pause(false)}
 choice('challenge',0,i=>{
  challenge=i
@@ -533,6 +557,20 @@ function eventDisplay(){
   let result=r.mode===0?'P'+r.place+'/4  ·  '+elapsed:r.mode===1?elapsed+(r.split?'  ·  +'+r.split.toFixed(2)+' s':''):r.mode===2?scoreText(r.points,2)+'  ×'+(1+r.chain*.5).toFixed(1):'Peak  '+scoreText(r.peak,3)
   info=result+'   ·   '+(r.gate+1)+'/'+r.gates.length+'   '+dir+' '+round(d)+' m'
  }else if(clock<noticeEnd){title=notice;info='Free drive'}
+ if(race){
+  const difficulty=skillNames[race.difficulty],recovering=RaceRecovery.message(race)
+  if(race.waiting){
+   title='Loading race cars'
+   info=difficulty+'  ·  '+(race.bots.length+1)+' cars'
+  }else if(recovering){
+   title=recovering
+   info='Progress saved  ·  '+formatRace(max(0,race.time))
+  }else if(race.bots.length&&race.time<0)info=difficulty+' · '+(race.match?.label||'Open')+' · '+(race.bots.length+1)+' cars'
+  else if(race.cup)[title,info]=CoastCup.hud(race,title,info)
+  else if(race.bots.length&&race.outUntil>clock){
+   title=race.outNote
+  }
+ }
  el.hidden=!title
  $('eventTitle').textContent=title;$('eventInfo').textContent=info
 }
@@ -542,7 +580,7 @@ function raceMap(){
  m.beginPath()
  for(let p of r.path)m.lineTo(p.x,p.z)
  m.lineTo(...r.c.points.at(-1));m.stroke()
- for(let b of r.bots)if(!b.done){m.fillStyle='#e94e55';m.beginPath();m.arc(b.x,b.z,6,0,tau);m.fill()}
+ for(let b of r.bots)if(!b.done){m.fillStyle=b.retired?'#9b9ca4':'#e94e55';m.beginPath();m.arc(b.x,b.z,6,0,tau);m.fill()}
  let [a,b]=racePoint(r,r.gates[r.gate]);m.fillStyle='#fff5ba';m.beginPath();m.arc(a,b,9,0,tau);m.fill();m.restore()
 }
 
@@ -760,6 +798,17 @@ function noiseHit(freq,duration,vol,attack=.017,channel='motor'){
  g.gain.exponentialRampToValueAtTime(.0001,now+duration)
  n.connect(r);r.connect(g);g.connect(mixNodes[channel]);n.start(now);n.stop(now+duration+.04)
 }
+RivalFX.audio=(b,kind,strength)=>{
+ if(!ac||mute||paused||!volume)return
+ const d=hypot(b.x-x,b.z-z)
+ if(d>150)return
+ const gain=clamp(strength,.2,1)/(1+(d/23)**2)
+ if(kind==='burst'){
+  noiseHit(1680,.38,.73*gain,.006,'collision')
+  noiseHit(123,1.24,1.55*gain,.026,'collision')
+  noiseHit(382,.75,.62*gain,.036,'collision')
+ }else noiseHit(620,.76,.21*gain,.064,'effects')
+}
 function drivelineSound(t,a,inside){
  const island=Dispatch.onIsland,regionX=island?x-Transit.U:x
  let proximity=island?min(abs(regionX-9250),abs(abs(z-Transit.Z)-3200)):min(abs(abs(x)-1500),abs(z-178),abs(z-509),abs(z+2927),abs(z-6509))
@@ -956,7 +1005,14 @@ function sound(){
  rubberTone.frequency.setTargetAtTime(850+167*slip+51*sin(clock*19),t,.037)
  hornGain.gain.setTargetAtTime(keys.n?.077:0,t,.009)
  let A=sin(yaw),B=cos(yaw),ear=cam>=2?yaw:angle+orbit
- let nearby=!mute&&!paused&&traffic?localTraffic.filter(b=>b.v>.75):[]
+ let nearby=[]
+ if(!mute&&!paused){
+  if(race?.bots.length&&!race.waiting){
+   // Reserve the six sound channels for the closest moving opponents.
+   nearby=race.bots.filter(b=>!b.done&&!b.retired&&b.v>.75&&abs(b.x-x)<36&&abs(b.z-z)<36)
+    .sort((a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2).slice(0,passers.length)
+  }else if(traffic)nearby=localTraffic.filter(b=>b.v>.75)
+ }
  for(let v of passers)if(!nearby.includes(v.b))v.b=null
  let audioCar=0
  for(let v of passers){
@@ -983,7 +1039,11 @@ function reset(X,Z,A=0,mode=Z>8000?endless:0,offset=mode?trailOffset:0,restore=f
  clearSpawn();curb=0;angle=yaw=A;clearDynamics();lastNav=-1;orbit=tilt=steer=speed=slide=0;dirty=true;pause(false)
 }
 function nearest(){
- if(race?.c?.park)return RacePark.restart()
+ if(race?.c?.park&&race.mode&&!race.started)return RacePark.restart()
+ if(race){
+  if(RaceRecovery.restore(race)&&paused)pause(false)
+  return
+ }
  // A trip cannot teleport during a job. Right the car in place instead,
  // preserving the destination, panel damage and service estimate.
  if(Dispatch.state.job&&runningGear.flip){
@@ -1160,7 +1220,7 @@ addEventListener('keydown',e=>{
  if(k==='x'||k==='z')changeGear(k==='x'?1:-1)
  if(k==='l'){selectLamp((lightMode+1)%3);flash(['Auto lights','Lights on','Lights off'][lightMode])}
  if(k==='e'&&atGarage()){service();pause(true)}
- if(k==='c')cameraView();if(k==='m')audio();if(k==='r')nearest()
+ if(k==='c')cameraView();if(k==='m')audio();if(k==='r'&&!e.repeat)nearest()
 })
 addEventListener('keyup',e=>{Dispatch.keyUp(e);release(code(e),e.timeStamp)})
 function suspendDrive(){
@@ -1331,6 +1391,10 @@ function paintScene(){
   if(Lands.cache)glassEnd=E.size()
   // Keep transient skid marks and fragments outside the cached terrain.
   if(!endless&&x>1540&&Lands.extension(x,z))particles(frameDt,true)
+ }
+ if(race?.bots.length&&!race.waiting){
+  RivalModels.draw(race,A,B,C,D)
+  RivalFX.draw(race,A,B,C,D)
  }
  let mode=edition?.original||extra&&Dispatch.state.car>=16?1:cam===3?2:cam===2?0:d<2.85?1:0
  let X=x-A*d,Z=z-B*d
@@ -1666,18 +1730,19 @@ function driveFrame(t){
  Dispatch.tick(dt)
  if(!paused&&dt>0&&!document.hidden&&lastPaint){
   if(hardware&&warmup>0)warmup--
-  else {budgetFrames++;budgetTime+=dt}
+  else {budgetFrames++;budgetTime+=dt;budgetPeak=max(budgetPeak,dt)}
   // Only Auto may change detail tiers. Never persist a frame-time decision.
   // Ignore single long frames caused by a tab switch or shader warm-up.
-  const stalled=hardware&&budgetFrames>=5&&budgetTime>budgetFrames*.045
+  const thirty=automatic&&tune.fps===30
+  const avg=thirty?(budgetTime-budgetPeak)/max(1,budgetFrames-1):budgetTime/max(1,budgetFrames)
+  const stalled=hardware&&budgetFrames>=5&&avg>(thirty?.064:.045)
   if(stalled||budgetTime>.88&&budgetFrames>=5){
-   let avg=budgetTime/budgetFrames,prev=autoRatio
    if(automatic&&hardware){
-    const before=tune.tier
+    const before=tune.tier,extra=tune.extra
     tuneWindow(tune,avg*1000,gpuFrameMs)
-    if(before!==tune.tier||prev!==tune.scale){applyTune();warmup=2;gpuFrameMs=0}
+    if(before!==tune.tier||extra!==tune.extra||autoRatio!==tune.scale){applyTune();warmup=2;gpuFrameMs=0}
    }
-   budgetFrames=budgetTime=0
+   budgetFrames=budgetTime=budgetPeak=0
   }
  }
  let motion=!paused&&(typeof Dispatch!=='undefined'&&!!Dispatch.plane||!!drag||speed||pad.acc||pad.dec||keys.w||keys.s||abs(angle-yaw)>.0001||abs(steer)>.001)
@@ -1698,7 +1763,7 @@ function driveFrame(t){
    if(Dispatch.plane){Dispatch.simulate(tickLength);if(paused)break;continue}
    if(trafficStep===0&&(x<1700||endless))animateTraffic(4*tickLength)
    trafficStep=(trafficStep+1)%4
-   if(race){advanceRace(race,tickLength);if(race.finished)closeRace(true)}
+   if(race){advanceRace(race,tickLength);if(race.finished){closeRace(true);if(paused)break}}
    if(!race||race.time>=0){step(tickLength);Dispatch.roadStep(tickLength)}
    if(taps.size)for(let [k,time] of taps){
     keys[k]=false
@@ -1712,7 +1777,8 @@ function driveFrame(t){
    if(!rateTime||t-rateTime>2600){rateTime=t;rateFrames=0}
    rateFrames++
    if(t-rateTime>680){
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+(automatic?'Auto '+(tune.tier+1):presetName[preset])+' · v31':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v32':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

@@ -64,6 +64,16 @@ function sidewalkHeight(X,Z){
  return t*t*(3-2*t)*(sub?.15:.163)
 }
 function suspension(dt,v,a,off){
+ const q=driverFrame
+ q.x=x;q.z=z;q.yaw=yaw;q.curb=curb;q.curbRoll=curbRoll;q.curbPitch=curbPitch
+ q.heave=heave;q.heaveSpeed=heaveSpeed;q.bumpLoad=bumpLoad
+ wheelSuspension(q,dt,v,a,off)
+ curb=q.curb;curbRoll=q.curbRoll;curbPitch=q.curbPitch
+ heave=q.heave;heaveSpeed=q.heaveSpeed;bumpLoad=q.bumpLoad
+}
+function wheelSuspension(q,dt,v,a,off){
+ const {x,z,yaw,wheelRise,compression,damperVelocity,tireState}=q
+ let {curb,curbRoll,curbPitch,heave,heaveSpeed,bumpLoad}=q
  const A=sin(yaw),B=cos(yaw),track=v.hub??((v.width||1)-.16),L=v.wb*.5
  const dx=B*track,dz=-A*track,g=A*L,h=B*L
  const fl=sidewalkHeight(x+g-dx,z+h-dz),fr=sidewalkHeight(x+g+dx,z+h+dz)
@@ -99,7 +109,9 @@ function suspension(dt,v,a,off){
  const rate=19-6*flex
  heaveSpeed+=((base-heave)*rate-1.19*heaveSpeed)*rate*dt
  heave+=heaveSpeed*dt
- bumpLoad=max(bumpLoad*Math.exp(-12*dt),min(1,abs(curb-prev)/(3.5*dt)))
+ q.curb=curb;q.curbRoll=curbRoll;q.curbPitch=curbPitch
+ q.heave=heave;q.heaveSpeed=heaveSpeed
+ q.bumpLoad=max(bumpLoad*Math.exp(-12*dt),min(1,abs(curb-prev)/(3.5*dt)))
 }
 let impactGlide=0,drift=0,vehicle=0,lat=0,omega=0,longAcc=0,roll=0,dive=0,spin=0,steering=0,slip=0,hitTimer=0
 let stopTrace=null
@@ -164,7 +176,10 @@ function heatBrake(t,v,front,work,dt,velocity,wet){
 }
 function gearLimit(g){
  if(physicsMode<2)return ratios[g-1]
- const v=models[vehicle],top=v.limit||78
+ return gearCeiling(models[vehicle],g)
+}
+function gearCeiling(v,g){
+ const top=v.limit||78
  // Stage the reductions around each drivetrain's available power and
  // terminal speed. Single-speed EVs have no torque interruptions.
  if(v.ev)return top
@@ -172,40 +187,64 @@ function gearLimit(g){
  const high=max(top*1.078,first*1.8),t=(g-1)/6
  return first*Math.pow(high/first,t*(1.72-.72*t))
 }
-function tireCondition(t){
- const ideal=tread===1?82:tread===2?43:58,d=t.temp-ideal
+function tireCondition(t,treadType=tread){
+ const ideal=treadType===1?82:treadType===2?43:58,d=t.temp-ideal
  const thermal=1-clamp(d*d*(d<0?.000044:.000069),0,.34)
  return thermal*(1-.41*t.wear*t.wear)*(1-.57*t.flat-.092*t.bent)
 }
-function tireWork(t,watts,dt,airSpeed,wet){
+function tireWork(t,watts,dt,airSpeed,wet,treadType=tread){
  // Per-corner energy balance. About 17 kJ/K reaches the tread and carcass.
  // Water extracts heat faster and track rubber wears faster under slip.
  const drag=wet?1.92:1
  const cooling=drag*(.009+.00034*airSpeed)*(t.temp-(wet?19:26))
  t.temp=clamp(t.temp+dt*(watts/17000-cooling),5,224)
- t.wear=clamp(t.wear+dt*(airSpeed/1760000+watts*(tread===1?1.55:1)/46000000*
+ t.wear=clamp(t.wear+dt*(airSpeed/1760000+watts*(treadType===1?1.55:1)/46000000*
              (1+max(0,t.temp-105)*.027)),0,1)
  if(t.wear>=1&&watts>4500)t.flat=min(1,t.flat+dt*.27)
 }
-function engineHealth(dt,throttle,a){
- const h=runningGear
+function engineHealth(dt,throttle,a,h=runningGear){
  const leak=h.cooling
  h.coolant=clamp(h.coolant+dt*((throttle?1.04:.41)+4*leak*abs(throttle)-
              (.11+.002*a)*(1-.94*leak)*(h.coolant-82)),70,145)
  return (1-.6*h.engine)*(1-.29*h.gearbox)*clamp(1-.018*(h.coolant-108),.38,1)
 }
-function recordTireMotion(t,normal,velocity,slipVel,slipSide,load,dt,wet){
+function recordTireMotion(t,normal,velocity,slipVel,slipSide,load,dt,wet,treadType=tread){
  t.load=normal
  t.ratio=slipVel/max(3,abs(velocity))
  t.angle=Math.atan2(slipSide,max(2,abs(velocity)))
- tireWork(t,load,dt,abs(velocity),wet)
+ tireWork(t,load,dt,abs(velocity),wet,treadType)
+}
+// The driver retains the original controls and telemetry. Race opponents
+// each supply a separate frame and arrays to the same tire integrator.
+const driverFrame={wheelRise,wheelRoll,compression,damperVelocity,wheelGrip,tireState,
+ runningGear,brakeSlip,releaseValve,directRack:false}
+function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,off){
+ const q=driverFrame
+ q.speed=speed;q.lat=lat;q.omega=omega;q.steer=steer;q.curb=curb;q.brakePressure=brakePressure
+ q.tractionControl=tractionControl;q.physicsMode=physicsMode;q.handling=handling;q.pedalFactor=pedalFactor
+ q.antiLock=antiLock;q.steerFactor=steerFactor;q.tread=tread;q.radius=axleRadius(v)
+ q.lock=v.lock??[.676,.616,.713,.683][vehicle]??.661
+ q.rimLimit=v.ev?v.limit||100:gearLimit(lastGear||1)
+ q.gasBrake=gasBrake;q.launch=launch;q.impactGlide=impactGlide;q.longAcc=longAcc
+ q.spinFront=spinFront;q.spinRear=spinRear;q.wheelUse=wheelUse;q.drift=drift
+ const ay=solveTires(q,dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,off)
+ speed=q.speed;lat=q.lat;omega=q.omega;steering=q.steering;brakeCycle=q.brakeCycle
+ launch=q.launch;impactGlide=q.impactGlide;longAcc=q.longAcc
+ spinFront=q.spinFront;spinRear=q.spinRear;tractionCut=q.tractionCut;wheelUse=q.wheelUse
+ slide=q.slide;drift=q.drift;slip=q.slip
+ return ay
 }
 // Integrate the four corners. Rim velocity is omega * loaded radius, so
 // I/r² is the equivalent mass. Backward Euler on the small-slip slope is
 // stable at walking speed and lets a stationary vehicle hold on a grade.
-function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,off){
+function solveTires(q,dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,off){
+ const {wheelRise,wheelRoll,compression,wheelGrip,tireState,runningGear,brakeSlip,releaseValve,
+  steer,curb,brakePressure,tractionControl,physicsMode,handling,pedalFactor,antiLock,steerFactor,
+  tread,radius,lock,gasBrake}=q
+ let {speed,lat,omega,impactGlide,launch,spinFront,spinRear,drift,wheelUse,longAcc}=q
+ let brakeCycle=0
  const m=v.mass,L=v.wb,front=L*(1-v.front),rear=L-front
- const a=abs(speed),track=v.hub??((v.width||1.01)-.16),radius=axleRadius(v)
+ const a=abs(speed),track=v.hub??((v.width||1.01)-.16)
  const h=runningGear,strict=physicsMode===3,tall=clamp((v.height-.37)*2.4,0,1)
  const roadsterLaunch=launch>0
  const inertia=yawInertia(v)
@@ -219,14 +258,13 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
  const transfer=clamp(h.ay*v.height*m/(2*track*total),-.495,.495)
  const brakeForce=brake?brakePressure*pedalFactor*total*1.37*(1-.53*h.brakes):0
  const frontBias=clamp(v.front+.168,.56,.735)
- const lock=v.lock??[.676,.616,.713,.683][vehicle]??.661
  // Speed-sensitive steering keeps useful range at freeway speed while
  // retaining full lock for parking. Slip-angle headroom permits turn-in.
  const angleCap=(strict?.061:.047)+(handling===1?.017:0)+(handling===2?.108:0)
  const speedCap=(1+clamp((a-4)*.09,0,1)*angleCap*a*a/(grip*9.81*L))
- const want=steer*speedCap*(1+(steerFactor-1)*.68)/Math.hypot(1/Math.tan(lock),a*a/(grip*9.81*L))
+ const want=q.directRack?Math.tan(steer*lock):steer*speedCap*(1+(steerFactor-1)*.68)/Math.hypot(1/Math.tan(lock),a*a/(grip*9.81*L))
  const beta=Math.atan2(lat,max(3,a)),counter=(handling!==2&&speed>5&&!hand)?clamp(beta*(strict?.28+.12*tall:.46),-.13,.13):0
- steering=clamp(Math.atan(want)+counter+h.toe,-lock,lock)
+ const steering=clamp((q.directRack?steer*lock:Math.atan(want)+counter)+h.toe,-lock,lock)
  const curve=Math.tan(steering)/L
  const targetYaw=clamp(want*speed/L,-grip*9.81/max(a,4),grip*9.81/max(a,4))
  if(!h.initialized||h.mode!==physicsMode){
@@ -245,7 +283,6 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
  const active=(correction<0?0:1)+(over?0:2)
  const response=clamp(abs(correction)*3.79,0,1)*esc*(strict?.84:1)
  let prevLeft=0,fx=0,fy=0,moment=0,peak=0,burnF=0,burnR=0,cut=0
- brakeCycle=0
  for(let i=0;i<4;i++){
   const t=tireState[i],side=i&1?1:-1,u=track*side,zp=i<2?front:-rear
   const axle=i<2?frontLoad:1-frontLoad
@@ -309,19 +346,19 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
   const braked=predicted-clamp(predicted,-maxChange,maxChange)
   const work=.5*massEq*(predicted*predicted-braked*braked)
   heatBrake(t,v,i<2,work,dt,a,wet)
-  t.rim=clamp(braked,-38,1.07*(v.ev?v.limit||100:gearLimit(lastGear||1)))
+  t.rim=clamp(braked,-38,1.07*q.rimLimit)
   if(hand&&i>=2)t.rim=0
   if(!driveForce&&!pressureNow&&a<.03&&abs(t.rim)<.05)t.rim=0
   t.fx=longitudinal
   const bodyX=longitudinal*ca-lateral*sa,bodyY=longitudinal*sa+lateral*ca
   fx+=bodyX;fy+=bodyY;moment+=zp*bodyY-u*bodyX
   const shear=abs(longitudinal*(t.rim-along))+abs(lateral*across)
-  recordTireMotion(t,normal,along,t.rim-along,across,shear,dt,wet)
+  recordTireMotion(t,normal,along,t.rim-along,across,shear,dt,wet,tread)
   brakeSlip[i]=brake?clamp(-t.ratio*Math.sign(along),0,1):0
   peak=max(peak,min(1,utilization))
   const burn=max(0,t.ratio)
   if(i<2)burnF=max(burnF,burn);else burnR=max(burnR,burn)
-  wheelRoll[i]=(wheelRoll[i]+dt*t.rim/(radius*(1-.19*t.flat)))%(2*Math.PI)
+  wheelRoll[i]=(wheelRoll[i]+dt*t.rim/((v.wheelRadii?.[i]??radius)*(1-.19*t.flat)))%(2*Math.PI)
  }
  let ax=fx/m-loss*Math.sign(speed)-9.81*grade-gasBrake*9.1
  let ay=fy/m
@@ -355,12 +392,15 @@ function cornerForces(dt,v,drive,split,brake,hand,throttle,loss,grade,grip,wet,o
   omega*=Math.exp(-8*dt);lat*=Math.exp(-8*dt)
  }
  spinFront=smooth(spinFront,min(1.6,burnF),17,dt);spinRear=smooth(spinRear,min(1.6,burnR),17,dt)
- tractionCut=cut
+ q.tractionCut=cut
  wheelUse=smooth(wheelUse,peak,16,dt)
- slide=Math.atan2(lat,max(a,3))
+ const slide=Math.atan2(lat,max(a,3))
  drift=smooth(drift,a>4.7?clamp((abs(slide)-.068)*3.2,0,1):0,8,dt)
- slip=abs(slide)+.52*max(...brakeSlip)+.35*max(spinFront,spinRear)
+ q.slip=abs(slide)+.52*max(brakeSlip[0],brakeSlip[1],brakeSlip[2],brakeSlip[3])+.35*max(spinFront,spinRear)
  longAcc=smooth(longAcc,ax,9,dt)
+ q.speed=speed;q.lat=lat;q.omega=omega;q.steering=steering;q.brakeCycle=brakeCycle
+ q.launch=launch;q.impactGlide=impactGlide;q.longAcc=longAcc;q.slide=slide
+ q.spinFront=spinFront;q.spinRear=spinRear;q.drift=drift;q.wheelUse=wheelUse
  return ay
 }
 
@@ -440,6 +480,7 @@ function step(dt){
   transmission*=.42+.58*runningGear.clutch
  }
  transmission*=engineHealth(dt,throttle,a)
+ if(typeof Dispatch!=='undefined'&&Dispatch.driveFactor)transmission*=Dispatch.driveFactor(a)
  const tune=engineTune===1?1.105:engineTune===2?1.216:1
  // Limit commanded torque, not an existing velocity after a downgrade or impact.
  const top=v.limit??(vehicle===3?115:78)
@@ -637,7 +678,7 @@ function step(dt){
   if(t.rotor>26)heatBrake(t,v,i<2,0,dt,a,wet)
   t.travel=compression[i]-curb+(share-.25)*.096
   t.rim=velocity
-  wheelRoll[i]=(wheelRoll[i]+velocity*dt/(radius*(1-.19*t.flat)))%(2*Math.PI)
+  wheelRoll[i]=(wheelRoll[i]+velocity*dt/((v.wheelRadii?.[i]??radius)*(1-.19*t.flat)))%(2*Math.PI)
  }
  yaw+=omega*dt
  x+=(sin(yaw)*speed+cos(yaw)*lat)*dt

@@ -344,7 +344,7 @@ for(let c of courses){
  ;[x,z,yaw]=racePoint(r,0,-2.55)
  for(let j=0;j<120;j++)advanceRace(r,1/60)
  assert(r.bots[0].d===9&&r.gate===0)
- race=r;E.rewind(dynamicStart);raceObjects();assert(E.size()>dynamicStart+3000);race=null
+ race=r;E.rewind(dynamicStart);raceObjects();assert(E.size()>dynamicStart,'Race gates should render independently of the rival mesh pass');race=null
  for(let j=0;j<60*(6+r.total/18)&&!r.finished;j++){
   ;[x,z,yaw]=racePoint(r,max(0,r.time)*18,-2.55)
   advanceRace(r,1/60)

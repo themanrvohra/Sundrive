@@ -216,6 +216,7 @@ details{margin-top:16px}summary{cursor:pointer;color:#e7e8ef}
 #skyModes button{gap:6px}
 #skyModes svg{width:18px;height:18px;stroke-width:1.6}
 #modes{grid-template-columns:1fr 1fr}#customPanel [aria-pressed=true]{color:#111;background:#ffbd67}
+#modes #userQuality{grid-column:1/-1}
 #physicsMode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #tireGrades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 #tireGrades span{display:grid;gap:6px;text-align:center;align-items:center;border:1px solid #ffffff19;background:#090d1799;border-radius:12px;padding:9px 2px;font-variant-numeric:tabular-nums}
@@ -367,7 +368,7 @@ body.analog #stick~button{display:none}
 #gpsPane #autoDrive,#pilotState{background:#8be5d5;color:#062938;font-weight:750;border:1px solid #cafbf9}
 #pilotState{position:absolute;z-index:3;left:50%;top:calc(var(--pad) + 58px);transform:translateX(-50%);border-radius:22px;padding:10px 16px;font-size:13px;white-space:nowrap;cursor:pointer}
 body:is(.hub,.inspect,.pilot,.clean) #pilotState{display:none}
-#pilotState:not([hidden])~#flash{top:max(16%,calc(var(--pad) + 106px),calc(env(safe-area-inset-top) + 106px));width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+body:has(#eventHUD:not([hidden])) #flash,#pilotState:not([hidden])~#flash{top:max(16%,calc(var(--pad) + 106px),calc(env(safe-area-inset-top) + 106px));width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
 @media(max-width:490px){#gpsPane #mapActions{grid-template-columns:1fr 1fr}}
 @media(max-width:360px){#pilotState:not([hidden])~#directions{gap:7px;padding:7px;font-size:11px}}
 @media(max-width:705px){#pilotState{left:auto;right:12px;transform:none;top:calc(max(9px,env(safe-area-inset-top)) + 54px);padding:9px 12px;min-height:42px;font-size:12px}}
@@ -475,6 +476,8 @@ body:is(.hub,.inspect,.pilot,.clean) #pilotState{display:none}
 #safeStart{margin:22px auto 0;padding:0 18px;height:44px;font-weight:600;font-size:14px;border-radius:24px;color:white;background:#211d28a1}
 #phase{display:block;min-height:20px}
 @transport.css
+@passport.css
+@business.css
 #pausePane #localSuv {padding:0;border:0;background:none}
 #designTitle{display:block}
 #pausePane #designerCars {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
@@ -639,13 +642,27 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 #extras label{display:flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9px;font-size:12px;font-weight:650;color:#e3e8ef;background:#ffffff0b}
 #extras select{width:49%;margin-left:auto;font-size:13px;padding:7px 10px;background:#141e2d;border:1px solid #ffffff24;border-radius:7px;color:#f0f3fa}
 #extras input[type=checkbox]{accent-color:#ffbd67;margin:0}
+#pages .skillPanel{padding:2px 0 13px;border-bottom:1px solid #a9c9da35;margin-bottom:16px}
+#pages #skillLabel{margin:0 0 10px}
+#raceSkill{display:grid;grid-template-columns:.84fr 1fr 1.1fr .85fr 1.21fr;gap:4px}
+#pausePane #pages #raceSkill button{font:600 clamp(10px,2.6vw,12px)/1.22 Inter,sans-serif;letter-spacing:-.15px;padding:4px 1px;min-width:0;width:100%;height:45px;border-radius:10px;background:#111c2d;border:1px solid #bac9e334;color:#eef5ff}
+#pausePane #pages #raceSkill .active{background:#ffbd69;color:#1b1822;border-color:#f8ce90;box-shadow:0 4px 14px #ffa54114}
+#pausePane #pages #raceSkill button:focus-visible{outline:2px solid white;outline-offset:1px}
+#pausePane #pages #skillHint{font-size:12px;line-height:1.42;margin:9px 0 0;color:#bdcde0}
+#pausePane #pacificExplore :is(#pirLaps,#pirGrid,#pirStart,#pirLine)+.row{margin-top:6px}
+#eventHUD{max-width:calc(100vw - 28px);white-space:normal;width:max-content}
+@media(max-width:380px){
+ #pausePane #pages #raceSkill{grid-template-columns:.84fr 1fr 1.16fr .84fr .92fr}
+ #pausePane #pages #raceSkill button{font-size:10px}
+ #pausePane #pages #aureliaExplore .aurCircuit footer button{padding:0 3px}
+}
 #pages #aureliaExplore h2:first-child{margin-top:4px}
 .aurCircuit{color:#87e7d4;border:1px solid #7ad9c63d;background:linear-gradient(120deg,#123336,#162a37);padding:14px;border-radius:15px;display:grid;grid-template-columns:auto 33%;align-items:center;gap:12px 4px;margin-bottom:10px}
 .aurCircuit.gravel{color:#ffc477;border-color:#ffc47742;background:linear-gradient(120deg,#3c3026,#252632)}
 .aurCircuit svg{min-width:0;width:100%}
 .aurCircuit small{font:600 11px/1.5 Inter;display:block}
 .aurCircuit strong{display:block;color:white;font:600 17px/1.35 Inter;letter-spacing:-.5px;margin-top:4px}
-.aurCircuit footer{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.85fr;gap:7px}
+.aurCircuit footer{grid-column:1/-1;display:grid;grid-template-columns:.83fr 1.21fr 1fr;gap:6px}
 #pausePane #aureliaExplore button{font:600 12px Inter;padding:0 9px;height:42px;border-radius:10px;min-width:44px}
 #pausePane #aureliaExplore .aurCircuit .aurStart{background:#91e7d3;color:#102629}
 #pausePane #aureliaExplore .gravel .aurStart{background:#ffbd69;color:#302214}
@@ -946,6 +963,11 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <h2>Transmission</h2><div class="row wide" id="shift"><button>Automatic</button><button>Manual</button></div><p id="shiftNote"></p>
 </section>
 <section hidden><button class="big" id="quitRace" hidden>Leave race</button>
+<div class="skillPanel">
+<h2 id="skillLabel">Rival difficulty</h2>
+<div id="raceSkill" role="group" aria-labelledby="skillLabel" aria-describedby="skillHint">
+<button>Easy</button><button>Novice</button><button>Average</button><button>Hard</button><button>Very Hard</button></div>
+<p id="skillHint"></p><p id="carClass"></p></div>
 <div hidden id="aureliaExplore"></div>
 <div id="pacificExplore">
 <h2>Pacifica International Raceway</h2>
@@ -987,9 +1009,9 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <p>Engine volume follows your car. Exhaust, turbo and transmission adjust the layers within it. Set each aircraft’s trim in Flight.</p>
 @audio-credits.html
 </details>
-<h2>Graphics</h2><div class="wide" id="modes"><button id="safeMode">Safe</button><button id="lite">Low</button><button id="lo">Performance</button><button id="regular">Balanced</button><button id="hi">High</button><button id="ultra">Ultra High</button><button id="super">Extra High</button><button id="cinema">Cinematic</button><button id="userQuality">Custom</button><button id="balanced">Auto · 60 FPS</button></div>
+<h2>Graphics</h2><div class="wide" id="modes"><button id="safeMode">Safe</button><button id="lite">Low</button><button id="lo">Performance</button><button id="regular">Balanced</button><button id="hi">High</button><button id="ultra">Ultra High</button><button id="super">Extra High</button><button id="cinema">Cinematic</button><button id="userQuality">Custom</button><button id="balanced">Auto · 60 FPS</button><button id="auto30">Auto · 30 FPS</button></div>
 <div id="customPanel" hidden><h2>Scene detail</h2><div class="row wide"><button id="q_lo">Lite</button><button id="q_regular">Mid</button><button id="q_hi">High</button><button id="q_ultra">Ultra</button><button id="q_super">Max</button></div></div>
-<p id="renderLabel"></p><p>Only Auto changes quality while you drive. The output size shows any pixel limit. On touch devices, reload after selecting Ultra or higher for the larger textures when memory allows.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
+<p id="renderLabel"></p><p>Auto adjusts detail while you drive. Choose 60 FPS for smoother motion or 30 FPS for sharper graphics. Both are targets. On touch devices, reload after selecting Ultra or higher for larger textures when memory allows.</p><button id="retryGPU" class="big" hidden>Restart with GPU</button>
 <label class="setting">Resolution scale <output id="scalePct"></output></label><input aria-label="Resolution scale" id="scaleAmt" type="range" min="60" max="125" step="5" value="100">
 <div class="row wide" id="frameInfo"><button>Hide FPS</button><button>Show FPS</button></div>
 <h2>Rain particles</h2><div id="particleMode" class="row wide"><button>Auto</button><button>Canvas</button></div><p>Auto uses WebGPU on supported devices with hardware graphics. Performance uses Canvas.</p>
@@ -1115,6 +1137,16 @@ await loadStage('FINISHING MATERIALS',12)
 @aurelia.js
 @specs.js
 @collection.js
+@rivalphysics.js
+@drivers.js
+@recovery.js
+@rivalfx.js
+@rivalmodels.js
+@coastcup.js
+@condition.js
+@company.js
+@business.js
+@passport.js
 @dispatch.js
 @links-cart.js
 @peninsula.js

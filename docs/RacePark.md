@@ -2,7 +2,7 @@
 
 ## Getting there
 
-On Aurelia, pause and open **Explore**. Pick **Route** for GPS directions to either start line, or choose **Start time trial** for one timed lap in the current vehicle. Finish any active trip or rental first.
+On Aurelia, pause and open **Explore**. Pick **Route** for GPS directions to either start line, choose **Race** for a four-car grid, or **Time trial** for one solo lap. Finish any active trip or rental first.
 
 Both circuits are open for free driving. Two west entrances connect to the city. Highland Link runs north to South Gate Road. Follow the Motor Park signs along Paddock Avenue to reach the garages or the service tents. The **At the track** list in Explore includes the paddock and service park. Free Roam also offers **Go** for these stops.
 
@@ -24,9 +24,9 @@ The pit lane, paddock, service road and parking rows are drivable. Service equip
 3. Cross both sector banners. Each split shows the time for that sector. After your first completed lap in the same vehicle, the signed difference compares your elapsed time with your best lap at that point.
 4. Return through the chequered finish. The final time already includes any penalties.
 
-A gate counts on a forward crossing. To recover a missed gate, return to its approach side and drive through again. Staying beyond the course edge and its 1.1 metre allowance for 0.55 seconds adds two seconds. A continuous excursion incurs the penalty once.
+A gate counts on a forward crossing. After a missed gate or a major excursion, the game places the car back on the approach to the next required gate. Staying beyond the course edge and its 1.1 metre allowance for 0.55 seconds adds two seconds. A continuous excursion incurs the penalty once.
 
-Press **R** or use **Repair & reset** to restart the trial from the grid. To end a run without saving a time, choose **Explore → Leave race**. Leaving or finishing restores the previous traffic setting.
+During the lap, press **R** or use **Back on track** to return sooner. Timing, penalties and damage carry over. To end a run without saving a time, choose **Explore → Leave race**. Leaving or finishing restores the previous traffic setting.
 
 The game remembers each course and vehicle's best lap and sector splits in browser storage. If the browser blocks storage, records remain available until the game reloads.
 

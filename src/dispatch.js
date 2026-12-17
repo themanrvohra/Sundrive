@@ -10,6 +10,10 @@ const Dispatch=(()=>{
  const money=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
  const miles=n=>(n/T.mile).toFixed(2)+' mi'
  const fuel=()=>s.fuel[s.car]??1,wear=()=>s.wear[s.car]||0
+ let ratings
+ const roadWear=()=>started&&s.expenses&&!race&&!trial&&!s.rental&&!plane
+ const breakdown=()=>roadWear()&&(wear()>=1||fuel()<=0)
+ const driveFactor=a=>roadWear()?VehicleCondition.power(wear(),a,fuel()<=0):1
  const active=()=>s.job&&loc(s.job.path[s.job.stage]),name=i=>i<16?models[i].name:T.extra[i-16]
  const count=i=>i===18?36:i===1||i===9?6:[7,10,5,6].includes(i)?4:1
  const esc=v=>String(v).replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -46,6 +50,8 @@ const Dispatch=(()=>{
   }
   if(!Array.isArray(v.owned)||!v.owned.every(k=>Number.isInteger(k)&&k>=0&&k<20)||!Array.isArray(v.planes)||!v.planes.every(k=>A.types[k]))throw Error('Invalid fleet')
   if(typeof v.free!=='boolean'||typeof v.unlocked!=='boolean'||typeof v.trained!=='boolean'||v.planes.some(k=>!Number.isInteger(k)))throw Error('Invalid profile')
+  if(v.shiftGoals!==undefined&&(!Number.isSafeInteger(v.shiftGoals)||v.shiftGoals<0||v.shiftGoals>v.completed))throw Error('Invalid shift progress')
+  CoastCup.validate(v);Passport.validate(v)
   if(v.leases)for(const [id,t] of Object.entries(v.leases)){
    if(!v.owned.includes(+id)||v.car===+id||![t.left,t.income].every(a=>Number.isFinite(a)&&a>=0))throw Error('Invalid dispatch')
   }
@@ -54,7 +60,7 @@ const Dispatch=(()=>{
   for(const k of ['history','garages','hangars','series'])if(!Array.isArray(v[k]))throw Error('Invalid history')
   for(const k of ['fuel','wear','planeFuel','upgrades'])if(!v[k]||typeof v[k]!=='object')throw Error('Invalid condition')
   for(const k of ['airStars','costs','onlineTime','hours','airMiles','flights','jobs','completed','offers','accepts','dashEarn','paint'])if(!Number.isFinite(v[k]))throw Error('Invalid statistics')
-  for(const a of Object.values(v.upgrades))if(!Array.isArray(a)||a.some(k=>!['Motor','Brakes','Tires','Suspension','Exhaust'].includes(k)))throw Error('Invalid parts')
+  for(const a of Object.values(v.upgrades))if(!Array.isArray(a)||a.some(k=>!['Motor','Brakes','Tires','Suspension','Exhaust','Cooling'].includes(k)))throw Error('Invalid parts')
   for(const item of v.history)if(!item||typeof item.title!=='string'||![item.amount,item.stars,item.points].every(Number.isFinite))throw Error('Invalid trip receipt')
   if(v.shopRates!==undefined&&typeof v.shopRates!=='boolean')throw Error('Invalid repair option')
   if(v.repairs!==undefined&&(!v.repairs||typeof v.repairs!=='object'||Object.entries(v.repairs).some(([i,q])=>!T.prices[i]||!Number.isFinite(q)||q<0||q>T.prices[i])))throw Error('Invalid repair cost')
@@ -74,6 +80,7 @@ const Dispatch=(()=>{
   if(!Number.isSafeInteger(v.aureliaSeen)||v.aureliaSeen<0)v.aureliaSeen=0
   if(v.island?u<T.U-2350||u>T.U+9250||abs(b-T.Z)>3260:u< -1630&&!(typeof Peninsula!=="undefined"&&Peninsula.bounds(u,b))||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
   if(v.job&&(!Array.isArray(v.job.path)||!v.job.path.every(k=>loc(k)?.i===v.island)||!loc(v.job.path[v.job.stage])||![v.job.kind,v.job.stage,v.job.base,v.job.tip,v.job.elapsed,v.job.ready??0].every(Number.isFinite)))throw Error('Invalid trip')
+  Company.validate(v)
   return v
  }
  function read(free=false){
@@ -92,9 +99,23 @@ const Dispatch=(()=>{
   }catch{flash('Could not load this career file')}}
   b.click()
  }
+ // Preview the same stock car and fitted upgrades that will be driven.
+ function fleetSpec(i,saved=defaults[i],mods=s.upgrades[i]||[]){
+  const v={...baseModels[i<16?i:configs[i-16][0]]}
+  if(saved)Object.assign(v,saved.spec,{name:saved.name})
+  if(i===19)Object.assign(v,{ev:true,radius:.23,hub:.47})
+  if(i>=16){
+   const [,mass,wb,limit,width,len]=configs[i-16]
+   Object.assign(v,{mass,wb,limit,width,len,launchGrip:0,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
+  }
+  if(mods.includes('Motor'))v.power*=1.18
+  if(mods.includes('Tires'))v.mu*=1.08
+  if(mods.includes('Suspension'))v.height*=.85
+  return v
+ }
  function choose(i,restore=false,custom=null){
   if(!s.free&&!s.owned.includes(i)&&!trial&&s.rental?.id!==i)return false
-  if(s.rental&&s.rental.id!==i||s.leases?.[i])return false
+  if(s.rental&&s.rental.id!==i||s.leases?.[i]||Company.busy(s,false,i))return false
   if(s.job&&!restore){flash('Finish the current trip first');return false}
   editionRequest++
   const saved=custom||(restore&&collection.find(c=>c.base===i&&c.id===s.edition))||defaults[i]
@@ -105,17 +126,11 @@ const Dispatch=(()=>{
   s.car=i
   const base=i<16?i:configs[i-16][0]
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
-  vehicle=base;models[base]={...baseModels[base]}
-  if(saved)Object.assign(models[base],saved.spec,{name:saved.name})
-  if(i===19)Object.assign(models[base],{ev:true,radius:.23,hub:.47})
-  if(i>=16){
-   const [,mass,wb,limit,width,len]=configs[i-16]
-   Object.assign(models[base],{mass,wb,limit,width,len,launchGrip:0,power:[155000,420000,270000,10500][i-16],drive:[14800,65000,45000,2400][i-16],mu:.86,lock:.59})
-  }
-  let mods=s.upgrades[i]||[]
-  if(mods.includes('Motor'))models[base].power*=1.18
-  if(mods.includes('Tires'))models[base].mu*=1.08
-  if(mods.includes('Suspension'))models[base].height*=.85
+  vehicle=base;models[base]=fleetSpec(i,saved)
+  ratings=VehicleCondition.stats(models[base],s.upgrades[i])
+  let strip=$('garageRatings')
+  if(!strip){strip=document.createElement('div');strip.id='garageRatings';$('showroomPage').prepend(strip)}
+  strip.innerHTML=VehicleCondition.ratings(ratings)+'<small>Reliability estimates in-game miles between breakdowns.</small>'
   loadVehicle(base);speed=0;clearDynamics();damageLast=0;doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
   describeCar();$('launchInfo').hidden=!models[base].coldGas;dirty=true
@@ -127,7 +142,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V31</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V32</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -181,12 +196,12 @@ const Dispatch=(()=>{
   }
  }
  function begin(v,departing=false){
-  lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
+  cupResult=null;fareUntil=0;lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
   clearNav();paint=legalShade(s.paint);choose(s.car,true);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
   if(s.job)navigate(active())
-  close();persist();if(!departing)flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Open SunDash to take a job')
+  close();persist();if(!departing)flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Race in the Coast Cup or take a job')
  }
  function close(){
   if(overlay.querySelector('.body'))overlay.querySelector('.body').scrollTop=0
@@ -200,10 +215,11 @@ const Dispatch=(()=>{
   if(plane){muteFlight();airTilt.suspend()}
   if(plane&&tab!=='World')tab='Flight'
   if(tab!==page&&overlay.querySelector('.body'))overlay.querySelector('.body').scrollTop=0
+  $('flash').style.opacity=0
   page=tab;paused=true;work.hidden=true;inputs={};flightPointer=null;resetInput();dirty=true;sound();render()
  }
  function starter(){
-  return '<h2>Your first keys</h2>'+info('Choose a starter car. Confirming a purchase replaces your previous career.')+[5,6,1].map(i=>card(row(name(i),money(T.prices[i]))+info(round(models[i].power/745.7)+' hp · '+count(i)+' passenger seats')+actions(link('Buy & drive',()=>{
+  return '<h2>Your first keys</h2>'+info('Choose a starter car. Confirming a purchase replaces your previous career. Reliability estimates in-game miles between breakdowns.')+[5,6,1].map(i=>card(row(baseModels[i].name,money(T.prices[i]))+info(round(baseModels[i].power/745.7)+' hp · '+count(i)+' passenger seats')+VehicleCondition.ratings(VehicleCondition.stats(baseModels[i]))+actions(link('Buy & drive',()=>{
    if(read()&&!confirm('Replace your existing career?'))return
    const v=T.fresh();v.car=i;v.owned.push(i);T.spend(v,T.prices[i]);v.fast=$('fastStart').checked;begin(v)
   })))).join('')+'<label><input style="width:18px;min-height:0" id="fastStart" type="checkbox" checked> Accelerated · 12× pay and 5× XP</label>'+actions(button('Back',startMenu))
@@ -231,16 +247,58 @@ const Dispatch=(()=>{
   s.job=offer;offer=null;s.accepts++;navigate(active());persist();close()
  }
  function rent(id,price){
-  if(s.free||s.job||s.rental||trial||!floorLevel(T.limits[id])||!T.spend(s,price))return flash('Check level and balance')
+  if(s.free||s.job||s.rental||trial||Company.busy(s,false,id)||!floorLevel(T.limits[id])||!T.spend(s,price))return flash('Check level and balance')
   s.rental={id,previous:s.car};online=false;offer=null;choose(id);persist();close()
  }
  function returnRental(){
   if(!s.rental||s.job)return
   let id=s.rental.previous;s.rental=null;choose(id);online=false;offer=null;persist()
  }
+ // Each completed goal unlocks the next one. Only wins change this
+ // counter, so a cancellation, missed target or pause costs no progress.
+ function shiftGoal(){
+  const n=s.shiftGoals||0,i=n%3,rounds=floor(n/3),tier=min(2,rounds)
+  const pay=s.fast?12:1,xp=s.fast?5:1
+  return {i,number:rounds+1,stars:[4,0,4.5][i],timed:i>0,
+   cash:([8,12,20][i]+tier*4)*pay,points:([6,10,16][i]+tier*2)*xp,extra:5*pay,extraXP:5*xp}
+ }
+ function shiftClock(j){
+  const left=ceil(max(0,j.eta-j.elapsed))
+  return floor(left/60)+':'+String(left%60).padStart(2,'0')
+ }
+ function shiftCard(j){
+  if(s.free)return ''
+  const g=shiftGoal(),time=j&&j.elapsed<=j.eta?shiftClock(j):''
+  const goal=['Earn at least 4★','Finish on time','Finish on time with 4.5★ or more'][g.i]
+  const hint=j&&j.elapsed>j.eta?(g.timed?'Time’s up. You keep your progress.':'The on-time bonus expired.') :
+   '5★ on time adds $'+g.extra+' and '+g.extraXP+' XP'
+  const bars=[0,1,2].map(i=>'<i style="flex:1;height:3px;border-radius:3px;background:'+(i<g.i?'var(--mint)':i===g.i?'var(--saffron)':'#ffffff30')+'"></i>').join('')
+  return '<div class="shiftBonus" style="margin:10px 0;padding:10px 12px;background:#07121d75;border-radius:12px">'+
+   '<div class="split" style="flex-wrap:wrap;gap:3px"><small class="mint">Shift '+g.number+' · '+(g.i+1)+'/3</small><strong>+$'+g.cash+' · +'+g.points+' XP</strong></div>'+
+   '<div aria-hidden="true" style="display:flex;gap:4px;margin:6px 0">'+bars+'</div>'+
+   '<div style="font-size:13px">'+goal+(time?' · '+time+(j===s.job?' left':''):'')+'</div>'+
+   '<p style="font-size:12px;margin:1px 0 0">'+hint+'</p></div>'
+ }
+ function shiftBonus(j,r){
+  if(s.free)return ''
+  // Use the same one-decimal rating the driver sees on the receipt.
+  const g=shiftGoal(),rating=+r.stars.toFixed(1),onTime=j.elapsed<=j.eta
+  if(rating<g.stars||g.timed&&!onTime)return ''
+  const perfect=rating===5&&onTime
+  const cash=g.cash+(perfect?g.extra:0),points=g.points+(perfect?g.extraXP:0)
+  s.shiftGoals=(s.shiftGoals||0)+1
+  // T.settle already created the trip receipt and averaged the rating.
+  // Extend that receipt so this remains one job in every statistic.
+  const label=g.i===2?'Shift '+g.number+' complete':'Shift '+(g.i+1)+'/3'
+  r.title+=' · '+label+' +$'+g.cash+(perfect?' · Perfect +$'+g.extra:'')
+  r.amount=+(r.amount+cash).toFixed(2);r.points+=points
+  s.cash=+(s.cash+cash).toFixed(2);s.earn+=cash;s.xp+=points
+  if(j.kind===0)s.dashEarn+=cash
+  return perfect?'Perfect':g.i===2?'Shift won':label
+ }
  function finish(){
-  const r=T.settle(s,s.job)
-  flash('+'+money(r.amount)+'  ·  '+r.stars.toFixed(1)+' ★  ·  +'+r.points+' XP')
+  const r=T.settle(s,s.job),bonus=shiftBonus(s.job,r)
+  flash((bonus||r.stars.toFixed(1)+' ★')+' · +'+money(r.amount)+' · +'+r.points+' XP')
   s.job=null;trailer=null;doors=false;clearNav();hold=0;returnRental();persist();shiftTime=3
  }
  function cancel(reason='Trip cancelled'){
@@ -322,7 +380,7 @@ const Dispatch=(()=>{
  function fleetBoard(){
   if(s.free||!floorLevel(40))return ''
   s.leases??={}
-  const available=s.owned.filter(k=>k!==s.car)
+  const available=s.owned.filter(k=>k!==s.car&&!Company.busy(s,false,k))
   return card(row('Fleet dispatch','Level 40')+info('Assign spare vehicles to five-minute deliveries. Only active driving time counts.')+
    (available.length?available.map(k=>{
     const trip=s.leases[k],income=round(155+(T.prices[k]**.55)*.9)
@@ -337,6 +395,54 @@ const Dispatch=(()=>{
     },trip?'seaButton':'',!!trip&&trip.left>0))
    }).join(''):info('Purchase a second vehicle to dispatch a driver.')))
  }
+ let cupResult=null,fareNotice="",fareUntil=0
+ const cupStars=n=>'<span class="cupStars" aria-label="'+n+' of 3 stars">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
+ function cupTeaser(){
+  const n=CoastCup.total(s)
+  return button('<span><small>LEVEL 1+ &nbsp; / &nbsp; PACIFICA</small><b>Coast Cup</b></span><span>'+n+' / 24 ★ &nbsp; ›</span>',()=>open('Cup'),'cupTeaser')
+ }
+ function runCup(i){
+  const e=CoastCup.events[i]
+  if(s.free||!e||e.need>CoastCup.total(s)||s.job||race||s.rental||trial||plane||s.island||endless)return
+  cupResult=null;offer=null;online=false
+  close();clearNav()
+  const r=CoastCup.prepare(i)
+  reset(...racePoint(r,0,r.mode?2.55:r.c===courses[0]?0:-2.55))
+  stageRace(r)
+ }
+ function cupBoard(){
+  const C=CoastCup,n=C.total(s),cardTitle=['race','line','rush','drift']
+  const types=['Grid race','Precision','Time bank','Drift']
+  const lock=s.island?'Fly back to Pacifica to race.':race?'Finish or leave your current race first.':
+   s.job||s.rental||trial?'Finish your trip, rental or test drive first.':endless?'Return to Pacifica first.':''
+  const next=C.prizes.find(([need])=>need>n)
+  const prize=next?(next[0]-n)+' ★ to '+esc(defaults[next[1]].name):n<24?(24-n)+' ★ to the $40,000 bonus':'Perfect season'
+  const c=cupResult
+  const nextRace=C.events.findIndex((e,i)=>n>=e.need&&!s.cup?.[i]&&i!==c?.i)
+  const result=!c||race?'':card(row(C.events[c.i].name,cupStars(c.stars))+
+   info(c.detail+(c.extra?' · +'+c.extra+' new ★':''))+
+   (c.amount?'<b>+'+money(c.amount)+' &nbsp; · &nbsp; +'+c.xp+' XP</b>':info('Try again for your first star.'))+
+   (c.earned.length?info('Added to Fleet · '+c.earned.map(esc).join(', ')):'')+
+   (c.bonus?info(money(c.bonus)+' bonus included'):'')+
+   (c.unlocked.length?info('Unlocked · '+c.unlocked.join(' / ')):'')+
+   actions(button('Retry',()=>runCup(c.i),'',!!lock),
+    nextRace<0?'':button('Next event',()=>runCup(nextRace),'sunButton',!!lock),
+    button('Fleet',()=>open('Fleet'))),'sky cupResult')
+  const rows=C.events.map((e,i)=>{
+   const earned=s.cup?.[i]||0,locked=e.need>n,type=types[cardTitle.indexOf(e.type)]
+   return '<section class="cupRound '+(locked?'locked':'')+'">'+
+    '<div class="cupRow"><span class="cupNumber">'+String(i+1).padStart(2,'0')+'</span><div><small>'+type+'</small><h3>'+e.name+'</h3></div>'+
+    (locked?'<span class="cupLock">'+e.need+' ★</span>':cupStars(earned))+'</div>'+
+    (locked?'':info(C.goal(e))+button((earned?'Replay':'Start')+' · '+courses[e.course].name,()=>runCup(i),i===nextRace?'sunButton':'',!!lock))+'</section>'
+  }).join('')
+  return '<div class="cupBanner"><small>Pacifica &nbsp; / &nbsp; 08 rounds</small><b>Coast Cup</b><span>'+n+' / 24 ★</span>'+
+   '<progress max="24" value="'+n+'"></progress><em>'+prize+'</em></div>'+
+   result+(lock?info(lock):'')+
+   '<div class="cupSkill"><span>'+RivalModels.match().label+' class</span><select id="cupSkill" aria-label="Rival difficulty">'+
+   skillNames.map((name,i)=>'<option value="'+i+'" '+(i===raceDifficulty?'selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
+   rows+'<h3>Prize garage</h3>'+C.prizes.map(([cost,k])=>card(row(esc(defaults[k].name),n>=cost?'Earned':cost+' ★'))).join('')+
+   info('Your best stars in each round count. Prize cars go straight to Fleet. Already own one? Earn $5,000 instead. All 24 stars pay an extra $40,000.')
+ }
  function seriesCard(){
   if(s.free||!floorLevel(10))return ''
   const left=courses.filter(c=>!s.series.includes(c.name))
@@ -350,7 +456,7 @@ const Dispatch=(()=>{
   const points=j.path.map(loc),d=j.distance,rate=s.fast&&!s.free?12:1
   return card(row(T.services[j.kind],esc(j.type))+
    (accepted?info('Stop '+(j.stage+1)+' of '+points.length+'  ·  '+j.quality.toFixed(1)+' ★'):`<div class="cash">${money(j.base*rate)}</div><small>Guaranteed · up to ${money(j.tip*rate)} tip ${rate>1?"· 12× included":""}</small><progress id="expiry" value="${j.expires}" max="30"></progress>`)+
-   '<canvas id="offerMap" width="720" height="220" aria-label="Pickup and drop-off preview"></canvas>'+
+   shiftCard(j)+'<canvas id="offerMap" width="720" height="220" aria-label="Pickup and drop-off preview"></canvas>'+
    stats([['Route',miles(d)],['Estimate',ceil(j.eta/60)+' min'],[j.kind===3?'Freight':'Items / stops',j.cargo?j.cargo+' kg':j.kind===0?j.items:points.length],['Demand',j.surge.toFixed(2)+'×']])+
    '<div>'+points.map((p,i)=>`<div class="routePoint"><small>${i===0?'Pick up':i===points.length-1?'Drop off':'Stop '+i}${i<j.stage?' · Done':''}</small><h3>${p.name}</h3></div>`).join('')+'</div>'+
    info(esc(j.note))+(accepted?actions(link('Resume GPS',()=>{navigate(active());close()}),button('Cancel',()=>{cancel();render()},'endButton')):actions(button('Decline',()=>{offer=null;request();render()}),button('Accept · <span id="sec">'+ceil(j.expires)+'s</span>',accept,'seaButton'))),'sky')
@@ -358,10 +464,11 @@ const Dispatch=(()=>{
  function workTab(){
   const opts=kind===4?['City route','Airport arrivals','Airport departures']:kind===1?T.rides.map(t=>t[0]):kind===2?['5 stops','10 stops','20 stops','30 stops']:kind===0?['Nearby','Stacked · Lv 3','Grocery · Lv 3','Priority · Lv 8','Catering · Lv 12']:[]
   let why=requirement()
-  return (s.job?jobCard(s.job,true):`<div class="split"><h2>${T.services[kind]}</h2>${button(online?'Go offline':'Go online',()=>{online=!online;offer=null;if(online)request();render()},online?'endButton':'seaButton',!!why)}</div>`+
+  return (!s.free&&!s.job&&!offer&&!race?cupTeaser():'')+(s.job?jobCard(s.job,true):`<div class="split"><h2>${T.services[kind]}</h2>${button(online?'Go offline':'Go online',()=>{online=!online;offer=null;if(online)request();render()},online?'endButton':'seaButton',!!why)}</div>`+
    '<select id="serviceApp" aria-label="Service">'+T.services.map((t,i)=>`<option value="${i}" ${i===kind?'selected':''}>${t}  ·  Lv ${T.requirements[i]}</option>`).join('')+'</select>'+
    (opts.length?'<select id="typeApp" aria-label="Order type">'+opts.map((t,i)=>`<option value="${i}" ${i===option?'selected':''} ${kind===0&&level()<[1,3,3,8,12][i]?'disabled':''}>${t}</option>`).join('')+'</select>':'')+
    (why?card(info(why)+actions(button('View fleet',()=>open('Fleet')))):offer?jobCard(offer,false):info('Go online for local requests. Park within 8 m of each marker and press E.')))+
+   (!s.free&&!s.job&&!offer?shiftCard():'')+
    stats([['Accepted',round(s.accepts/max(1,s.offers)*100)+'%'],['Completed',round(s.completed/max(1,s.accepts)*100)+'%'],['Driver',s.stars.toFixed(2)+' ★'],['Earned',money(s.earn)],['SunDash',money(s.dashEarn)],['Per online hour',money(s.earn/max(.01,s.onlineTime/3600))]])+
    '<h3>Trip history</h3>'+history()
  }
@@ -375,6 +482,27 @@ const Dispatch=(()=>{
   if(s.repairs)delete s.repairs[s.car]
   s.fuel[s.car]=1;s.wear[s.car]=0;damageLast=0;repair();flash('Service complete · '+money(s.free?0:cost));persist();render()
  }
+ function roadsideFix(){
+  if(!breakdown())return
+  if(abs(speed)>.7||abs(lat)>.7)return flash('Stop for roadside service')
+  const fee=VehicleCondition.roadside(s)
+  if(!T.spend(s,fee))return
+  // Leave the collision estimate and a workshop visit outstanding.
+  if(wear()>=1)s.wear[s.car]=.6
+  if(!fuel())s.fuel[s.car]=.06
+  flash('Roadside service · '+money(fee));persist();render()
+ }
+ function maintenance(){
+  if(!s.expenses)return info('Fuel and wear are off. Enable them in Career.')
+  const remaining=max(0,ceil((1-wear())*ratings.interval))
+  if(breakdown()){
+   const issue=wear()>=1?ratings.fault:models[vehicle].ev?'Battery empty':'Out of fuel'
+   return card(row(issue,'Power limited')+info('Stop for temporary repairs or emergency energy. Full service is available at a station.')+
+    actions(link('Roadside fix · '+money(VehicleCondition.roadside(s)),roadsideFix)))
+  }
+  const advice=wear()>=.85?'Workshop recommended · Reduced power. ':wear()>.5?'Workshop recommended. ':''
+  return info(advice+'About '+remaining+' mi of normal driving until breakdown. Hard driving and crashes shorten this estimate.')
+ }
  function buy(i){
   if(!s.free&&!s.owned.includes(i)){
    if(!floorLevel(T.limits[i])||!T.spend(s,T.prices[i]))return flash('Check your level and balance')
@@ -384,44 +512,52 @@ const Dispatch=(()=>{
   online=false;offer=null;persist();close()
  }
  function sell(i){
-  if(s.car===i||!s.owned.includes(i)||s.leases?.[i]||trial)return
+  if(s.car===i||!s.owned.includes(i)||s.leases?.[i]||Company.busy(s,false,i)||trial)return
+  if(s.company?.taxi)delete s.company.taxi.wear[i]
   s.owned.splice(s.owned.indexOf(i),1);s.cash+=T.prices[i]*.67;persist();render()
  }
  function fleet(){
   const i=s.car,{d:p,energy,repair}=serviceFees()
   if(s.rental)return row(name(i),'Contract rental')+info('Rental ends after one job. Your vehicle returns when the trip ends.')+actions(button('Return vehicle',()=>{returnRental();render()},'',!!s.job),button('Find work',()=>open('Work'),'sunButton'))
   const own=s.owned.includes(i)
-  return row(name(i),money(s.cash))+stats([['Energy',round(fuel()*100)+'%'],['Condition',round((1-wear())*100)+'%']])+
+  return row(name(i),money(s.cash))+VehicleCondition.ratings(ratings)+
+   info('Reliability estimates in-game miles between breakdowns. Durability reduces wear from crashes and hard driving.')+
+   stats([['Energy',round(fuel()*100)+'%'],['Condition',round((1-wear())*100)+'%']])+maintenance()+
    info(servicePoint()?'Energy '+money(s.free?0:energy)+' · Maintenance '+money(s.free?0:repair):p.name+' · '+miles(near(p)))+
    actions(button(servicePoint()?'Fill & repair':'Route to fuel / EV',()=>{if(servicePoint())refill();else{navigate(p);close()}}),button('Customize',()=>{close();pause(true)}),button('Real cars',()=>{close();pause(true);$('pages').scrollTop=0},'sunButton'))+
-   actions(...['Motor','Tires','Suspension','Brakes',...(models[vehicle].ev||i>=16?[]:['Exhaust'])].map(k=>button((s.upgrades[i]?.includes(k)?'✓ ':'')+k,()=>{
+   actions(...['Motor','Tires','Suspension','Brakes','Cooling',...(models[vehicle].ev||i>=16?[]:['Exhaust'])].map(k=>button((s.upgrades[i]?.includes(k)?'✓ ':'')+k,()=>{
     const a=s.upgrades[i]??=[]
     if(!a.includes(k)&&T.spend(s,450)){a.push(k);choose(i,false,edition);persist();render()}
-   },'',s.upgrades[i]?.includes(k)||!!s.job)))+info('Upgrade kits · $450 each. Paint and rim options in Customize.')+
-   fleetBoard()+Array.from({length:20},(_,j)=>j).sort((a,b)=>T.limits[a]-T.limits[b]).map(k=>{
-    let mine=s.free||s.owned.includes(k),m=baseModels[k<16?k:configs[k-16][0]]
+   },'',s.upgrades[i]?.includes(k)||!!s.job)))+info('Kits cost $450 each. Motor adds power at the cost of reliability. Cooling extends service life. Brakes and suspension improve handling and durability.')+
+   (s.free?'':actions(button('Taxi service',()=>open('Taxi'))))+fleetBoard()+Array.from({length:20},(_,j)=>j).sort((a,b)=>T.limits[a]-T.limits[b]).map(k=>{
+    let working=Company.busy(s,false,k),mine=s.free||s.owned.includes(k),m=k===i?models[vehicle]:fleetSpec(k)
     const hire=({7:225,9:240,10:270,16:45,17:250,18:90,19:12})[k]
-    return card(row(name(k),mine?k===i?'Driving':'Owned':'Level '+T.limits[k])+info(k<16?round((k===i?models[k]:m).power/745.7)+' hp · '+(k===i?models[k]:m).mass+' kg · '+(m.ev?'Electric':'Petrol'):['Parcel service','Tractor · T to hitch','36 seats · E doors','Resort vehicle'][k-16])+
-    actions(button(s.leases?.[k]?'On duty':mine?'Drive':'Buy '+money(T.prices[k]),()=>buy(k),'sunButton',!floorLevel(T.limits[k])||!!s.job||!!trial||!!s.leases?.[k]),
-     !s.free&&mine&&i!==k?button('Sell '+money(T.prices[k]*.67),()=>sell(k),'',!!s.job||!!trial||!!s.leases?.[k]):!mine?button('Test 60 s',()=>{trial={car:i,left:60};choose(k);close()},'',!!s.job||!!trial):'',
+    return card(row(k<16?m.name:name(k),mine?k===i?'Driving':'Owned':'Level '+T.limits[k])+info(k<16?round(m.power/745.7)+' hp · '+m.mass+' kg · '+(m.ev?'Electric':'Petrol'):['Parcel service','Tractor · T to hitch','36 seats · E doors','Resort vehicle'][k-16])+
+    VehicleCondition.ratings(k===i?ratings:VehicleCondition.stats(m,s.upgrades[k]))+
+    actions(button(working?'On shift':s.leases?.[k]?'On duty':mine?'Drive':'Buy '+money(T.prices[k]),()=>buy(k),'sunButton',working||(!mine&&!floorLevel(T.limits[k]))||!!s.job||!!trial||!!s.leases?.[k]),
+     !s.free&&mine&&i!==k?button('Sell '+money(T.prices[k]*.67),()=>sell(k),'',working||!!s.job||!!trial||!!s.leases?.[k]):!mine?button('Test 60 s',()=>{trial={car:i,left:60};choose(k);close()},'',!!s.job||!!trial):'',
      !mine&&hire?button('Rent 1 trip · '+money(hire),()=>rent(k,hire),'',!!s.job||!!trial||!floorLevel(T.limits[k])):''))
    }).join('')
  }
 
 
+ function passportLink(){
+  return button('<span>Scenic passport</span><span>'+Passport.count(s)+' / '+Passport.total+' &nbsp; ›</span>',()=>open('Passport'),'passportLink')
+ }
  function profile(){
   let value=(list,label,cost,minLevel)=>button(list.includes(s.island)?label+' owned':label+' · '+money(cost),()=>{
    if(T.spend(s,cost)){list.push(s.island);persist();render()}else flash('Insufficient balance')
   },'',list.includes(s.island)||!floorLevel(minLevel))
   return row(s.free?'Free Roam':T.rank(s)[1],s.free?'All vehicles':'Lv '+level())+
    (s.free?'':`<progress value="${s.xp%100}" max="100"></progress>`)+
+   (s.free?'':Business.links(s,button,open)+passportLink())+
    stats([['Balance',money(s.cash)],['Experience',s.xp+' XP'],['Miles driven',s.miles.toFixed(1)],['Miles flown',s.airMiles.toFixed(1)],['Pilot rating',s.airStars.toFixed(2)+' ★'],['Expenses',money(s.costs)]])+
    actions(link('Save',()=>persist(true)),s.free?'':button('Export',exportSave),s.free?'':button('Import',importSave))+
    actions(button('Main menu',startMenu),button('Race events',()=>{close();pause(true);selectTab(2)},'',!!s.job||!s.island&&level()<10))+
    actions(s.free?button('Fuel & wear '+(s.expenses?'on':'off'),()=>{s.expenses=!s.expenses;persist();render()}):button('Accelerated '+(s.fast?'on':'off'),()=>{s.fast=!s.fast;persist();render()}),button(s.insurance?'Insured':'Insure · $650',()=>{if(T.spend(s,650)){s.insurance=true;persist();render()}},'',s.insurance))+
    (s.free?'':card(row('Collision repairs',money(serviceFees().repair))+info('Workshop pricing adds parts and labor to maintenance. Insurance covers 90% above $250. Resetting the car keeps the estimate until service.')+
     actions(button(s.shopRates?'Workshop rates on':'Workshop rates off',()=>{s.shopRates=!s.shopRates;persist();render()},s.shopRates?'seaButton':''))))+
-   seriesCard()+card(row('Local storage',s.island?'Aurelia':'Pacifica')+info('Garage adds a service bay at the local distribution center. Private hangar waives aircraft fuel costs.')+actions(value(s.garages,'Garage',4800,3),value(s.hangars,'Hangar',38000,20)))+
+   (s.free?'':cupTeaser())+seriesCard()+card(row('Local storage',s.island?'Aurelia':'Pacifica')+info('Garage adds a service bay at the local distribution center. Private hangar waives aircraft fuel costs.')+actions(value(s.garages,'Garage',4800,3),value(s.hangars,'Hangar',38000,20)))+
    T.levels.map(([n,title,text])=>card(row(title,(floorLevel(n)?'✓ ':'')+'Lv '+n)+info(text))).join('')
  }
  let filter='All',query=''
@@ -440,7 +576,7 @@ const Dispatch=(()=>{
   }
   return `<canvas id="islands" class="world" width="1100" height="350"></canvas>`+
   info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.')+
-  actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
+  (s.free?'':passportLink())+actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
   `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All',...(s.island?['Explore']:[]),'Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
  }
  function chart(){
@@ -554,11 +690,18 @@ const Dispatch=(()=>{
  function render(){
   const restoreY=overlay.querySelector('.body')?.scrollTop||0
   choices=[];overlay.hidden=false;overlay.className=''
-  const tabs=page==='starter'?[]:plane?['Flight','World']:['Work','Fleet','Flight','World','Career']
-  const html=page==='starter'?starter():page==='Work'?workTab():page==='Fleet'?fleet():page==='World'?world():page==='Flight'?hangar():profile()
-  overlay.innerHTML=`<div class="sheet ${page==='World'?'wideSheet':''}"><div class="sheetHead"><div class="split"><div><small>${s.free?'Sundrive · coast to coast':'Sundrive · level '+level()}</small><h3>${page==='starter'?'New Career':plane?A.types[plane.id].name:s.free?'Free Roam':money(s.cash)}</h3></div>${button('✕',page==='starter'?startMenu:close)}</div>${tabs.length?'<div class="tabs">'+tabs.map(t=>button(t,()=>open(t),t===page?'selected':'')).join('')+'</div>':''}</div><div class="body">${html}</div></div>`
+  const tabs=page==='starter'?[]:plane?['Flight','World']:['Work',...(s.free?[]:['Cup']),'Fleet','Flight','World','Career']
+  const agency=page==='Taxi'||page==='Airline'
+  const current=agency||page==='Passport'?'Career':page
+  const html=agency?Business.desk(s,page==='Airline',{button,card,row,actions,info,esc,money,open,persist,render,trial}):
+   page==='Passport'?Passport.menu(s,button,navigate,close,persist,render):
+   page==='starter'?starter():page==='Cup'?cupBoard():page==='Work'?workTab():
+   page==='Fleet'?fleet():page==='World'?world():page==='Flight'?hangar():profile()
+  overlay.innerHTML=`<div class="sheet ${page==='World'?'wideSheet':''}"><div class="sheetHead"><div class="split"><div><small>${s.free?'Sundrive · coast to coast':'Sundrive · level '+level()}</small><h3>${page==='starter'?'New Career':plane?A.types[plane.id].name:s.free?'Free Roam':money(s.cash)}</h3></div>${button('✕',page==='starter'?startMenu:close)}</div>${tabs.length?'<div class="tabs">'+tabs.map(t=>button(t,()=>open(t),t===current?'selected':'')).join('')+'</div>':''}</div><div class="body">${html}</div></div>`
   overlay.querySelector('.selected')?.scrollIntoView?.({block:'nearest',inline:'nearest'})
   if(page==='Work'&&(s.job||offer))tripSketch(s.job||offer)
+  if(agency)Business.setup(s,page==='Airline',money,esc)
+  if($('cupSkill'))$('cupSkill').onchange=e=>selectRaceSkill(+e.target.value)
   if($('serviceApp'))$('serviceApp').onchange=e=>{kind=+e.target.value;option=0;online=false;offer=null;render()}
   if($('typeApp'))$('typeApp').onchange=e=>{option=+e.target.value;offer=null;if(online)request();render()}
   if(page==='World'){
@@ -579,12 +722,15 @@ const Dispatch=(()=>{
  function guide(){
   if(!started||page||plane||race||paused){work.hidden=true;return}
   let msg='',j=s.job
-  if(j){
+  if(breakdown())msg='E · Roadside fix · '+(wear()>=1?ratings.fault:models[vehicle].ev?'Battery empty':'Out of fuel')
+  else if(j){
    let p=active()
    if(near(p)>8){
     if(!destination||clock-lastNavJob>12&&metric(destination,[p.x,p.z])>18){navigate(p);lastNavJob=clock}
     const left=destination?max(near(p),routeLength):near(p)
-    msg=(j.stage+1)+'/'+j.path.length+' · '+p.name+' · '+(left>1500?miles(left):round(left)+' m')+' · '+max(1,ceil(left/710))+' min'
+    let eta=max(1,ceil(left/710))+' min'
+    if(!s.free&&!j.interval&&(s.shiftGoals||0)%3&&j.elapsed<=j.eta)eta=shiftClock(j)+' left'
+    msg=(j.stage+1)+'/'+j.path.length+' · '+p.name+' · '+(left>1500?miles(left):round(left)+' m')+' · '+eta
    }else msg=abs(speed)>.55?'Park in the marked bay':j.elapsed<j.wait?'Pickup in '+ceil(j.wait-j.elapsed)+' s':j.ready>j.elapsed?'Preparing · '+ceil(j.ready-j.elapsed)+' s':j.kind===4?doors?hold>0?'Boarding…':'E · Close doors':'E · Open doors':j.stage?'E · Complete stop':'E · Collect'
    if(j.interval&&j.stage&&near(p)>8){
     const t=round(j.started+j.interval*j.stage-j.elapsed)
@@ -596,7 +742,8 @@ const Dispatch=(()=>{
   else if(servicePoint())msg='E · Service / charge'
   else if(offer)msg='P · '+T.services[offer.kind]+' · '+money(offer.base*(s.fast&&!s.free?12:1))+' · '+ceil(offer.expires)+'s'
   else if(trial)msg='Test drive · '+ceil(trial.left)+'s'
-  else if(!s.free)msg='P · Level '+level()+'   /   '+money(s.cash)+'   /   '+round(fuel()*100)+'%'
+  else if(!s.free&&clock<fareUntil)msg=fareNotice
+  else if(!s.free)msg=Passport.guide(s)||'P · Level '+level()+'   /   '+money(s.cash)+'   /   '+round(fuel()*100)+'%'
   work.hidden=!msg;document.body.classList.toggle('working',!!msg)
   if(work.textContent!==msg)work.textContent=msg
  }
@@ -611,6 +758,15 @@ const Dispatch=(()=>{
    }else if(online&&!s.job&&(shiftTime-=dt)<=0){request();if(page==='Work')render()}
   }
   if(paused)return
+  if(!s.free&&s.company){
+   const before=s.cash,taxi=s.company.taxi?.trips,air=s.company.air?.trips
+   if(Company.tick(s,dt)){
+    const t=taxi!==s.company.taxi?.trips,a=air!==s.company.air?.trips
+    fareNotice=t||a?(t&&a?'Companies':a?s.company.air.name:s.company.taxi.name)+'  +'+money(s.cash-before):'Shift ended · Check your company'
+    fareUntil=clock+3
+    persist()
+   }
+  }
   if(clock-lastSave>8){lastSave=clock;persist()}
   if(plane){
    flightAudio()
@@ -628,15 +784,23 @@ const Dispatch=(()=>{
    return
   }
   if(s.island)Aurelia.discover()
+  if(!s.free&&!endless&&!trial&&!race&&!s.job){
+   const reward=Passport.tick(s,dt,navigate)
+   if(reward){flash(reward);persist()}
+  }
   hold=max(0,hold-dt)
   if(trial&&(trial.left-=dt)<=0){const k=trial.car;trial=null;choose(k);flash('Test drive complete')}
   const j=s.job,d=abs(speed)*dt,hit=max(0,damage-damageLast)
   damageLast=damage;s.miles+=d/T.mile;s.hours+=dt/3600
   if(s.leases&&!trial&&d>0)for(const id in s.leases)s.leases[id].left=max(0,s.leases[id].left-dt)
-  if(s.expenses&&!trial){
+  if(roadWear()){
+   const prior=wear(),energy=fuel()
    s.fuel[s.car]=max(0,fuel()-d/(s.car===17?300000:480000)*(1+abs(longAcc)*.14+speed*speed*.00028))
    if(hit&&!s.free)quoteImpact(hit)
-   s.wear[s.car]=min(1,wear()+hit+d/1300000)
+   s.wear[s.car]=VehicleCondition.advance(ratings,prior,d/T.mile,hit,longAcc,omega*speed,abs(speed)/(models[vehicle].limit||78))
+   if(breakdown()&&prior<1&&energy>0){flash('Power limited · Stop for roadside service');persist()}
+   else if(prior<.85&&wear()>=.85)flash('Service soon · Reduced power')
+   else if(prior<=.5&&wear()>.5)flash('Workshop recommended · Open Fleet')
   }
   if(j){
    j.elapsed+=dt;j.travel+=d
@@ -653,8 +817,6 @@ const Dispatch=(()=>{
   if(s.car===17)v.mass=8400+(trailer?trailer.mass:0)
   if(trailer)trailer.a+=dt*speed*sin(yaw-trailer.a)/7.4
   if(doors||hold>0)speed=lat=0
-  if(s.expenses&&fuel()<=0)speed=clamp(speed,-3,3)
-  if(wear()>.7)speed=clamp(speed,-6,18)
   if(s.upgrades[s.car]?.includes('Brakes')&&brakePressure>.1)speed*=exp(-dt*.22*brakePressure)
  }
  function hitch(){
@@ -953,15 +1115,16 @@ const Dispatch=(()=>{
   const ready=near(here())<60&&abs(speed)<1&&!s.job&&!s.rental&&!race&&!trial&&!endless
   const title=T.code(s.island)+' → '+T.code(1-s.island)
   let choicesHtml=A.types.map(m=>{
-   const owns=s.free||s.planes.includes(m.id),eligible=floorLevel(m.level)&&A.allowed(m.id,lane),price=m.id===0?0:m.price
+   const busy=Company.busy(s,true,m.id),owns=s.free||s.planes.includes(m.id),eligible=floorLevel(m.level)&&A.allowed(m.id,lane),price=m.id===0?0:m.price
    return card(row(m.name,m.kind)+info(round(m.cruise*1.944)+' kt · '+m.span+' m span · '+m.mass.toLocaleString()+' kg · Lv '+m.level)+info(A.allowed(m.id,lane)?loadPlan(m).label+' · approx. '+ceil(A.routeLength(airway)/(m.cruise*.82*60)+2)+' min':'Choose a longer runway')+
-    actions(button(owns?'Board':price?'Buy '+money(price):'Enroll free',()=>{
+    actions(button(busy?'On shift':owns?'Board':price?'Buy '+money(price):'Enroll free',()=>{
      if(!owns){if(!T.spend(s,price))return flash('Not enough funds');s.planes.push(m.id);persist();render();return}
      board(m.id)
-    },'sunButton',!eligible||!ready),owns&&!s.free&&m.id!==0?button('Sell',()=>{s.cash+=price*.65;s.planes=s.planes.filter(v=>v!==m.id);persist();render()}):''))
+    },'sunButton',busy||!eligible||!ready),owns&&!s.free&&m.id!==0?button('Sell',()=>{if(busy)return;s.cash+=price*.65;s.planes=s.planes.filter(v=>v!==m.id);if(s.company?.air)delete s.company.air.wear[m.id];persist();render()},'',busy):''))
   }).join('')
   return row(title,T.gap/T.mile+' statute miles')+info(ready?'Parked at the flight line. Choose a contract and board.':'Park inside the gold flight school marker to board. Finish road jobs and return any rental first.')+
    actions(button('Drive to airport · '+miles(near(here())),()=>{navigate(here());close()},'seaButton',!!s.job||endless))+
+   (s.free?'':actions(button('Airline',()=>open('Airline'))))+
    card('<h3>Flight plan</h3>'+info('Training unlocks at level 18. Depart and climb through 400 feet to qualify. Land and stop on the other island to unlock it.')+
    '<select id="fContract" aria-label="Flight contract">'+contracts.map((n,i)=>`<option value="${i}" ${i===contract?'selected':''} ${level()<gates[i]?'disabled':''}>${n}</option>`).join('')+'</select>'+
    brief()+actions(button('Taxi from apron',()=>{longTaxi=true;render()},longTaxi?'seaButton':''),button('Start at runway',()=>{longTaxi=false;render()},longTaxi?'':'seaButton'))+
@@ -1007,6 +1170,7 @@ const Dispatch=(()=>{
  }
  function saveKeys(){try{localStorage.setItem('sundrive.binds',JSON.stringify({axes,binds}))}catch{}}
  function board(id){
+  if(Company.busy(s,true,id))return
   if(near(here())>60||abs(speed)>1||s.job||s.rental||trial||race||!floorLevel(A.types[id].level)||!s.free&&!s.planes.includes(id))return
   if(!A.allowed(id,lane)||!floorLevel(gates[contract]))return flash('Check runway and license')
   if(!s.trained&&!s.free&&contract!==0)return flash('Complete flight training first')
@@ -1565,6 +1729,7 @@ const Dispatch=(()=>{
    return true
   }
   if(k==='t'&&s.car===17){if(!e.repeat)hitch();return true}
+  if(k==='e'&&breakdown()){if(!e.repeat)open('Fleet');return true}
   if(k==='e'&&(s.job||near(here())<60||servicePoint()||offer)){if(!e.repeat)interact();return true}
   return false
  }
@@ -1574,7 +1739,7 @@ const Dispatch=(()=>{
   overlay.onclick=e=>{let b=e.target.closest('button[data-job]');if(b&&!b.disabled)choices[+b.dataset.job]?.({currentTarget:b})}
   $('phoneOpen').onclick=()=>open()
   $('globe').onclick=()=>open('World')
-  work.onclick=()=>{if(s.job?.kind===3&&s.job.stage&&!trailer)hitch();else if(s.job||servicePoint()||near(here())<60)interact();else open()}
+  work.onclick=()=>{if(breakdown())open('Fleet');else if(s.job?.kind===3&&s.job.stage&&!trailer)hitch();else if(s.job||servicePoint()||near(here())<60)interact();else open()}
   flightControls()
   $('airStrip').innerHTML=[['menu','Flight<span> · P</span>'],['electric','Battery'],['start','Engine'],['radio','ATC'],['autopilot','AP<span> · B</span>'],['brake','Brake'],['flaps','Flaps'],['gear','Gear'],['camera','View'],['map','Map']].map(([k,n])=>`<button data-air="${k}">${n}</button>`).join('')
   $('airStrip').onclick=e=>{let k=e.target.closest('[data-air]')?.dataset.air;if(k==='menu'||k==='map')open(k==='map'?'World':'Flight');else if(k)command(k)}
@@ -1749,6 +1914,7 @@ const Dispatch=(()=>{
    }
    marker(b,p,full);b.restore()
   }
+  if(!s.free&&!s.job&&!race&&!endless)Passport.map(s,b,scale,full)
   if(s.job){
    b.save()
    b.strokeStyle='#ffbc73';b.setLineDash([5/scale,5/scale]);b.lineWidth=1.8/scale;b.beginPath()
@@ -1766,9 +1932,14 @@ const Dispatch=(()=>{
  }
  function raceFinish(r){
   if(!started||s.free)return
+  if(r.cup){
+   const result=CoastCup.settle(s,r)
+   if(result){cupResult=result;persist();open('Cup')}
+   return
+  }
   const win=!r.mode&&r.place===1
   T.award(s,r.c.name,win?1250:430,80)
-  if(win&&!r.c.meridian&&!s.series.includes(r.c.name)){
+  if(win&&courses.includes(r.c)&&!s.series.includes(r.c.name)){
    s.series.push(r.c.name)
    if(courses.every(c=>s.series.includes(c.name))){
     s.cash+=25000;s.earn+=25000
@@ -1777,7 +1948,7 @@ const Dispatch=(()=>{
   }
   persist()
  }
- return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,
+ return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,
   get state(){return s},get plane(){return plane},get boarding(){return hold},get doors(){return doors},get trailer(){return trailer},get started(){return started},get page(){return page},
   get busy(){return !!(trial||s.rental||s.job||plane)},get onIsland(){return s.island===1},
   poll(){if(plane)try{joystick=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}},

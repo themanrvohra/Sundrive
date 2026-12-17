@@ -37,9 +37,36 @@ Search for **parking** in **P → World** to route to any of ten ground-floor pa
 
 For sound, press **M**. With an aircraft selected, use **P → Flight audio** to set the master, aircraft, wind, precipitation and effects levels. The engine setting is saved separately for each aircraft and car.
 
-## Start a business
+## Career
 
-1. Choose **New Career**. Buying a Comet RS leaves $6,500 of the initial $15,000. Accelerated progression starts enabled with 12× job pay and 5× XP. You can change it in **P → Career**.
+Open the in-game phone with **P** or tap the phone icon. Keep playing on an existing save using **Continue Career**. Open **Career → Export** to back up your save.
+
+### Coast Cup
+
+From level 1 on Pacifica, choose **Cup** to run eight events. The first three are open immediately. Each round saves your highest star count. Retry a round for missed stars, or select the next event from the results. Earn a BMW M4 at five stars, a Ferrari F40 at eleven and a Lamborghini Aventador at eighteen. Already own the prize? You receive $5,000 instead. Earn all 24 stars for an extra $40,000. The level 10 Island Championship remains separate.
+
+### Start a business
+
+Open **Career → Taxi service** at level 5 or **Career → Airline** at level 20 after passing flight school. Enter a company name and save it. Hire a driver or pilot, choose a spare vehicle or a per-trip lease, then compare the routes. **Start shift** reserves the vehicle. A leased vehicle comes with service included.
+
+Close the phone to let shifts run. Your balance updates after each trip, with wages, fuel and any lease cost deducted. The shifts pause in menus and when closed. A shift repeats until you stop it or the assigned vehicle needs maintenance. Stopping a shift forfeits the unfinished fare and immediately releases that vehicle. You can then drive, fly, service or sell it.
+
+Each crew member has a specialty that adds 10% to the fare on one route. Crew gain skill from trips or paid training. At 15 reputation, premium routes open. You can also upgrade your office three times. Net fares on the dashboard exclude separate hiring, service, training and upgrade purchases.
+
+### Scenic passport
+
+Choose **World → Scenic passport** to see eight road trips across the two islands. Pick **Drive** and follow the numbered stops. Stay within 20 metres of each stop below 5 mph for one second. The first visit earns XP and a completed trio earns cash. Each island awards its own garage at six stamps and hangar at twelve.
+
+### Fleet and maintenance
+
+Handling and durability are game ratings out of 100. Reliability estimates the in-game miles between breakdowns at ordinary pace. Impacts and hard use shorten that distance. Multiple editions of the same owned Fleet slot share its wear. Racing suspends career wear. A breakdown cuts available power. Stop and open Fleet for a roadside fix, then visit a service point for full repairs. Commercial shifts track maintenance separately.
+
+### Jobs and flight school
+
+Road jobs have three repeating shift goals. Earn four stars, beat the estimate, then beat the estimate with at least 4.5 stars. A five-star on-time delivery pays extra. Missing a goal leaves completed steps intact.
+
+
+1. Choose **New Career**. Buying the first starter car leaves $6,500 of the initial $15,000. Accelerated progression starts enabled with 12× job pay and 5× XP. You can change it in **P → Career**.
 2. Open **P → Work**, select SunDash, then **Go online**. The preview shows stops in order. Accept before the 30-second timer ends. The map shows the road route for your current stop.
 3. Stop within eight meters of a marker, then use **E** or tap the action bar. At restaurants, start preparation and collect when ready. Stop again to deliver. A smoother, quicker route helps preserve tips.
 4. Use **P → Fleet** to service vehicles, rent for one job, buy, sell, test-drive or install parts. The **Customize** option opens the main vehicle menu. Press **G** to inspect GPS. The **World** button opens the two-island chart and searchable directory.
