@@ -446,10 +446,25 @@ body:not(.pilot) #flightDock,body.hub #flightDock{display:none}
  #dispatch .cupRow h3{font-size:15px}
 }
 /* Garage and Fleet use the same three in-game vehicle ratings. */
-.carRatings{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:6px;margin:9px 0;font:600 11px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums;color:#c7d5df}
+.carRatings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:9px 0;font:600 11px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums;color:#c7d5df}
 .carRatings>span{padding:7px 4px;text-align:center;background:#07121d91;border-radius:9px}
 .carRatings b{display:block;color:#ffe1a6;font-size:14px;margin-top:2px}
 #garageRatings{padding-bottom:12px}
+#dispatch .repairBill{padding:13px 15px;border-color:#ffbe602e}
+#dispatch .repairBill .split:not(:first-child){margin:6px 0;color:#bbcadc;font-size:12px;font-variant-numeric:tabular-nums}
+#dispatch .repairBill .split b{color:#fafbff;font-weight:600}
+#dispatch .repairBill .actions button{min-height:40px;flex:1 1 138px;padding:9px 7px}
+@media(max-width:395px){
+ #dispatch .carRatings{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#garageRatings{container-type:inline-size}
+@container (max-width:320px){
+ #garageRatings .carRatings{grid-template-columns:1fr 1fr}
+}
+@container (max-width:180px){
+ #garageRatings .carRatings{grid-template-columns:1fr}
+ #garageRatings .carRatings span{display:flex;justify-content:space-between;align-items:center}
+}
 #garageRatings small{display:block;color:#b5c4d2;font:11px/1.4 Inter,sans-serif}
 @media(max-width:440px),(max-height:450px){
  .carRatings{gap:4px;margin:6px 0;font-size:10px}

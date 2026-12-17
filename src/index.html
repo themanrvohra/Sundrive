@@ -697,7 +697,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div class="row"><strong id="traceDist"></strong><span id="traceG"></span></div></aside>
 <button id="service" hidden>Service &amp; tune · E</button>
 <div id="instruments"><div id="tank"><span id="jet"></span><i><b id="tankFill"></b></i></div><div id="status" hidden></div><canvas id="rpm" width="540" height="540"></canvas><div id="readout"><div id="speed">0</div><div id="mph">MPH</div><div id="gear">N</div></div></div>
-<div id="hint"><span><kbd>Esc</kbd> Garage</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>R</kbd> Repair</span></div>
+<div id="hint"><span><kbd>Esc</kbd> Garage</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>R</kbd> Reset</span></div>
 <div id="touch"><button data-control="b" id="touchBoost" hidden>Boost</button><button id="slide" aria-label="Handbrake" data-control=" ">Drift</button><div class="pad">
 <div id="stick" role="group" aria-label="Steering joystick"><span></span><i></i></div><button data-control="a" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button data-control="d" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
 <div class="pad"><button data-control="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-control="w" id="gas" aria-label="Accelerate"><svg viewBox="0 0 24 24"><path d="m4 13 8-8 8 8M4 21l8-8 8 8"/></svg></button></div></div>
@@ -979,7 +979,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div id="pirLine" class="row wide"><button>Racing line</button><button>No guide</button></div>
 <div class="row wide"><button id="pirPractice">Practice</button><button id="pirTime">Time trial</button><button id="pirQualify">Qualify</button></div>
 <button id="pirLaunch" class="big">Start race</button>
-<p>Qualify to set a grid position. Stop in the pit lane by the numbered garages for tires, fuel and repairs. Choose weather below.</p>
+<p>Qualify to set a grid position. Stop in the pit lane by the numbered garages for tires and fuel. In Career, pay for repairs in Fleet. Choose weather below.</p>
 <h2>Meridian Links</h2><div class="row wide"><button id="pirClub">Clubhouse</button><button id="pirCart">Drive cart</button></div>
 <p>18 holes · Par 72 · 7,017 yd. Drive the paths in Free Drive or bring a Links Cart for club trips in Career.</p>
 <h2>Driving events</h2><div id="challenge" class="wide"><button>Race</button><button>Time trial</button><button>Drift</button><button>Speed trap</button></div><p id="eventRule"></p><div id="races"></div>
@@ -1020,9 +1020,9 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <h2>Camera</h2><div class="row wide" id="cameras"><button>Chase</button><button>High</button><button>Driver</button><button>Hood</button><button style="grid-column:1/-1">Tracking</button></div>
 <label class="setting">Field of view <output id="fovPct"></output></label><input aria-label="Field of view" id="fovAmt" type="range" min="80" max="125" step="5" value="100">
 <h2>Display</h2><div class="row wide" id="measure"><button>MPH</button><button>KM/H</button></div>
-<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Start or stop FSD<b>Y</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Repair &amp; reset<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
+<details><summary>Controls</summary><div class="help">Save photo<b>T</b>GPS / Rain<b>G / V</b>Start or stop FSD<b>Y</b>Drive & steer<b>WASD / Arrows</b>Brake & reverse<b>S / ↓</b>Handbrake / Handling<b>Space / H</b>Indicators<b>, / .</b>Orbit camera<b>Drag</b>Camera / Sound<b>C / M</b>Horn<b>N</b>Reset position<b>R</b>Manual gas brake<b>S + B</b>Service in a bay<b>E</b>Look behind<b>Q</b>Hide HUD<b>F</b>Lights<b>L</b></div></details>
 
-<details><summary>Controller</summary><p>Steer with the left stick. RT accelerates and LT brakes. A pulls the handbrake, B activates manual brake assist, Y changes camera and X repairs. Use the bumpers to shift. Press the menu button to pause.</p></details>
+<details><summary>Controller</summary><p>Steer with the left stick. RT accelerates and LT brakes. A pulls the handbrake, B activates manual brake assist, Y changes camera and X resets your position. Use the bumpers to shift. Press the menu button to pause.</p></details>
 <div class="row wide" style="margin-top:15px"><button id="full">Fullscreen</button><button id="clean">Hide HUD</button></div>
 <button id="install" class="big">Add to Home Screen</button>
 <p id="installNote" hidden></p>

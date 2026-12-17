@@ -40,11 +40,46 @@ const VehicleCondition=(()=>{
   // Keep a route back to work even after the last dollar is spent.
   return s.free?0:Math.min(s.insurance?12:39,Math.floor(s.cash*.25))
  }
- function ratings(r){
+ // Career prices in dollars per ten percentage points of body damage.
+ // Use the same rate for the comparison strip and the active workshop.
+ const repairRate=(r,value)=>Math.round((32+.008*value)*(1.28-.004*r.durability))
+ function ratings(r,value){
+  const rate=repairRate(r,value).toLocaleString('en-US')
   return '<div class="carRatings">'+
    '<span>Handling<b>'+r.handling+'/100</b></span>'+
    '<span title="Expected in-game miles between breakdowns">Reliability<b>'+r.interval+' mi</b></span>'+
-   '<span>Durability<b>'+r.durability+'/100</b></span></div>'
+   '<span>Durability<b>'+r.durability+'/100</b></span>'+
+   '<span title="Parts and labor per 10% body damage, before insurance">Repair cost<b>$'+rate+'</b></span></div>'
  }
- return {stats,advance,power,roadside,ratings}
+ // Only persist physical faults. Pose, speed, contact timers and engine
+ // temperature are transient and should not be restored after a tow.
+ const faults=['engine','cooling','brakes','gearbox','glass','lamps','mirrors','toe']
+ function snapshot(loss,h,tires,panels){
+  return {loss,gear:faults.map(k=>h[k]),wheels:tires.map(t=>[t.bent,t.flat]),panels:panels.map(d=>d.slice())}
+ }
+ function validate(s,prices){
+  const valid=n=>Number.isFinite(n)&&n>=0
+  const list=(a,n,fn)=>Array.isArray(a)&&a.length===n&&a.every(fn)
+  const unit=n=>valid(n)&&n<=1
+  const check=(data,fn)=>{
+   if(data===undefined)return
+   if(!data||typeof data!=='object'||Array.isArray(data)||Object.entries(data).some(([i,d])=>
+    String(+i)!==i||!prices[i]||!fn(d,i)))throw Error('Invalid repair record')
+  }
+  if(s.repairSpent!==undefined&&!valid(s.repairSpent))throw Error('Invalid repair expenses')
+  check(s.serviceDue,flag=>flag===true)
+  check(s.repairs,(q,i)=>valid(q)&&q<=prices[i])
+  check(s.bodywork,(d,i)=>d&&unit(d.loss)&&d.loss>0&&s.repairs?.[i]>0&&
+   list(d.gear,faults.length,(n,k)=>k===7?Number.isFinite(n)&&Math.abs(n)<.1:
+    k===5||k===6?Number.isInteger(n)&&n>=0&&n<=(k===5?15:3):unit(n))&&
+   list(d.wheels,4,p=>list(p,2,unit))&&Array.isArray(d.panels)&&d.panels.length<=12&&
+   d.panels.every(p=>list(p,7,n=>Number.isFinite(n)&&Math.abs(n)<=32)&&unit(p[4])&&p[5]>0&&p[6]>=0))
+ }
+ function restore(d,h,tires,panels){
+  faults.forEach((k,i)=>h[k]=d.gear[i])
+  h.detached=h.mirrors
+  d.wheels.forEach(([bent,flat],i)=>Object.assign(tires[i],{bent,flat}))
+  for(const patch of d.panels)panels.push(patch.slice())
+ }
+ return {stats,advance,power,roadside,ratings,repairRate,snapshot,validate,restore}
 })()

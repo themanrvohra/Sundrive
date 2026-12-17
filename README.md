@@ -1,14 +1,15 @@
-# SunDrive 32 • Coast Cup
+# SunDrive 32.1 • Coast Cup
 
 Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
-## What to try in V32
+## What to try in V32.1
 
 - **Race right away.** Start a Career and open the phone with **P → Cup**. The Coast Cup starts at level 1. Race, weave through precision gates, bank time and chain drifts. Stars unlock three prize cars.
 - **Build two businesses.** In **P → Career**, hire taxi drivers at level 5 and pilots after flight training at level 20. Name the companies, choose routes, train staff and compare net fares. See the [career guide](docs/Islands.md).
 - **Take a road trip.** **P → World → Scenic passport** has 24 stops. Slow down at each destination to collect stamps. Six on one island earn a garage and twelve earn a hangar.
 - **Choose your opponents.** In **Pause → Explore**, select Easy, Novice, Average, Hard or Very Hard. The game matches full garage cars to your performance before the lights go out. Aurelia now has both races and solo trials.
-- **Check condition.** Compare handling, reliability and durability in Fleet. Hard driving and impacts shorten the service interval. Install cooling, visit a workshop or use a roadside fix.
+- **Compare repair costs.** The fourth car stat shows the price to repair 10% body damage before insurance. A BMW M2 costs $104 at that damage level, plus wear.
+- **Pay for repairs in Career.** Stop and open **P → Fleet** to see the bill. Choose **Repair car** to pay from your balance. Resetting your position keeps damage. Free Roam still has free repairs.
 - **Try Auto · 30 FPS** in Graphics for a higher detail target. Aircraft shadows follow the airframe and sunlight. The Audi Nuvolari's wheels now turn about the measured hubs.
 
 ## Exploring the islands
@@ -28,7 +29,7 @@ Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** betwee
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V32** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V32.1** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
@@ -120,6 +121,8 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
     node tests/drive.js
 
 Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
+
+Run `node tests/repairs.js` and `node tests/condition.js` with the same dependencies to test collisions, billing, insurance, service, resale and saved damage.
 
 With the same canvas and DOM dependencies, run `node tests/collection.js` to exercise all 152 builds, wheel motion, light modes and saved selection. Pass a standalone HTML path to test the offline version. Add `--record` to exercise the WebGL call recorder or set `FINISHES=1` for paint checks. To regenerate the selector images from the software renderer, run `GALLERY=src/gallery.webp node tests/collection.js` and rebuild.
 

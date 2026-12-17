@@ -187,6 +187,7 @@ function showCondition(){
   g.classList.toggle('worn',t.bent>.36||t.flat>.3||t.wear>.65||value>108)
  })
  const notes=[]
+ if(typeof Dispatch!=='undefined'&&Dispatch.paidCar?.())notes.push('Repair due $'+Dispatch.bill().repair.toFixed(2))
  if(h.absorbed>0)notes.push('Crush '+(h.absorbed/1000).toFixed(1)+' kJ')
  if(h.scrape>25)notes.push('Scrape '+(h.scrape/1000).toFixed(1)+' kJ')
  const rotor=max(...tireState.map(t=>t.rotor))
@@ -281,13 +282,14 @@ function tumble(dt){
    if(contactEnergy>.57){
     damage=min(1,damage+.018*contactEnergy)
     if(section%4!==0)h.glass=max(h.glass,min(1,contactEnergy*.39))
+    if(typeof Dispatch!=='undefined')Dispatch.recordDamage?.(true)
     crashSound(min(.68,contactEnergy*.19))
     hopV=max(hopV,min(.86,contactEnergy*.214))
    }
    if(contactEnergy<.43){
     h.rest=section%4
     h.flip=h.rest*quarter;h.rate=0
-    if(h.rest&&typeof document!=='undefined')flash(race?'Overturned · Returning to track':'Overturned · Repair & reset')
+    if(h.rest&&typeof document!=='undefined')flash(race?'Overturned · Returning to track':'Overturned · Reset position')
    }else if(!h.flip)h.flip=Math.sign(h.rate)*.0001
   }
  }
@@ -398,7 +400,11 @@ function onImpact(a,b,nx,nz,strength,work,span,lateral,scrape=0,tangentSpeed=0){
   if(strength>9&&gap(lens,(i<2?1:-1)*(length-.12))<.54)h.lamps|=1<<i
  }
  h.toe=.028*(tireState[1].bent-tireState[0].bent)+.014*(tireState[3].flat-tireState[2].flat)
- if(power>.23&&typeof document!=='undefined')flash((h.engine>.36?'Engine damaged':h.lamps?'Lamp damage':'Impact')+(race?'':' · Repair & reset'))
+ if(typeof Dispatch!=='undefined')Dispatch.recordDamage?.(true)
+ if(power>.23&&typeof document!=='undefined'){
+  const paid=typeof Dispatch!=='undefined'&&Dispatch.paidCar?.()
+  flash((h.engine>.36?'Engine damaged':h.lamps?'Lamp damage':'Impact')+(race?'':paid?' · Fleet for repairs':' · Repair & reset'))
+ }
  E.clearDamage()
  for(const d of dents)E.dent(...d)
  needsCrush=true

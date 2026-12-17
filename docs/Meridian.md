@@ -18,7 +18,7 @@ A qualifying run sets a grid position for that layout and vehicle for the sessio
 
 Drive through the timing points in order. A missed gate or a long excursion triggers an automatic return near your last valid position. The clock continues and damage stays on the car. Complete each third of a lap to get a sector split. The game saves personal records for each layout and car in this browser. Practice repeats until **Leave race**. On a timed run, the clock for a flying lap starts when you cross the gantry.
 
-The pit entrance is on the right after the tunnel and the final corner. Follow the lane alongside the numbered garages and stop for three seconds for fuel, tires and repairs. The event's fuel gauge is separate from career fuel. The assisted start and service are automatic. Pit speed signs are advisory.
+The pit entrance is on the right after the tunnel and the final corner. Follow the lane alongside the numbered garages and stop for three seconds for race fuel and fresh tread. Free Roam also repairs damage. In Career, stop in the pits or finish the event and pay for collision repairs in **P → Fleet**. The event's fuel gauge is separate from career fuel. The assisted start and service are automatic. Pit speed signs are advisory.
 
 ## Country club
 

@@ -1123,8 +1123,14 @@ const Peninsula=(()=>{
   r.pitZone=x>=-2990&&x<=-2652&&z>=1075&&z<=1091
   if(!r.pitZone||abs(speed)>.55){r.pit=0;r.pitDone=false;return}
   if(!r.pitDone&&(r.pit+=dt)>=3){
-   repair()
-   if(typeof freshTires!=='undefined')freshTires()
+   if(typeof Dispatch!=='undefined'&&Dispatch.paidCar?.()){
+    // Fuel and tread are part of the event. Damaged wheels and
+    // panels require explicit payment through Fleet in Career.
+    for(const t of tireState){t.temp=t.rotor=26;t.fade=t.wear=0}
+   }else{
+    repair()
+    if(typeof freshTires!=='undefined')freshTires()
+   }
    r.fuel=1;r.wear=0;r.temp=32;r.pitDone=true;pressure=1;boostLock=false
   }
  }
@@ -1195,7 +1201,7 @@ const Peninsula=(()=>{
   let info='Tires '+round((1-r.wear)*100)+'%  '+round(r.temp)+'°C · '+(models[vehicle].ev?'Charge ':'Fuel ')+ceil(r.fuel*100)+'%'
   if(r.time<0)title=(r.rolling?'Rolling start':'Lights out')+' in '+ceil(-r.time)
   else if(!r.started)title='Cross the start line'
-  else if(r.pitZone)title=r.pitDone?'Service complete':r.pit?'Pit stop · '+max(0,3-r.pit).toFixed(1)+' s':'Stop to service'
+  else if(r.pitZone)title=r.pitDone?(Dispatch.paidCar()&&Dispatch.bill().body?'Tires & fuel · Fleet for repairs':'Service complete'):r.pit?'Pit stop · '+max(0,3-r.pit).toFixed(1)+' s':'Stop to service'
   else if(r.split>0&&r.time-r.previous<4){
    const completed=floor(r.gate/(r.perLap/3))%3
    title=(completed?'Sector '+completed+' · '+formatRace(r.split):'Lap '+(lap-1)+' · '+formatRace(r.lapTimes.at(-1)))+(r.splitBest?' • PB':'')

@@ -2,9 +2,11 @@
 
 Open **Driving → Driving physics** to switch between Arcade, Balanced, Realistic and Simulation. The setting persists locally. Balanced keeps the previous quick steering feel. Arcade further reduces mechanical consequences and prevents tipping. Realistic and Simulation integrate individual wheel forces. Simulation reduces the amount of automatic correction. Select Street with gas brake assist off to compare tire-only stopping distances. The drive mode, tire compound, drive axle, traction, ABS, transmission and steering controls remain independent.
 
-Open **Driving → Vehicle condition** for corner temperatures, tread remaining, impact energy, health and faults. **Repair & reset** straightens the car, restores the original mesh, resets tire condition and repairs drivetrain and lighting damage. An overturned car on an active job can be righted in place without skipping the delivery or clearing damage.
+Open **Driving → Vehicle condition** for corner temperatures, tread remaining, impact energy, health, faults and the current repair bill. In Career, **Reset position** rights the car and keeps damage. You can right an overturned car during a job without skipping the delivery. Free Roam keeps **Repair & reset** at no cost.
 
-**Career → Workshop rates** adds optional parts and labor to ordinary running costs. Collision estimates are tracked per fleet vehicle, even after a reset. Insurance covers 90% over $250. Fill and repair at a service point to pay the estimate. Free Roam has no repair bills.
+**P → Fleet → Repair car** charges the displayed total before restoring the car. The estimate combines the rate per 10% body damage with a separate maintenance charge. Insurance covers 90% of collision costs above $250 and reduces maintenance costs. A $624 collision costs $287.40 after insurance, before maintenance. Buying fuel alone leaves damage unchanged.
+
+When loading a V32 save, the game keeps existing bills for players who enabled Workshop rates. It discards old estimates that were never payable. New damage stays with each owned car through resets, vehicle changes and reloads.
 
 ## Implementation and limits
 

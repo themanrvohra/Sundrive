@@ -6,7 +6,8 @@ const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')
 const manifest=read('manifest.webmanifest')
 assert.equal(JSON.parse(manifest).orientation,'any','Installed game allows both phone orientations')
 assert.equal(read('dist/manifest.webmanifest'),manifest)
-const worker=read('sw.js'),oldName='sundrive-flight-v30.1',newName='sundrive-racing-v32'
+const worker=read('sw.js'),oldName='sundrive-flight-v30.1',newName='sundrive-repairs-v32.1'
+assert(read('dist/index.html').includes('class="version">V32.1<'))
 const streets='/vehicles/streets.bin',current=streets+'?v=31'
 assert(read('src/actors.js').includes(current.slice(1)),'Traffic must request the versioned model on HTTP(S)')
 // The V30 worker had the same network-first shell, but checked suffixes
@@ -102,7 +103,7 @@ async function test(){
   },{saves,unrelated})
   await model(p,streets,30);await cached(p,oldName,streets)
   await p.close()
-  // A network-first navigation can already receive V32 while V30 is
+  // A network-first navigation can already receive V32.1 while V30 is
   // controlling the tab. Keep the old script live until this case is tested.
   shellVersion=32
   p=await pageAt('/',32)
@@ -111,7 +112,7 @@ async function test(){
   await model(p,current,32)
   assert.equal(hits.get(current),1)
   assert.equal(await p.evaluate(async url=>!!await caches.match(url),current),false)
-  console.log('The V30 controller served cached bare streets and fetched fresh V32 bytes for the versioned request.')
+  console.log('The V30 controller served cached bare streets and fetched fresh V32.1 bytes for the versioned request.')
   workerVersion=32
   await p.evaluate(async()=>{
    window.oldController=navigator.serviceWorker.controller
@@ -128,7 +129,7 @@ async function test(){
   await p.close()
   p=await pageAt('/index.html',32)
   await verifyCaches(p)
-  console.log('V32 took control, retired only old sundrive- caches and retained local saves.')
+  console.log('V32.1 took control, retired only old sundrive- caches and retained local saves.')
   // A real browser restart excludes in-memory responses. Shut down the
   // origin too, so even the worker cannot accidentally use a live network.
   await context.close();context=null
@@ -141,7 +142,7 @@ async function test(){
    await model(p,current,32)
    await p.close()
   }
-  console.log('Both V32 shell URLs, current street data and simulated saves survived a cold offline reopen.')
+  console.log('Both V32.1 shell URLs, current street data and simulated saves survived a cold offline reopen.')
  }finally{
   await context?.close()
   if(server.listening)server.close()

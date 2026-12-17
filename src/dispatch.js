@@ -62,8 +62,13 @@ const Dispatch=(()=>{
   for(const k of ['airStars','costs','onlineTime','hours','airMiles','flights','jobs','completed','offers','accepts','dashEarn','paint'])if(!Number.isFinite(v[k]))throw Error('Invalid statistics')
   for(const a of Object.values(v.upgrades))if(!Array.isArray(a)||a.some(k=>!['Motor','Brakes','Tires','Suspension','Exhaust','Cooling'].includes(k)))throw Error('Invalid parts')
   for(const item of v.history)if(!item||typeof item.title!=='string'||![item.amount,item.stars,item.points].every(Number.isFinite))throw Error('Invalid trip receipt')
-  if(v.shopRates!==undefined&&typeof v.shopRates!=='boolean')throw Error('Invalid repair option')
-  if(v.repairs!==undefined&&(!v.repairs||typeof v.repairs!=='object'||Object.entries(v.repairs).some(([i,q])=>!T.prices[i]||!Number.isFinite(q)||q<0||q>T.prices[i])))throw Error('Invalid repair cost')
+  VehicleCondition.validate(v,T.prices)
+  if(!v.free){
+   // V32 tracked estimates even with billing off. Only bring forward
+   // outstanding collision work for players who opted into that system.
+   if(!v.bodywork&&!v.shopRates)delete v.repairs
+   v.bodywork??={};v.expenses=true;delete v.shopRates
+  }
   for(const record of [v.fuel,v.wear])if(!Object.values(record).every(k=>Number.isFinite(k)&&k>=0&&k<=1))throw Error('Invalid condition')
   for(const [id,amount] of Object.entries(v.planeFuel))if(!A.types[id]||!Number.isFinite(amount)||amount<0||amount>A.types[id].tank)throw Error('Invalid aircraft fuel')
   if(v.job&&(!Number.isInteger(v.job.kind)||!Number.isInteger(v.job.stage)||typeof v.job.type!=='string'||typeof v.job.note!=='string'))throw Error('Invalid work order')
@@ -130,8 +135,8 @@ const Dispatch=(()=>{
   ratings=VehicleCondition.stats(models[base],s.upgrades[i])
   let strip=$('garageRatings')
   if(!strip){strip=document.createElement('div');strip.id='garageRatings';$('showroomPage').prepend(strip)}
-  strip.innerHTML=VehicleCondition.ratings(ratings)+'<small>Reliability estimates in-game miles between breakdowns.</small>'
-  loadVehicle(base);speed=0;clearDynamics();damageLast=0;doors=false;trailer=null;cam=0;orbit=0
+  strip.innerHTML=VehicleCondition.ratings(ratings,T.prices[i])+'<small>Reliability in game miles · Repair cost per 10% body damage before insurance</small>'
+  loadVehicle(base);speed=0;clearDynamics();restoreDamage();resetLabel();doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
   describeCar();$('launchInfo').hidden=!models[base].coldGas;dirty=true
   return true
@@ -142,7 +147,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V32</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V32.1</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -219,7 +224,7 @@ const Dispatch=(()=>{
   page=tab;paused=true;work.hidden=true;inputs={};flightPointer=null;resetInput();dirty=true;sound();render()
  }
  function starter(){
-  return '<h2>Your first keys</h2>'+info('Choose a starter car. Confirming a purchase replaces your previous career. Reliability estimates in-game miles between breakdowns.')+[5,6,1].map(i=>card(row(baseModels[i].name,money(T.prices[i]))+info(round(baseModels[i].power/745.7)+' hp · '+count(i)+' passenger seats')+VehicleCondition.ratings(VehicleCondition.stats(baseModels[i]))+actions(link('Buy & drive',()=>{
+  return '<h2>Your first keys</h2>'+info('Choose a starter car. Confirming a purchase replaces your previous career. Reliability shows miles between breakdowns. Repair cost covers 10% body damage before insurance.')+[5,6,1].map(i=>card(row(baseModels[i].name,money(T.prices[i]))+info(round(baseModels[i].power/745.7)+' hp · '+count(i)+' passenger seats')+VehicleCondition.ratings(VehicleCondition.stats(fleetSpec(i,defaults[i],[])),T.prices[i])+actions(link('Buy & drive',()=>{
    if(read()&&!confirm('Replace your existing career?'))return
    const v=T.fresh();v.car=i;v.owned.push(i);T.spend(v,T.prices[i]);v.fast=$('fastStart').checked;begin(v)
   })))).join('')+'<label><input style="width:18px;min-height:0" id="fastStart" type="checkbox" checked> Accelerated · 12× pay and 5× XP</label>'+actions(button('Back',startMenu))
@@ -360,22 +365,48 @@ const Dispatch=(()=>{
    b.fillText(i?i+j.stage:'▲',u,v+6)
   })
  }
- // Itemize collision work separately from ordinary mileage. Resetting
- // position or changing vehicles keeps each car's outstanding estimate.
- function quoteImpact(hit){
-  const value=T.prices[s.car]
-  const parts=value*.255*hit
-  const labour=85+1260*sqrt(hit)
-  const mechanical=runningGear.cooling*480+runningGear.engine*1280+runningGear.brakes*330
-  const estimate=labour+parts+mechanical*min(1,hit*4)
-  s.repairs??={}
-  s.repairs[s.car]=min(value*.67,(s.repairs[s.car]||0)+estimate)
+ // A collision belongs to the owned Fleet slot, including when that car
+ // enters a race. A borrowed vehicle never changes the owner's repair bill.
+ const paidCar=()=>started&&!s.free&&!trial&&!s.rental&&!plane
+ const cents=n=>Math.round(n*100)/100
+ function recordDamage(force=false){
+  if(!paidCar()||!damage)return
+  const i=s.car,previous=s.bodywork?.[i]?.loss||0
+  if(damage<=previous&&!force)return
+  const hit=max(0,damage-previous)
+  if(hit){
+   const price=T.prices[i],rate=VehicleCondition.repairRate(ratings,price)
+   s.repairs??={}
+   s.repairs[i]=min(price*.67,(s.repairs[i]||0)+rate*hit*10)
+  }
+  s.bodywork??={}
+  s.bodywork[i]=VehicleCondition.snapshot(damage,runningGear,tireState,dents)
+  if(!previous||hit>=.02)persist()
+ }
+ function restoreDamage(){
+  const saved=paidCar()&&s.bodywork?.[s.car]
+  if(saved){
+   damage=saved.loss
+   VehicleCondition.restore(saved,runningGear,tireState,dents)
+   for(const panel of dents)E.dent(...panel)
+   needsCrush=!!dents.length
+  }
+  damageLast=damage
+ }
+ function bill(i=s.car){
+  const gross=s.free?0:cents(s.repairs?.[i]||0)
+  const coverage=s.insurance?cents(max(0,gross-250)*.9):0
+  const body=cents(gross-coverage)
+  const maintenance=s.free?0:cents((s.serviceDue?.[i]?1:s.wear[i]||0)*(s.insurance?92:360))
+  return {gross,coverage,body,maintenance,repair:cents(body+maintenance)}
  }
  function serviceFees(){
   const d=T.stations.filter(p=>p.i===s.island).sort((a,b)=>near(a)-near(b))[0]
-  const estimate=s.repairs?.[s.car]||0
-  const body=s.insurance?min(estimate,250+max(0,estimate-250)*.1):estimate
-  return {d,energy:(1-fuel())*(models[vehicle].ev?24:s.car===17?570:76),repair:wear()*(s.insurance?92:360)+(!s.free&&s.shopRates?body:0)}
+  const energy=s.free?0:cents((1-fuel())*(models[vehicle].ev?24:s.car===17?570:76))
+  return {...bill(),d,energy}
+ }
+ function resetLabel(){
+  if(!race)$('reset').textContent=paidCar()?'Reset position':'Repair & reset'
  }
  function fleetBoard(){
   if(s.free||!floorLevel(40))return ''
@@ -475,12 +506,44 @@ const Dispatch=(()=>{
  function history(){return s.history.slice(0,16).map(r=>card(row(esc(r.title),money(+r.amount))+info(Number(r.stars).toFixed(1)+' ★ · '+Number(r.points)+' XP'))).join('')||info('Complete a trip to see it here.')}
  function showroom(){return highlights.some(p=>p.type==="Fleet"&&p.i===s.island&&near(p)<22)}
  function servicePoint(){return showroom()|| s.garages.includes(s.island)&&T.yards.some(p=>near(p)<20)||T.stations.some(p=>p.i===s.island&&near(p)<23)||atGarage()||near(here())<100}
- function refill(){
-  if(!servicePoint()||abs(speed)>.7)return flash('Park at a service station')
-  const fee=serviceFees(),cost=fee.energy+fee.repair
-  if(!T.spend(s,cost))return flash('Insufficient balance')
-  if(s.repairs)delete s.repairs[s.car]
-  s.fuel[s.car]=1;s.wear[s.car]=0;damageLast=0;repair();flash('Service complete · '+money(s.free?0:cost));persist();render()
+ function refill(){return serviceOrder(true,true)}
+ function serviceOrder(filling,fixing){
+  if(trial||s.rental||plane)return flash('Service is for your own vehicle')
+  if(race&&!race.pitZone)return flash('Finish the event or stop in the pits')
+  if((filling&&!servicePoint())||abs(speed)>.7||abs(lat)>.7)return flash('Park before requesting service')
+  recordDamage()
+  const fee=serviceFees(),work=fixing?fee.repair:0,cost=cents(work+(filling?fee.energy:0))
+  if(!T.spend(s,cost))return flash('Insufficient balance · Need '+money(cost))
+  if(fixing){
+   if(s.repairs)delete s.repairs[s.car]
+   if(s.bodywork)delete s.bodywork[s.car]
+   if(s.serviceDue)delete s.serviceDue[s.car]
+   if(!s.free)s.repairSpent=cents((s.repairSpent||0)+work)
+   s.wear[s.car]=0;damageLast=0;repair()
+   pressure=1;boostLock=false;dirty=true
+  }
+  if(filling)s.fuel[s.car]=1
+  flash('Service complete · '+money(cost));persist();render()
+ }
+ function workshop(fee){
+  const {gross,coverage,repair,energy,maintenance}=fee
+  const parked=servicePoint(),route=()=>{navigate(fee.d);close()}
+  if(s.free)return info(parked?'Free service':fee.d.name+' · '+miles(near(fee.d)))+
+   actions(button(parked?'Fill & repair':'Route to fuel / EV',parked?refill:route))
+  const stop=abs(speed)>.7||abs(lat)>.7,locked=!!trial||!!race&&!race.pitZone
+  const detail=(label,value)=>'<div class="split"><span>'+label+'</span><b>'+value+'</b></div>'
+  const total=cents(energy+repair)
+  return card(row('Repair due',money(repair))+
+   detail(gross&&!damage?'Previous estimate':damage&&damage<.005?'Body damage · &lt;1%':'Body damage · '+round(damage*100)+'%',money(gross))+
+   (coverage?detail('Insurance','−'+money(coverage)):'')+
+   detail('Wear and maintenance',money(maintenance))+
+   (parked?detail('Energy · optional',money(energy)):'')+
+   (locked?info(trial?'Return the test car first.':'Stop in the pits or finish this event.'):
+    (stop?info('Stop the car to pay for service.'):repair>s.cash?info('You need '+money(cents(repair-s.cash))+' more for repairs.'):'')+
+    actions(repair?button('Repair car · '+money(repair),()=>serviceOrder(false,true),'sunButton',stop||repair>s.cash):'',
+     parked?button('Fill & repair · '+money(total),refill,'',stop||total>s.cash):
+      button('Route to fuel · '+miles(near(fee.d)),route,'',!!race||!!s.job),
+     parked&&energy&&repair?button('Energy only · '+money(energy),()=>serviceOrder(true,false),'',stop||energy>s.cash):'')),'repairBill')
  }
  function roadsideFix(){
   if(!breakdown())return
@@ -488,7 +551,14 @@ const Dispatch=(()=>{
   const fee=VehicleCondition.roadside(s)
   if(!T.spend(s,fee))return
   // Leave the collision estimate and a workshop visit outstanding.
-  if(wear()>=1)s.wear[s.car]=.6
+  if(wear()>=1){
+   // A temporary patch restores mobility without discounting overdue work.
+   if(!s.free){
+    s.serviceDue??={};s.serviceDue[s.car]=true
+    s.repairSpent=cents((s.repairSpent||0)+fee)
+   }
+   s.wear[s.car]=.6
+  }
   if(!fuel())s.fuel[s.car]=.06
   flash('Roadside service · '+money(fee));persist();render()
  }
@@ -500,7 +570,7 @@ const Dispatch=(()=>{
    return card(row(issue,'Power limited')+info('Stop for temporary repairs or emergency energy. Full service is available at a station.')+
     actions(link('Roadside fix · '+money(VehicleCondition.roadside(s)),roadsideFix)))
   }
-  const advice=wear()>=.85?'Workshop recommended · Reduced power. ':wear()>.5?'Workshop recommended. ':''
+  const advice=s.serviceDue?.[s.car]?'Temporary fix · Full service still due. ':wear()>=.85?'Workshop recommended · Reduced power. ':wear()>.5?'Workshop recommended. ':''
   return info(advice+'About '+remaining+' mi of normal driving until breakdown. Hard driving and crashes shorten this estimate.')
  }
  function buy(i){
@@ -511,20 +581,21 @@ const Dispatch=(()=>{
   if(!choose(i,false,s.car===i?edition:null))return
   online=false;offer=null;persist();close()
  }
+ function saleValue(i){return cents(max(0,T.prices[i]*.67-bill(i).repair))}
  function sell(i){
   if(s.car===i||!s.owned.includes(i)||s.leases?.[i]||Company.busy(s,false,i)||trial)return
   if(s.company?.taxi)delete s.company.taxi.wear[i]
-  s.owned.splice(s.owned.indexOf(i),1);s.cash+=T.prices[i]*.67;persist();render()
+  s.owned.splice(s.owned.indexOf(i),1);s.cash=cents(s.cash+saleValue(i))
+  for(const map of [s.bodywork,s.repairs,s.serviceDue,s.wear,s.fuel])if(map)delete map[i]
+  persist();render()
  }
  function fleet(){
-  const i=s.car,{d:p,energy,repair}=serviceFees()
+  const i=s.car,fee=serviceFees()
   if(s.rental)return row(name(i),'Contract rental')+info('Rental ends after one job. Your vehicle returns when the trip ends.')+actions(button('Return vehicle',()=>{returnRental();render()},'',!!s.job),button('Find work',()=>open('Work'),'sunButton'))
-  const own=s.owned.includes(i)
-  return row(name(i),money(s.cash))+VehicleCondition.ratings(ratings)+
-   info('Reliability estimates in-game miles between breakdowns. Durability reduces wear from crashes and hard driving.')+
+  return row(name(i),money(s.cash))+VehicleCondition.ratings(ratings,T.prices[i])+
+   info('Repair cost covers 10% body damage before insurance. Reliability shows in-game miles between breakdowns.')+
    stats([['Energy',round(fuel()*100)+'%'],['Condition',round((1-wear())*100)+'%']])+maintenance()+
-   info(servicePoint()?'Energy '+money(s.free?0:energy)+' · Maintenance '+money(s.free?0:repair):p.name+' · '+miles(near(p)))+
-   actions(button(servicePoint()?'Fill & repair':'Route to fuel / EV',()=>{if(servicePoint())refill();else{navigate(p);close()}}),button('Customize',()=>{close();pause(true)}),button('Real cars',()=>{close();pause(true);$('pages').scrollTop=0},'sunButton'))+
+   workshop(fee)+actions(button('Customize',()=>{close();pause(true)}),button('Real cars',()=>{close();pause(true);$('pages').scrollTop=0},'sunButton'))+
    actions(...['Motor','Tires','Suspension','Brakes','Cooling',...(models[vehicle].ev||i>=16?[]:['Exhaust'])].map(k=>button((s.upgrades[i]?.includes(k)?'✓ ':'')+k,()=>{
     const a=s.upgrades[i]??=[]
     if(!a.includes(k)&&T.spend(s,450)){a.push(k);choose(i,false,edition);persist();render()}
@@ -533,9 +604,10 @@ const Dispatch=(()=>{
     let working=Company.busy(s,false,k),mine=s.free||s.owned.includes(k),m=k===i?models[vehicle]:fleetSpec(k)
     const hire=({7:225,9:240,10:270,16:45,17:250,18:90,19:12})[k]
     return card(row(k<16?m.name:name(k),mine?k===i?'Driving':'Owned':'Level '+T.limits[k])+info(k<16?round(m.power/745.7)+' hp · '+m.mass+' kg · '+(m.ev?'Electric':'Petrol'):['Parcel service','Tractor · T to hitch','36 seats · E doors','Resort vehicle'][k-16])+
-    VehicleCondition.ratings(k===i?ratings:VehicleCondition.stats(m,s.upgrades[k]))+
+    VehicleCondition.ratings(k===i?ratings:VehicleCondition.stats(m,s.upgrades[k]),T.prices[k])+
+    (mine&&bill(k).repair?info('Repair due · '+money(bill(k).repair)):'')+
     actions(button(working?'On shift':s.leases?.[k]?'On duty':mine?'Drive':'Buy '+money(T.prices[k]),()=>buy(k),'sunButton',working||(!mine&&!floorLevel(T.limits[k]))||!!s.job||!!trial||!!s.leases?.[k]),
-     !s.free&&mine&&i!==k?button('Sell '+money(T.prices[k]*.67),()=>sell(k),'',working||!!s.job||!!trial||!!s.leases?.[k]):!mine?button('Test 60 s',()=>{trial={car:i,left:60};choose(k);close()},'',!!s.job||!!trial):'',
+     !s.free&&mine&&i!==k?button('Sell '+money(saleValue(k)),()=>sell(k),'',working||!!s.job||!!trial||!!s.leases?.[k]):!mine?button('Test 60 s',()=>{trial={car:i,left:60};choose(k);close()},'',!!s.job||!!trial):'',
      !mine&&hire?button('Rent 1 trip · '+money(hire),()=>rent(k,hire),'',!!s.job||!!trial||!floorLevel(T.limits[k])):''))
    }).join('')
  }
@@ -555,8 +627,10 @@ const Dispatch=(()=>{
    actions(link('Save',()=>persist(true)),s.free?'':button('Export',exportSave),s.free?'':button('Import',importSave))+
    actions(button('Main menu',startMenu),button('Race events',()=>{close();pause(true);selectTab(2)},'',!!s.job||!s.island&&level()<10))+
    actions(s.free?button('Fuel & wear '+(s.expenses?'on':'off'),()=>{s.expenses=!s.expenses;persist();render()}):button('Accelerated '+(s.fast?'on':'off'),()=>{s.fast=!s.fast;persist();render()}),button(s.insurance?'Insured':'Insure · $650',()=>{if(T.spend(s,650)){s.insurance=true;persist();render()}},'',s.insurance))+
-   (s.free?'':card(row('Collision repairs',money(serviceFees().repair))+info('Workshop pricing adds parts and labor to maintenance. Insurance covers 90% above $250. Resetting the car keeps the estimate until service.')+
-    actions(button(s.shopRates?'Workshop rates on':'Workshop rates off',()=>{s.shopRates=!s.shopRates;persist();render()},s.shopRates?'seaButton':''))))+
+   (s.free?'':card(row('Repair due',money(bill().repair))+
+    info('Spent on repairs · '+money(s.repairSpent||0))+
+    info('Insurance covers 90% of collision costs above $250. Resetting keeps the damage. Selling deducts unpaid repairs from the offer.')+
+    actions(button('View bill in Fleet',()=>open('Fleet')))))+
    (s.free?'':cupTeaser())+seriesCard()+card(row('Local storage',s.island?'Aurelia':'Pacifica')+info('Garage adds a service bay at the local distribution center. Private hangar waives aircraft fuel costs.')+actions(value(s.garages,'Garage',4800,3),value(s.hangars,'Hangar',38000,20)))+
    T.levels.map(([n,title,text])=>card(row(title,(floorLevel(n)?'✓ ':'')+'Lv '+n)+info(text))).join('')
  }
@@ -793,10 +867,10 @@ const Dispatch=(()=>{
   const j=s.job,d=abs(speed)*dt,hit=max(0,damage-damageLast)
   damageLast=damage;s.miles+=d/T.mile;s.hours+=dt/3600
   if(s.leases&&!trial&&d>0)for(const id in s.leases)s.leases[id].left=max(0,s.leases[id].left-dt)
+  recordDamage()
   if(roadWear()){
    const prior=wear(),energy=fuel()
    s.fuel[s.car]=max(0,fuel()-d/(s.car===17?300000:480000)*(1+abs(longAcc)*.14+speed*speed*.00028))
-   if(hit&&!s.free)quoteImpact(hit)
    s.wear[s.car]=VehicleCondition.advance(ratings,prior,d/T.mile,hit,longAcc,omega*speed,abs(speed)/(models[vehicle].limit||78))
    if(breakdown()&&prior<1&&energy>0){flash('Power limited · Stop for roadside service');persist()}
    else if(prior<.85&&wear()>=.85)flash('Service soon · Reduced power')
@@ -1948,7 +2022,7 @@ const Dispatch=(()=>{
   }
   persist()
  }
- return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,
+ return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,recordDamage,restoreDamage,resetLabel,paidCar,bill,
   get state(){return s},get plane(){return plane},get boarding(){return hold},get doors(){return doors},get trailer(){return trailer},get started(){return started},get page(){return page},
   get busy(){return !!(trial||s.rental||s.job||plane)},get onIsland(){return s.island===1},
   poll(){if(plane)try{joystick=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}},

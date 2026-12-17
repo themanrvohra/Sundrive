@@ -500,7 +500,7 @@ function closeRace(finished=false){
  race=null;traffic=r.traffic
  clearTimeout(r.loadTimer)
  if(r.bots.length)RivalModels.release(r)
- $('reset').textContent='Repair & reset';$('hint').hidden=false
+ Dispatch.resetLabel();$('hint').hidden=false
  $('traffic').disabled=false;$('raceTraffic').hidden=true;dirty=true;$('quitRace').hidden=true
  $('traffic').setAttribute('aria-pressed',traffic);clearSpawn()
  if(finished){
@@ -720,7 +720,7 @@ describeCar();$('garage').children[0].classList.add('active')
 Array.from($('garage').children).forEach((b,i)=>b.onclick=()=>{
  if(!Dispatch.choose(i))return flash('Select an owned car in Fleet')
  if(race&&vehicle!==i)closeRace()
- vehicle=i;loadVehicle(i);clearDynamics();speed=0;dirty=true
+ vehicle=i;loadVehicle(i);speed=0;dirty=true
  describeCar()
  $('launchInfo').hidden=!models[i].coldGas
  if(i>=12){selectView(0);orbit=.38}
@@ -1036,7 +1036,7 @@ function reset(X,Z,A=0,mode=Z>8000?endless:0,offset=mode?trailOffset:0,restore=f
  if(endless!==mode||mode&&offset!==trailOffset){clearNav();startTrail(mode,offset)}
  refreshTrail()
  tireMarks.length=wreckage.length=0;probeFlags=-1
- clearSpawn();curb=0;angle=yaw=A;clearDynamics();lastNav=-1;orbit=tilt=steer=speed=slide=0;dirty=true;pause(false)
+ clearSpawn();curb=0;angle=yaw=A;clearDynamics();Dispatch.restoreDamage();lastNav=-1;orbit=tilt=steer=speed=slide=0;dirty=true;pause(false)
 }
 function nearest(){
  if(race?.c?.park&&race.mode&&!race.started)return RacePark.restart()
@@ -1080,7 +1080,6 @@ function cameraView(){selectView((cam+1)%5);dirty=true;flash(['Chase camera','Hi
 $('sound').onclick=audio;$('view').onclick=cameraView;$('pause').onclick=()=>pause(true)
 $('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(2.57,31);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
 function atGarage(){return abs(speed)<2&&depots.some(p=>abs(x-p.x)<10&&z>p.z-3&&z<p.z+13)}
-function service(){repair();pressure=1;boostLock=false;speed=lat=omega=0;stopTrace=null;dirty=true;flash('Repaired  •  Tank full')}
 $('service').onclick=()=>Dispatch.open('Fleet')
 for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
  clearNav();reset(2.55,trailOrigin,[0,.18,.65][i],i+1,0)
@@ -1219,7 +1218,7 @@ addEventListener('keydown',e=>{
  if(k==='f')hideHUD()
  if(k==='x'||k==='z')changeGear(k==='x'?1:-1)
  if(k==='l'){selectLamp((lightMode+1)%3);flash(['Auto lights','Lights on','Lights off'][lightMode])}
- if(k==='e'&&atGarage()){service();pause(true)}
+ if(k==='e'&&atGarage())Dispatch.open('Fleet')
  if(k==='c')cameraView();if(k==='m')audio();if(k==='r'&&!e.repeat)nearest()
 })
 addEventListener('keyup',e=>{Dispatch.keyUp(e);release(code(e),e.timeStamp)})
@@ -1778,7 +1777,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v32':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v32.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

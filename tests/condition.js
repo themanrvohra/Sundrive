@@ -51,13 +51,14 @@ async function check(){
  let s=D.state
  const i=s.car
  assert($('garageRatings').textContent.includes('Reliability'))
- const read=()=>Array.from($('garageRatings').querySelectorAll('b'),b=>parseInt(b.textContent))
+ const read=()=>Array.from($('garageRatings').querySelectorAll('b'),b=>parseInt(b.textContent.replace(/[$,]/g,'')))
  const stock=read()
  D.open('Fleet')
  assert($('dispatch').querySelectorAll('.carRatings').length>=20)
  click('Suspension');click('Cooling')
  const changed=read()
- assert(changed.every((value,k)=>value>stock[k]))
+ assert(changed.slice(0,3).every((value,k)=>value>stock[k]))
+ assert.equal(changed.length,4);assert(changed[3]>0&&changed[3]<=stock[3])
  D.close()
  carTest.move(0,244,12);D.tick(.1)
  assert(s.wear[i]>0&&s.wear[i]<.001)
@@ -87,9 +88,10 @@ async function check(){
  assert.equal(s.wear[i],1)
  D.tick(.1);$('workBar').click()
  assert.equal(D.page,'Fleet')
- const funds=s.cash,quote=s.repairs[i]
+ const funds=s.cash,quote=s.repairs[i],bill=D.bill()
  click('Roadside fix')
  assert.equal(funds-s.cash,39)
+ assert.equal(s.repairSpent,39);assert.deepEqual(D.bill(),bill)
  assert(s.wear[i]>.5&&s.wear[i]<.8&&s.repairs[i]===quote)
  assert.equal(D.driveFactor(42),1)
  D.close()

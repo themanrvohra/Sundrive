@@ -59,7 +59,11 @@ Choose **World → Scenic passport** to see eight road trips across the two isla
 
 ### Fleet and maintenance
 
-Handling and durability are game ratings out of 100. Reliability estimates the in-game miles between breakdowns at ordinary pace. Impacts and hard use shorten that distance. Multiple editions of the same owned Fleet slot share its wear. Racing suspends career wear. A breakdown cuts available power. Stop and open Fleet for a roadside fix, then visit a service point for full repairs. Commercial shifts track maintenance separately.
+Handling and durability are game ratings out of 100. Reliability estimates the in-game miles between breakdowns at ordinary pace. Impacts and hard use shorten that distance. **Repair cost** shows the price of parts and labor for 10% body damage before insurance. Multiple editions of the same owned Fleet slot share wear, damage and unpaid repairs.
+
+Stop and open **P → Fleet**. Review body damage, insurance and maintenance, then choose **Repair car**. At a service point you can also refuel separately or choose **Fill & repair**. If you cannot afford repairs, you keep your balance and the damage. A roadside fix after a breakdown temporarily restores power and leaves the workshop bill due. **P → Career** shows the active car’s bill and total repair spending. Selling a car reduces the offer by its outstanding bill.
+
+Race mileage pauses normal wear. Collisions still damage your car. Commercial shifts track maintenance separately.
 
 ### Jobs and flight school
 
