@@ -61,7 +61,7 @@ async function check(){
  }
  // Check the player's actual shadow path on both islands, each ramp,
  // the lower arrivals road and a single-level span over water.
- for(const [X,Z,upper] of [[4100,4400,true],[4100,4414,false],[2550,4400,true],[2380,4400,false],[4100+5*1609.344,4400,true],[0,343,false]]){
+ for(const [X,Z,upper] of [[4100,4400,true],[4100,4414,false],[2550,4400,true],[2380,4400,false],[4100+8*1609.344,4400,true],[0,343,false]]){
   assert.equal(sim.contactAt(X,Z),upper)
   const cells=new Uint32Array(sim.E.memory.buffer,sim.E.beams(),plane*2)
   const center=192*384+192

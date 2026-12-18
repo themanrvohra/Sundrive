@@ -1,0 +1,75 @@
+/* The same driver licence appears in the garage and the championship. */
+#dispatch .licence33,.finish33,#driverLook{
+ isolation:isolate;position:relative;display:flex;align-items:center;gap:15px;
+ border:1px solid #c9ebff29;border-radius:17px;overflow:hidden;
+ background:linear-gradient(116deg,#233c53,#122435 68%,#263b4c)
+}
+#dispatch .licence33{border-left:4px solid var(--paint);margin-top:4px;padding-right:12px}
+.licence33:before,.finish33:before,#driverLook:before{
+ content:"";position:absolute;inset:-10% -7% -10% 49%;z-index:-1;opacity:.16;
+ background:repeating-conic-gradient(#fff9 0 25%,transparent 0 50%) 0 0/26px 26px;
+ mask-image:linear-gradient(90deg,transparent,#000);transform:skew(-15deg)
+}
+#dispatch .pilotPic{width:89px;display:block;flex-shrink:0}
+#dispatch .licence33 div,.finish33 div{min-width:0;overflow-wrap:anywhere;padding:10px 0}
+#dispatch .licence33 strong,.finish33 strong,#dispatch .finish33 strong{
+ display:block;font:italic 30px/1.08 Sport,Impact,sans-serif;letter-spacing:.01em;
+ text-transform:uppercase;color:white;margin:4px 0
+}
+#dispatch .licence33 small{color:#b9cddc;letter-spacing:.1em}
+#dispatch .licence33 em{font:700 13px/1.3 Inter,Arial;color:var(--paint)}
+#dispatch .driveLinks33{display:flex;gap:7px;margin:8px 0 14px}
+#dispatch .driveLinks33 button{flex:auto;padding-inline:8px}
+#dispatch .journeyLink33{width:100%;background:#1f454e;color:#99efdf;margin:4px 0 9px}
+#driverLook{justify-content:center;background:radial-gradient(ellipse at bottom,#335a73,#13243a);border-radius:14px}
+#dispatch #driverLook .pilotPic{width:clamp(80px,14vh,136px)}
+#dispatch .handle33{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:10px;margin:12px 0 4px}
+#dispatch .handle33 label,#dispatch .driverEdit33 legend{font-size:12px;color:#c4d4df;font-weight:650}
+#dispatch .handle33 input{width:100%;min-width:0;margin:4px 0 0;padding:9px 10px;font-size:16px}
+#dispatch .driverEdit33 fieldset{border:0;padding:0;min-width:0;margin:10px 0}
+#dispatch .swatches33{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+#dispatch .swatches33 button{
+ padding:4px 9px;min-height:37px;border:2px solid transparent;font-size:12px;
+ flex:1;display:grid;place-items:center;transition:border-color .15s
+}
+#dispatch .swatches33 button:has(span){padding:3px;min-width:28px;max-width:46px;display:flex;align-items:center;justify-content:center}
+#dispatch .swatches33 button[aria-pressed=true]{border-color:#ffe0a2;color:#ffda8d;background:#62451c66}
+#dispatch .swatches33 button span{width:100%;height:27px;display:block;border-radius:6px}
+#dispatch #driverError{color:#ffbaa5}
+#driverError:empty{display:none}
+#dispatch .round33 small{display:block;color:#8aeada;margin-bottom:7px}
+#dispatch .gridTimes33{display:flex;gap:4px;margin:12px 0 8px;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+#dispatch .gridTimes33 span{flex:auto;background:#061a2580;color:#b6d4dc;border-radius:10px;padding:7px 2px}
+#dispatch .gridTimes33 b{display:block;color:#fff;font-size:12px}
+#dispatch .gridTimes33 .live33{box-shadow:inset 0 0 0 1px #7ce4bf;color:var(--mint);background:#2a5c57}
+#dispatch .season33{padding:0;margin:7px 0;border-radius:10px;overflow:hidden;background:#192639}
+#dispatch .season33 li,#dispatch button.tourEvent33{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;text-align:left;padding:9px 11px;font-size:13px}
+#dispatch .season33 li span{opacity:.65;font-variant-numeric:tabular-nums;font-size:11px}
+#dispatch .season33 li b{overflow-wrap:anywhere}
+#dispatch .season33 li.you33{background:#1a484d;color:#9aefdd}
+#dispatch .roundList33{margin:20px 0}
+#dispatch button.tourEvent33{width:100%;margin:6px 0;min-height:46px}
+#dispatch button.tourEvent33 b{color:#8aeada;font-size:12px}
+#dispatch button.tourEvent33 em{display:block;color:#bcd1df;font-size:11px;font-style:normal;font-weight:500;margin-top:2px}
+#winner33{position:fixed;z-index:7;top:max(14%,env(safe-area-inset-top));left:50%;width:min(396px,91vw);transform:translateX(-50%);pointer-events:none}
+.finish33{background:linear-gradient(115deg,#935120,#462916 27%,#261c19 84%,#895020);color:#fff1d7;padding:9px 14px;font:13px/1.4 Inter,Arial;border-color:#ffcf88ae;box-shadow:0 9px 32px #24130559}
+.finish33 .prize33{width:70px;flex-shrink:0;filter:drop-shadow(0 3px 5px #27170866)}
+.finish33 small,#dispatch .finish33 small{color:#ffce85;font-size:11px;font-weight:780;letter-spacing:.11em;text-transform:uppercase}
+.finish33 i{position:absolute;left:var(--x);top:-14px;width:5px;height:10px;background:var(--col);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .finish33{animation:finishIn .42s cubic-bezier(.2,.9,.28,1.12) both}
+ .finish33 .prize33{animation:liftCup .65s .08s ease-out both}
+ .finish33 i{animation:fall33 1.45s calc(var(--k) * 67ms) ease-in 2}
+}
+@keyframes finishIn{from{opacity:0;transform:translateY(-14px) scale(.93)}}
+@keyframes liftCup{from{opacity:0;transform:translateY(29px) rotate(-23deg) scale(.55)}}
+@keyframes fall33{to{transform:translate3d(19px,195px,0) rotate(445deg);opacity:.15}}
+@media(max-width:360px){
+ #dispatch .licence33,.finish33{gap:7px}
+ #dispatch .licence33 .pilotPic,.finish33 .prize33{width:64px}
+ #dispatch .swatches33 button{padding-inline:5px}
+ #dispatch .licence33 strong,#dispatch .finish33 strong{font-size:25px}
+}
+@media(min-height:620px){
+ #driverLook{position:sticky;top:0;z-index:1}
+}

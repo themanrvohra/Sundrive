@@ -50,7 +50,7 @@ const challengeNames=['Race','Time trial','Drift','Speed trap']
 function eventKey(c,mode){
  return mode?'pacifica.challenge.'+mode+'.'+vehicle+'.'+c.name:'pacifica.best.'+c.name
 }
-const skillNames=['Easy','Novice','Average','Hard','Very Hard']
+const skillNames=['Easy','Novice','Average','Hard','Very Hard','Ultra Hard','Impossible']
 let raceDifficulty=2
 function entrant(r,d,lane,color,tint){
  const [X,Z,a]=racePoint(r,d,lane)

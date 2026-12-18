@@ -58,7 +58,7 @@ function localSelection(){
    if(edition?.original||!localDriver.renderer)return
    localDriver.renderer.dispose()
    Object.assign(localDriver,{rig:null,renderer:null,car:null})
-  },20000)
+  },typeof mobileDisplay!=='undefined'&&mobileDisplay?350:20000)
  }
  document.body.classList.toggle('localModel',active)
  $('originalTools').hidden=!active
@@ -155,16 +155,21 @@ function importCabinRenderer(){
  })
  return cabinImport
 }
-async function cabinData(key){
+async function cabinData(key,signal){
  if(cabinBytes[key]){
   return Uint8Array.from(atob(cabinBytes[key]),c=>c.charCodeAt(0))
  }
- const r=await fetch('coach/'+key+'.sdc'+(key==='audi'?'?v=32':''))
+ const r=await fetch('coach/'+key+'.sdc'+(key==='audi'?'?v=32':''),{signal})
  if(!r.ok)throw Error('Model unavailable. Check your connection and try again.')
  return new Uint8Array(await r.arrayBuffer())
 }
+// Rapid taps should cancel superseded requests. Serialized decoding on
+// phones keeps two uncompressed Designer models from competing for memory.
+let cabinFetch=null,cabinQueue=Promise.resolve()
 async function loadCabin(m,b){
  if(!allowLocal())return
+ cabinFetch?.abort()
+ const controller=cabinFetch=new AbortController()
  const generation=++localDriver.request,request=++editionRequest
  const live=()=>request===editionRequest&&generation===localDriver.request&&paused&&!$('pausePane').hidden
  originalStatus.textContent='Loading '+m.make+' '+m.name+'…'
@@ -173,10 +178,18 @@ async function loadCabin(m,b){
  let rig,api
  try{
   if(localDriver.car?.key!==m.key){
-   const data=await Promise.all([importCabinRenderer(),cabinData(m.key)])
-   if(!live())return
-   api=data[0]
-   rig=await api.load(data[1])
+   const load=async()=>{
+    if(!live())return
+    const data=await Promise.all([importCabinRenderer(),cabinData(m.key,controller.signal)])
+    if(!live())return
+    api=data[0];rig=await api.load(data[1])
+   }
+   if(typeof mobileDisplay!=='undefined'&&mobileDisplay){
+    const task=cabinQueue.then(load)
+    cabinQueue=task.catch(()=>{})
+    await task
+   }else await load()
+   if(!live()||!rig)return
    calibrateCockpit(rig)
    if(!live()||!allowLocal())return
    if(!localDriver.renderer){
@@ -204,6 +217,7 @@ async function loadCabin(m,b){
    originalStatus.textContent=$('editionStatus').textContent=error.message||'Could not open this model.'
   }
  }finally{
+  if(cabinFetch===controller)cabinFetch=null
   if(rig)api?.release(rig.root)
   if(generation===localDriver.request||b!==localDriver.pending)b.removeAttribute('aria-busy')
  }

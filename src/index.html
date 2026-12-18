@@ -478,6 +478,16 @@ body:has(#eventHUD:not([hidden])) #flash,#pilotState:not([hidden])~#flash{top:ma
 @transport.css
 @passport.css
 @business.css
+@paddock.css
+#wheelDesk{margin:15px 0}
+#wheelDesk label,#wheelMeter,#wheelDesk a{display:flex;align-items:center;gap:8px;margin:10px 0;font:13px/1.45 Inter,Arial;color:#dfeaf2}
+#wheelDesk a,#wheelMeter{color:#82ecd9;font-weight:650}
+#wheelDesk input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:#ffba58}
+#wheelDesk input[type=range]{flex:1;min-width:60px}
+#wheelDesk .row,#wheelMapping{display:flex;flex-wrap:wrap;gap:6px}
+#wheelDesk button{flex:auto;font-size:13px;min-height:40px}
+#wheelDesk #wheelArm[aria-pressed=true]{background:#9c3a2d}
+
 #pausePane #localSuv {padding:0;border:0;background:none}
 #designTitle{display:block}
 #pausePane #designerCars {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
@@ -644,7 +654,9 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 #extras input[type=checkbox]{accent-color:#ffbd67;margin:0}
 #pages .skillPanel{padding:2px 0 13px;border-bottom:1px solid #a9c9da35;margin-bottom:16px}
 #pages #skillLabel{margin:0 0 10px}
-#raceSkill{display:grid;grid-template-columns:.84fr 1fr 1.1fr .85fr 1.21fr;gap:4px}
+#raceSkill{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+#raceSkill button{grid-column:span 3}
+#raceSkill button:nth-child(n+5){grid-column:span 4}
 #pausePane #pages #raceSkill button{font:600 clamp(10px,2.6vw,12px)/1.22 Inter,sans-serif;letter-spacing:-.15px;padding:4px 1px;min-width:0;width:100%;height:45px;border-radius:10px;background:#111c2d;border:1px solid #bac9e334;color:#eef5ff}
 #pausePane #pages #raceSkill .active{background:#ffbd69;color:#1b1822;border-color:#f8ce90;box-shadow:0 4px 14px #ffa54114}
 #pausePane #pages #raceSkill button:focus-visible{outline:2px solid white;outline-offset:1px}
@@ -652,7 +664,6 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 #pausePane #pacificExplore :is(#pirLaps,#pirGrid,#pirStart,#pirLine)+.row{margin-top:6px}
 #eventHUD{max-width:calc(100vw - 28px);white-space:normal;width:max-content}
 @media(max-width:380px){
- #pausePane #pages #raceSkill{grid-template-columns:.84fr 1fr 1.16fr .84fr .92fr}
  #pausePane #pages #raceSkill button{font-size:10px}
  #pausePane #pages #aureliaExplore .aurCircuit footer button{padding:0 3px}
 }
@@ -681,7 +692,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div class="brand">
 <svg viewBox="0 0 56 42" aria-hidden="true"><defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdc5a"/><stop offset="1" stop-color="#ff631d"/></linearGradient></defs><path fill="url(#sun)" d="M9 17a22 22 0 0 1 43 0ZM4 20h47l-2 5H2Zm-2 8h45l-4 4H0Zm6 7h32l-6 4H6Z"/></svg>
 <strong>SUNDRIVE</strong></div>
-<canvas id="flightHUD" aria-label="Flight instruments"></canvas><div id="dispatch" hidden></div><button id="workBar" hidden></button><div id="airStrip" hidden></div><div id="airKeys" hidden></div>
+<canvas id="flightHUD" aria-label="Flight instruments"></canvas><div id="winner33" hidden></div><div id="dispatch" hidden></div><button id="workBar" hidden></button><div id="airStrip" hidden></div><div id="airKeys" hidden></div>
 <nav aria-label="Game controls">
 <button id="phoneOpen" aria-label="Transport apps (P)" title="Work, fleet and flight (P)"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg></button>
 <button id="openGPS" title="GPS map (G)" aria-label="GPS map"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg></button>
@@ -941,6 +952,19 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <section hidden><h2>Driving physics</h2>
 <div class="row wide" id="physicsMode"><button>Arcade</button><button>Balanced</button><button>Realistic</button><button>Simulation</button></div>
 <p id="physicsNote"></p>
+<details id="wheelDesk"><summary>Racing wheel · Logitech G920</summary>
+<p id="wheelStatus" role="status">Connect the wheel and press a button.</p>
+<output id="wheelMeter"></output>
+<div class="row"><button id="wheelCapture">Calibrate</button><button id="wheelCancel" hidden>Cancel</button><button id="wheelForget" hidden>Clear profile</button></div>
+<label><input type="checkbox" id="wheelOther"> Use first controller if the wheel name is missing</label>
+<div id="wheelMapping"></div>
+<h2>Force feedback</h2>
+<p>The local desktop helper reads the wheel and sends steering forces. Connect it before calibrating. Start at low force. Disable immediately if the wheel pulls away from center.</p>
+<a target="_blank" rel="noopener noreferrer" href="https://github.com/themanrvohra/Sundrive/blob/main/docs/Wheel.md">Open helper setup guide ↗</a>
+<div class="row"><button id="wheelBridge">Connect helper</button><button id="wheelArm" disabled>Enable force feedback</button></div>
+<label>Force limit <input id="wheelForce" type="range" min="0" max="20" value="5"><output id="wheelPower">5%</output></label>
+<label><input type="checkbox" id="wheelInvert"> Reverse force direction</label>
+</details>
 <details><summary>Vehicle condition</summary>
 <div id="tireGrades"><span><b>FL</b><strong></strong><small></small></span><span><b>FR</b><strong></strong><small></small></span><span><b>RL</b><strong></strong><small></small></span><span><b>RR</b><strong></strong><small></small></span></div>
 <p id="impactDetail"></p><p id="carCondition"></p>
@@ -966,7 +990,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <div class="skillPanel">
 <h2 id="skillLabel">Rival difficulty</h2>
 <div id="raceSkill" role="group" aria-labelledby="skillLabel" aria-describedby="skillHint">
-<button>Easy</button><button>Novice</button><button>Average</button><button>Hard</button><button>Very Hard</button></div>
+<button>Easy</button><button>Novice</button><button>Average</button><button>Hard</button><button>Very Hard</button><button>Ultra Hard</button><button>Impossible</button></div>
 <p id="skillHint"></p><p id="carClass"></p></div>
 <div hidden id="aureliaExplore"></div>
 <div id="pacificExplore">
@@ -1143,6 +1167,8 @@ await loadStage('FINISHING MATERIALS',12)
 @rivalfx.js
 @rivalmodels.js
 @coastcup.js
+@tour.js
+@paddock.js
 @condition.js
 @company.js
 @business.js
@@ -1153,6 +1179,7 @@ await loadStage('FINISHING MATERIALS',12)
 await loadStage('MAPPING PACIFICA',17)
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 @pilot.js
+@wheel.js
 @game.js
 })().catch(err=>{document.getElementById('load').hidden=false;document.getElementById('phase').textContent=err.message
 const retry=document.getElementById('safeStart')

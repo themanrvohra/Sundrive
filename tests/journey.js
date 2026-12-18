@@ -41,9 +41,15 @@ async function journey(){
  await eval(src)
  assert(lastTick,$('load').textContent);lastTick(t+=100)
  const {D,T}=sim
- assert(Math.abs(T.U-T.P-8046.72)<1e-8)
+ assert(Math.abs(T.U-T.P-12874.752)<1e-8)
  const legacy=T.fresh(true)
  Object.assign(legacy,{car:15,edition:'ferzor',island:1,unlocked:true,position:[T.P+39*T.mile+2600,T.Z,1]})
+ delete legacy.gapMiles
+ const previous=structuredClone(legacy)
+ previous.position[0]=T.P+T.mile*5+8200
+ D.valid(previous)
+ assert(Math.abs(previous.position[0]-T.U-8200)<1e-7)
+ assert.deepEqual(D.valid(structuredClone(previous)).position,previous.position)
  D.valid(legacy)
  assert.equal(legacy.edition,'taycan')
  assert(Math.abs(legacy.position[0]-T.U-2600)<1e-7)

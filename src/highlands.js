@@ -1010,7 +1010,7 @@ const Highlands=(()=>{
  function tree(p,mode,hit){
   const {u,v,size,type,angle,tint}=p
   const y=p.y-.9
-  if(mode>1)hit(u+U,v+Z,size*.034,size*.034)
+  if(mode>0)hit(u+U,v+Z,max(.42,size*.04),max(.42,size*.04))
   const model=typeof specimens!=='undefined'&&specimens[5]?.[type]
   if(mode===3&&model&&model.farEnd-model.farStart<=480){
    let at=E.size()

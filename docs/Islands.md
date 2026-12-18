@@ -8,9 +8,9 @@ For the shortest setup, select **Free Flight** from the main menu. Pick a plane,
 
 ## Depart from the terminal
 
-Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. Pacifica and Aurelia are 5.00 statute miles apart between airport reference points. Allow about six minutes for an assisted Cessna 172 trip from the apron. The aircraft starts away from the reference point and the taxi route adds distance.
+Choose **Free Roam**, then **J → Pacifica Intl**. Resume driving if the menu remains open. If coming by road, follow Cape Loop to the signed eastbound parkway. Turn left after the water crossing into the Flight Academy drive, before the main terminal road. The equivalent turn on Aurelia is a right. Stop at the gold flight-school marker and press **E**. Choose a runway, select **Ready to fly**, then **Board**. Pacifica and Aurelia are 8.00 statute miles apart between airport reference points. Allow about eight minutes for an assisted Cessna 172 trip from the apron. The aircraft starts away from the reference point and the taxi route adds distance.
 
-For a full departure use **Taxi from apron**. Follow the yellow centerline for 465 m and trace the green lights around the bend. The **Start at runway** option skips the apron. Select Direct, North Passage or South Passage. Both coastal routes curve back onto the instrument approach. The Flight chart and the World map follow the active route.
+For a full departure use **Taxi from apron**. Follow the yellow centerline for 465 m and trace the green lights around the bend. The **Start at runway** option skips the apron. Select Reef S-turns, North Passage or South Passage. The default S-turns pass Reef, Channel and Beacon. All three routes curve back onto the instrument approach. Airport centers are eight miles apart. The curved flight paths measure 8.07, 8.11 and 8.14 miles between those points. The Flight chart and the World map follow the active route.
 
 **B** engages autopilot. Keep GPS and auto power enabled. **Space** releases the parking brake. The aircraft taxis along the centerline, accelerates, climbs, cruises, descends, flares and brakes on the destination runway. There is no time skip. Stay in the tab for the crossing. Opening the flight panel or switching away pauses the simulation.
 
@@ -22,9 +22,9 @@ After a successful landing, let the airplane stop, choose **Collect vehicle**, t
 | Power | Hold W to increase or S to decrease |
 | Pitch and bank | Down pulls up, Up pushes down, Left and Right bank |
 | Rudder and steering | A and D |
-| Aircraft configuration | F flaps, L gear, K lights, X spoilers, R reverse thrust on the ground |
+| Aircraft configuration | F flaps, G gear, K lights, X spoilers, R reverse thrust on the ground |
 | Autopilot and brakes | B and Space |
-| Map, view and systems | G, C and P |
+| Map, view and systems | Shift+M, C and P |
 | Sound | M |
 
 While in the cockpit, click the bezel switches or drag the throttle levers. Watch the gear indication for full deployment. Use C to cycle through passenger, wing, nose, gear, flyby and free-look cameras. The pink approach diamonds on the cockpit display show lateral and vertical error relative to the selected runway. The trainer has fixed gear. For heading and altitude hold, turn off GPS in Flight and set the target values. A nonzero vertical speed overrides altitude hold. Select **Cold & dark** to perform the startup. The flight controls section lets you change keyboard assignments and pick controller axes. On a touchscreen, use the flight buttons or drag the view to steer.
@@ -42,6 +42,17 @@ For sound, press **M**. With an aircraft selected, use **P → Flight audio** to
 Open the in-game phone with **P** or tap the phone icon. Keep playing on an existing save using **Continue Career**. Open **Career → Export** to back up your save.
 
 ### Coast Cup
+
+Open **P → Career → Edit avatar** to set your name, number and racing colors. Start **Racing journey** from the same screen on Pacifica. A solo qualifying time sets your starting position against three drivers matched to your car. Switch car, tune or difficulty and you must qualify again for that combination. Points already earned stay on your licence.
+
+| Division | Events | Cumulative points |
+| --- | --- | --- |
+| Club series | 1–3 | 7 |
+| Regionals | 4–6 | 16 |
+| Nationals | 7–9 | 26 |
+| Grand finals | 10–11 | 36 |
+
+Finish each race in a division. First through fourth earn 5, 3, 2 or 1 point. The best finish in each round counts toward your total. Replay an earlier round to make up missing points. For the championship, also win the two-lap finale and finish first in the standings. A tie goes to you. Your first title adds $35,000.
 
 From level 1 on Pacifica, choose **Cup** to run eight events. The first three are open immediately. Each round saves your highest star count. Retry a round for missed stars, or select the next event from the results. Earn a BMW M4 at five stars, a Ferrari F40 at eleven and a Lamborghini Aventador at eighteen. Already own the prize? You receive $5,000 instead. Earn all 24 stars for an extra $40,000. The level 10 Island Championship remains separate.
 
@@ -92,7 +103,7 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 | Check | What it exercises |
 | --- | --- |
 | `node tests/flight.js` | Flight dynamics on supported runway and aircraft pairs in both directions, failed landings, job routing and ratings |
-| `node tests/airways.js` | Both alternate routes with crosswinds and payload on 28 flights, including taxi and approach errors |
+| `node tests/airways.js` | All three routes with crosswinds and payload on 42 flights, including taxi and approach errors |
 | `node tests/journey.js --drive --campus` | Causeway heights, driving into ten charging bays and completing all four shuttle circuits from staged starting positions |
 | `node tests/journey.js --pilot-audio` | Packaged sound output, muting, unmuting and aircraft-specific level persistence |
 | `node tests/terrain.js` | Worker and fallback geometry equivalence for 880 populated blocks and transfer to the WebAssembly geometry buffer |
@@ -107,4 +118,4 @@ Build with `bash build.sh` first. The single HTML file is standalone. Deploy the
 
 The integration tests require Node with linkedom and @napi-rs/canvas. The audio renders use node-web-audio-api and web-audio-engine. The driving test uses a seeded accelerated career, traffic off, scripted steering and pedals, sampled scenery and the complete 120 Hz flight simulation. It does not render every frame. Additional staged tests position the vehicle at commercial stops and exercise trailer hitching, backing, doors, fleet assignment and a simulated import file picker.
 
-The two airport reference points are 8,046.72 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. At a distance, neighborhoods use simplified meshes derived from the same block positions. A worker builds these meshes ahead of the approach when supported. The closest moving meshes use local camera coordinates to reduce floating-point jitter. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.
+The two airport reference points are 12,874.752 meters apart. Each field covers 4,700 by 4,305 meters. The roads and buildings are generated from local geometry and textures. The city uses a grid. At a distance, neighborhoods use simplified meshes derived from the same block positions. A worker builds these meshes ahead of the approach when supported. The closest moving meshes use local camera coordinates to reduce floating-point jitter. Homes, aircraft and cockpits share design parts. This is a browser game with approximate flight forces, scripted radio and traffic, a simplified economy, and procedural scenery. The airport and aircraft systems do not represent real operating procedures. Flight and rendering measurements depend on the machine and graphics path. Neither a recorder nor a software draw time measures hardware WebGL frame rate.

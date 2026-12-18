@@ -952,7 +952,7 @@ function undergrowth(){
   const clear=wild&&nearest.d>(nearest.s?.half||0)+7.5
   const bed=clear?cover.thicket[+(wet<.06)]:
    cover&&wet>.56?cover.moss[0]:shrubs[floor(next*3)]
-  place(bed,x,z,turn,.5+h*.033)
+  if(plantingClear(x,z,(clear?5.6:1.65)*(.5+h*.033)))place(bed,x,z,turn,.5+h*.033)
  }
  const rocks=[0,1,2].map(i=>prototypeMesh(()=>{
   let rows=[]

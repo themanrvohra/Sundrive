@@ -73,10 +73,11 @@ function resumeTraffic(b){
 // Reuse a coarse grid. Only cars in adjacent cells can affect braking.
 const carsByCell=new Map()
 function clearSpawn(){
+ subTraffic.length=0
  for(let b of movers)if(abs(b.x-x)<6&&abs(b.z-z)<6){
   if(b.trail){b.p+=14;trailCar(b)}else{b.p=(b.p+14)%b.total;locate(b)}
  }
- localTraffic=traffic?movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28):[]
+ localTraffic=traffic?movers.filter(b=>!b.offShift&&abs(b.x+b.ox-x)<46&&abs(b.z+b.oz-z)<46):[]
 }
 // Follow the right-hand lane until a slower vehicle is in range. A passing
 // driver reserves an opening in the adjacent lane and checks both directions
@@ -128,7 +129,28 @@ function trafficShare(h){
  const peak=Math.max(0,1-Math.min(delta(8),delta(17.5))*.4)
  return clamp(.39+.43*clamp(min(h-4,23.5-h)/3,0,1)+.18*peak,.39,1)
 }
-function animateTraffic(dt){
+// Keep lane decisions on the 30 Hz clock, but advance nearby bodies,
+// wheel rotation and the contact sweep on every 120 Hz physics tick.
+const subTraffic=[]
+function rollStreet(b,dt){
+ const X=b.x,Z=b.z,A=b.a
+ if(b.trail)trailCar(b,dt)
+ else{b.p=(b.p+dt*b.v)%b.total;locate(b)}
+ rollTraffic(b,X,Z,A,dt)
+}
+function saveTrafficPose(b){
+ b.lastStreetX=b.x+b.ox;b.lastStreetZ=b.z+b.oz
+}
+function substepTraffic(dt){
+ if(!traffic)return
+ for(const b of subTraffic){
+  saveTrafficPose(b)
+  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
+  if(!b.park&&!b.stun&&!b.offShift)rollStreet(b,dt)
+ }
+}
+function animateTraffic(dt,tick=dt){
+ subTraffic.length=0
  if(!traffic)return
  carsByCell.clear()
  const share=typeof dayMode!=="undefined"&&dayMode?trafficShare(islandHour):climate>=6?.48:1
@@ -140,13 +162,20 @@ function animateTraffic(dt){
   let k=128*floor((o.x+o.ox)/98)+floor((o.z+o.oz)/98)
   o.behind=carsByCell.get(k);carsByCell.set(k,o)
  }
- for(let b of parkedCars)if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
+ for(let b of parkedCars){
+  if(abs(b.x+b.ox-x)<48&&abs(b.z+b.oz-z)<48){
+   saveTrafficPose(b);subTraffic.push(b)
+   if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,tick)
+  }else if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
+ }
  for(let b of movers){
   if(b.offShift)continue
-  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,dt)
+  const close=abs(b.x+b.ox-x)<135&&abs(b.z+b.oz-z)<135
+  const interval=close?tick:dt
+  if(close){saveTrafficPose(b);subTraffic.push(b)}
+  if(b.stun||abs(b.ox)+abs(b.oz)+abs(b.oa)>.0001)recoverTraffic(b,interval)
   if(b.stun>0){b.braking=true;continue}
-  let prevX=b.x,prevZ=b.z,prevA=b.a
-  if(b.trail){trailCar(b,dt);rollTraffic(b,prevX,prevZ,prevA,dt);continue}
+  if(b.trail){rollStreet(b,interval);continue}
   let p=b.axis?b.x:b.z,s=b.dir,sub=b.z>=509,shift=b.axis?0:(sub?516:0)
   let target=b.straight?(b.path?b.limit:sub?8.2:b.limit):4
   const slick=rain&&!interiorZone(b.x,b.z)
@@ -186,9 +215,9 @@ function animateTraffic(dt){
   }
   b.braking=target+1<b.v||b.v<.4
   b.v+=clamp(target-b.v,(slick?-5.25:-6)*dt,(slick?2.18:2.7)*dt)
-  b.p=(b.p+dt*b.v)%b.total;locate(b);rollTraffic(b,prevX,prevZ,prevA,dt)
+  rollStreet(b,interval)
  }
- localTraffic=movers.filter(b=>!b.offShift&&abs(b.x-x)<28&&abs(b.z-z)<28)
+ localTraffic=movers.filter(b=>!b.offShift&&abs(b.x+b.ox-x)<46&&abs(b.z+b.oz-z)<46)
 }
 // Sam and Maya, CC0 by Innerscene. Each rig carries the original joint
 // weights, two garment LODs and one palette per unique animation frame.
@@ -759,10 +788,10 @@ function streetVehicle(b,parked){
  const X=b.x,Z=b.z
  const serial=b.serial??b.modelSeed??(parked?round(241*X+17*Z):b.p!=null?round(b.p*53)+17*b.color:b.color||0)
  const hash=streetHash(serial+307)
- const off=typeof Transit==='undefined'?X-12146.72:X-Transit.U
+ const off=typeof Transit==='undefined'?X-16974.752:X-Transit.U
  const district=X>1680&&off<=2100?4:off>2100?(off>4880?2:off>3460?1:0):
    Z>1150?3:Z>509&&abs(X)>550?2:Z>509?1:0
- const pool=regularPools[district]
+ const pool=regularPools[typeof b.key==='string'&&b.key.startsWith('street:')?0:district]
  // A fixed slot in each consecutive fifty, independent of the frame
  // rate, traffic density, or camera. Race opponents have their own grid.
  const rare=((serial%50)+50)%50===17
@@ -781,8 +810,10 @@ function streetDetail(b,car,range){
  // Hysteresis keeps a car coasting beside the camera at one level.
  // Streamed island cars are reconstructed each frame, keyed to the lane.
  const previous=b.key==null?b.streetLevel:islandDetail.get(b.key)
- const near=(low?13:superUltra?48:ultra?39:27)*car.size
- const mid=(low?28:superUltra?92:ultra?75:55)*car.size
+ // Switch up before a fast pass, with extra time to settle at speed.
+ const lead=typeof speed==='number'?clamp((abs(speed)-28)*.20,0,16):0
+ const near=(low?13:superUltra?48:ultra?39:27)*car.size+lead*.65
+ const mid=(low?28:superUltra?92:ultra?75:55)*car.size+lead
  if(car.fine&&range<near*near*(previous===0?1.27:1))return 0
  if(range<mid*mid*(previous<=1?1.27:1))return 1
  return 2

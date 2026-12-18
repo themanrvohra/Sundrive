@@ -49,7 +49,7 @@ fb=I();G.glGenFramebuffers(1,c.byref(fb));G.glBindFramebuffer(36160,fb)
 G.glFramebufferTexture2D(36160,36064,3553,target,0)
 assert G.glCheckFramebufferStatus(36160)==36053
 check()
-for i,name in enumerate('maps shadows boxes env street ocean beams alpine coast drainage asphaltMirror wakeMap sunlightDepth'.split()):
+for i,name in enumerate('maps shadows boxes env street ocean beams alpine coast drainage asphaltMirror wakeMap sunlightDepth castMap livery'.split()):
  G.glActiveTexture(33984+i);uni(name,i)
  t=35866 if i in (0,7) else 3553
  bind(t)

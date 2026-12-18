@@ -199,15 +199,14 @@ function showCondition(){
  if(abs(h.toe)>.012)notes.push('Alignment')
  $('impactDetail').textContent=notes.length?notes.join(' · '):'Tread remaining and temperature in °C'
 }
-function crackedGlass(){
+function crackedGlass(project){
  const h=runningGear
  if(!h.glass)return
  const contact=dents.find(d=>d[3]<-.62)||dents[0]
  const side=contact&&contact[0]<0?-1:1
- const x=w*(.5+side*.295),y=.284*canvas.height
+ const [x,y]=project(side<0?-.215:.49,-.126)
  const radius=clamp(h.glass,.1,1)*min(w,canvas.height)*.31
  ctx.save()
- ctx.beginPath();ctx.rect(0,0,w,canvas.height*.54);ctx.clip()
  ctx.translate(x,y)
  ctx.strokeStyle='rgba(222,240,255,.54)';ctx.lineWidth=clamp(.00062*w,.6,1.42)
  const spoke=(i,k)=>{
@@ -473,6 +472,9 @@ function solveVehicle(dt,oldX,oldZ,bot,field,index){
   // Use relative displacement for moving rivals. Do not treat a track
   // recovery as a one-tick, high-speed drive across the whole field.
   let travelX=racer?b.x-(b.prevRaceX??b.x):0,travelZ=racer?b.z-(b.prevRaceZ??b.z):0
+  if(mobile&&!racer&&Number.isFinite(b.lastStreetX)&&Number.isFinite(b.lastStreetZ)){
+   travelX=bx-b.lastStreetX;travelZ=bz-b.lastStreetZ
+  }
   if(travelX*travelX+travelZ*travelZ>max(4,dt*160)**2)travelX=travelZ=0
   const maxD=b.a||mobile?bw+bd:0
   if(abs(dx)>(maxD||bw)+d+w+abs(motionX)+abs(travelX)||abs(dz)>(maxD||bd)+d+w+abs(motionZ)+abs(travelZ))return

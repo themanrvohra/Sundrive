@@ -52,7 +52,18 @@ async function run(){
    }})
    window.grant=true
   })
+  assert.match(await p.locator('#dispatch .islands').textContent(),/8.0 MI/)
   await p.locator('#dispatch .menu button').first().tap()
+  await p.keyboard.press('g')
+  assert.equal(await p.evaluate(()=>flightTest.state().gear),true,'Never retract on the runway')
+  await p.evaluate(()=>{flightTest.state().ground=false})
+  await p.keyboard.down('g')
+  await p.keyboard.down('g')
+  await p.keyboard.up('g')
+  assert.equal(await p.evaluate(()=>flightTest.state().gear),false,'G retracts without repeating')
+  await p.keyboard.press('g')
+  assert.equal(await p.evaluate(()=>flightTest.state().gear),true)
+  await p.evaluate(()=>{flightTest.state().ground=true})
   await p.evaluate(()=>flightTest.draw())
   const toggle=p.locator('#tiltToggle'),center=p.locator('#tiltCenter')
   const level=async()=>{

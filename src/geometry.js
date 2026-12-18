@@ -25,7 +25,36 @@ function oval(x,y,z,w,h,d,col,n=7,l=4,mat=0){
  shell(rings,col,n,mat)
 }
 const forest=[],specimens=[],windows=[],units=[],treeTex=[0,1,2,3]
-function tree(x,z,h,a){if(x>1244&&abs(z-4080)<16)return;forest.push({x,z,h,a,turn:(x*178.2+z*20.71)%tau});wallContact(x,z,.46,.46)}
+function tree(x,z,h,a){if(x>1244&&abs(z-4080)<16)return;forest.push({x,z,h,a,turn:(x*178.2+z*20.71)%tau})}
+// All routes have been laid by the time the collision grid is indexed.
+// Test every nearby spline, including the wider road at an intersection.
+function plantingClear(X,Z,pad){
+ if(abs(Z-4080)<16&&X>1244)return false
+ for(const a of lanes.get(cellLane(X,Z))||[]){
+  const u=X-a.x,v=Z-a.z,t=clamp(u*a.A+v*a.B,0,a.len)
+  if((u-t*a.A)**2+(v-t*a.B)**2<(a.half+pad)**2)return false
+ }
+ if(Z>=509&&Z<1027&&abs(X)<345){
+  if(abs(X-round(X/84)*84)<6.35+pad||abs(Z-516-round((Z-516)/84)*84)<6.35+pad)return false
+ }else if(Z>=-598&&Z<178&&abs(X)<514){
+  if(abs(X-round(X/84)*84)<9.4+pad||abs(Z-round(Z/84)*84)<9.4+pad)return false
+ }
+ return !(X<-1500&&Peninsula.surface(X,Z))
+}
+function settleForest(){
+ const retain=(list,test)=>{
+  let count=0
+  for(const o of list)if(test(o))list[count++]=o
+  list.length=count
+ }
+ retain(forest,o=>plantingClear(o.x,o.z,clamp(o.h*.095,.75,2.6)))
+ retain(vergeBeds,([X,Z,a,k])=>plantingClear(X,Z,1.48*k))
+ retain(meadow,([X,Z,a,k])=>plantingClear(X,Z,1.22*k))
+ for(const {x,z,h} of forest){
+  const diameter=clamp(h*.044,.46,1.12)
+  wallContact(x,z,diameter,diameter)
+ }
+}
 function palm(x,z,h){rnd();tree(x,z,h,4)}
 // Props stay in prototype space. Every view uses the same branch layout.
 const catalog=[],assets=[]

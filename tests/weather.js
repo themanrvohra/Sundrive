@@ -14,6 +14,7 @@ let seed=15,rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 let clock=1,rain=true,x=-3,z=-16,yaw=0,models=[{wb:2.8}],vehicle=0,hop=0,lat=0,omega=0,speed=20
 let cam=0,climate=3,w=1280,h=720,f=780,low=false,hardware=false,rainDetail=1,downpour=1,bladePhase=0,wiperSetting=0
 let indoor=false,interiorZone=()=>indoor,E={ground:()=>0,materialAt:()=>0}
+let edition=null,orbit=0,tilt=0,localDriver={adjust:{x:0,y:0,z:0}},cracks=0,crackedGlass=()=>cracks++
 let last,streaks=0,beadCount=0,measure=false,stack=0
 let ctx=new Proxy({
  createRadialGradient:()=>({addColorStop(){}}),
@@ -49,6 +50,16 @@ wiperSetting=3;beadCount=0;glassRain(.139,-.434,false)
 let unwiped=beadCount
 wiperSetting=2;bladePhase=2.71;beadCount=0;glassRain(.139,-.434,false)
 assert(beadCount>0&&beadCount<unwiped)
+edition={original:true}
+for(orbit of [Math.PI,-Math.PI,Math.PI/2,-Math.PI/2]){
+ beadCount=0
+ showRain(x,2,z,0,1,0,1);windshieldCrack()
+ assert(!beadCount&&!cracks&&stack===0)
+}
+orbit=.42;tilt=.09
+ctx.save();const pane=windshield();ctx.restore()
+assert(pane.project(0,0)[0]<w/2-300&&pane.project(0,0)[1]<h/2)
+windshieldCrack();assert.equal(cracks,1)
 indoor=true;beadCount=streaks=0;measure=true
 showRain(x,2,z,0,1,0,1)
 assert(!beadCount&&!streaks)

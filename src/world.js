@@ -110,8 +110,47 @@ function stoneWalk(b,n){
  })
  for(let j=0;j<220;j++){b.fillStyle='#47393219';b.beginPath();b.arc(R()*n,R()*n,.4+R()*2.6,0,tau);b.fill()}
 }
+// A seamless square of grass. R stores blade brightness, G height above
+// the root and B the fraction of sun-bleached stems. The high and low
+// renderers share the same understory, while the GPU resolves blade depth.
+function makeTurf(n){
+ const R=randomStream(411367),data=new Uint8ClampedArray(n*n*4)
+ for(let k=0;k<data.length;k+=4){
+  data[k]=46+R()*46;data[k+1]=10+R()*34;data[k+2]=24+R()*42;data[k+3]=255
+ }
+ const scale=n/256
+ for(let i=0;i<1460;i++){
+  const x=R()*n,z=R()*n,heading=R()*tau,dry=R()**3,tall=R()*.65+.43
+  const spread=3+floor(6*R())
+  for(let j=0;j<spread;j++){
+   const angle=heading+R()*3.7-1.85,lean=sin(angle),run=cos(angle)
+   const reach=scale*(4+R()*10)*tall,bend=R()*4-2,light=R()*56
+   const rootX=x+scale*(R()-.5)*3,rootZ=z+scale*(R()-.5)*3
+   const steps=ceil(reach*1.6)
+   for(let k=0;k<=steps;k++){
+    const t=k/steps,side=bend*t*t*scale
+    const u=rootX+t*reach*lean+side*run,v=rootZ+t*reach*run-side*lean
+    const row=4*((floor(v)&(n-1))*n+(floor(u)&(n-1)))
+    const tip=(.04+.94*t)*tall
+    if(data[row+1]>tip*239)continue
+    data[row]=51+light+119*t+19*run
+    data[row+1]=tip*239;data[row+2]=dry*184+28
+   }
+  }
+ }
+ return data
+}
 function grassFinish(b,n,rural=false){
- if(surfaceScan(b,n,rural?4:5))return
+ if(surfaceScan(b,n,rural?4:5)){
+  const raw=b.getImageData(0,0,n,n).data,tips=makeTurf(256)
+  for(let i=0;i<n*n;i++){
+   const j=4*((i&255)+256*((i/n|0)&255)),k=i*4
+   const contrast=.71+tips[j]*.00195
+   raw[k]*=contrast*(.94+tips[j+2]*.0012)
+   raw[k+1]*=contrast*1.028;raw[k+2]*=contrast*.938
+  }
+  return raw
+ }
  let R=randomStream(3511),[lo,mi,hi]=grainFields(n,218,[5,19,56])
  noise(b,n,(x,y)=>{
   let p=lo(x,y),k=mi(x,y),l=hi(x,y)
@@ -174,7 +213,7 @@ const asphalt=texture(9,(b,n)=>{
  skipWorldRandom(144+3249+512*512+450*4+5*26)
  streetFinish(b,n)
 })
-const lawn=texture(8,(b,n)=>{skipWorldRandom(65536);grassFinish(b,n)})
+const lawn=texture(8,(b,n)=>{skipWorldRandom(65536);return grassFinish(b,n)})
 const paving=texture(9,(b,n)=>{skipWorldRandom(65536);stoneWalk(b,n)})
 // The window openings and transoms follow room() in both renderers. The
 // sandstone and brick piers on materials 9 and 12 take up more of each bay.

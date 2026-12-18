@@ -527,7 +527,10 @@ function suburbKit(){
 }
 function residences(install,kit,walk){
  let R=randomStream(47417),pickTree=()=>floor(R()*5)
- function copse(x,z,k=1){install(kit.grove,x,z,R()*tau,k)}
+ function copse(x,z,k=1){
+  const a=R()*tau
+  if(plantingClear(x,z,k*3.4))install(kit.grove,x,z,a,k)
+ }
  function villa(x,z,a,i){
   install(estates[i],x,z,a<0?PI:0)
   gateLights.push([x,z,a])

@@ -1,7 +1,7 @@
 // No browser, clock, network, or optional dependencies. Use the shipping flight integrator.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {T,A}=new Function(fs.readFileSync('src/transit.js','utf8')+fs.readFileSync('src/aero.js','utf8')+';return {T:Transit,A:Aviation}')()
-assert(Math.abs(T.U-T.P-5*1609.344)<1e-8)
+assert(Math.abs(T.U-T.P-8*1609.344)<1e-8)
 assert(T.shops.length>=40&&T.homes.filter(p=>p.i===1).length>3000)
 assert.equal(A.runways.length,4)
 assert.deepEqual(A.runways.map(([z,l,w])=>[Math.round(l/.3048),Math.round(w/.3048)]),[[14500,200],[12000,200],[10000,150],[8400,150]])

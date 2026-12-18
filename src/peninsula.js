@@ -1064,7 +1064,7 @@ const Peninsula=(()=>{
   }
   return c.curve={v,lane,n,interval}
  }
- const skill=(i,n)=>[.535,.65,.77,.87,.96][raceDifficulty]*(1-.135*i/max(n-2,1))
+ const skill=(i,n)=>[.535,.65,.77,.87,.96,.992,1.021][raceDifficulty]*(1-.135*i/max(n-2,1))
  const wetFactor=()=>1-.19*clamp(surfaceFilm,0,1)
  function position(c,q){
   limits(c)
@@ -1073,24 +1073,25 @@ const Peninsula=(()=>{
   return k+1
  }
  const teamPaint=[4,1,3,0,2,4,2,1,3,0].map(i=>bodyPalette[i])
- function launch(kind){
+ function launch(kind,tour=null){
   const D=Dispatch
   if(D.busy||D.onIsland)return flash('Finish current trips and return to Pacifica')
   if(kind==='club'||kind==='cart'){
    if(kind==='cart'&&!D.choose(19))return flash('Buy the Links Cart in Fleet or use Free Drive')
    closeRace();clearNav();return reset(...hub,PI)
   }
-  if(kind!=='practice'&&Transit.level(D.state)<10)return flash('Scored events unlock at level 10')
+  if(!tour&&kind!=='practice'&&Transit.level(D.state)<10)return flash('Scored events unlock at level 10')
   closeRace();clearNav()
-  const c=layouts[config.layout],lap=c.lap,key=keyFor(c),q=qualifying.get(key)
-  const racing=kind==='race',place=racing?(q?position(c,q):config.count):1
-  const laps=kind==='qualify'?1:config.laps,total=laps*lap.total
+  const c=tour?DriverTour.course(tour.i):layouts[config.layout],lap=c.lap,key=keyFor(c),q=qualifying.get(key)
+  const count=tour?4:config.count
+  const racing=kind==='race',place=tour?tour.slot:racing?(q?position(c,q):config.count):1
+  const laps=kind==='qualify'?1:tour?tour.i===10?2:1:config.laps,total=laps*lap.total
   const n=ceil(lap.total/84)*3
   const r={...lap,c,mode:+!racing,kind,key,total,path:lap.path,lengthM:lap.total,curve:limits(c),
-   perLap:n,laps,place,gate:0,bots:[],time:-4,rolling:racing&&config.rolling,start:0,lapStart:0,
+   perLap:n,laps,place,gate:0,bots:[],time:-4,tour,rolling:!tour&&racing&&config.rolling,start:0,lapStart:0,
    gates:Array.from({length:laps*n},(_,i)=>(i+1)*lap.total/n),progress:0,pit:0,pitDone:false,wear:0,temp:32,
    previous:0,split:0,lapTimes:[],sectorTimes:[],best:0,record:false,started:false,fuel:1}
-  for(let i=0;i<(racing?config.count:1);i++){
+  for(let i=0;i<(racing?count:1);i++){
    const lane=i%2?-2.9:2.9,d=racing?-12-6*i:-65
    const [u,v,a]=sample(r,d,racing?lane:0)
    if(i===place-1){reset(u,v,a);r.progress=d;r.start=d;continue}
@@ -1155,7 +1156,7 @@ const Peninsula=(()=>{
     if(!r.mode)racePlace(r,r.progress)
     return
    }
-   r.started=true;r.previous=r.lapStart=r.time;r.progress=0
+   r.started=true;r.startTime=r.previous=r.lapStart=r.time;r.progress=0
   }
   const gate=r.gates[r.gate],[u,v,a]=sample(r,gate)
   const along=(x-u)*sin(a)+(z-v)*cos(a),side=abs((x-u)*cos(a)-(z-v)*sin(a))

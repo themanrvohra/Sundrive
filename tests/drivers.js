@@ -74,14 +74,14 @@ function exercise(){
  // street corners, drag starts, GP tarmac and Red Bluff gravel.
  const times=[]
  for(let i=0;i<13;i++){
-  const r=field(i,4)
+  const r=field(i,6)
   if(i===6)assert(r.path.length===routes.find(q=>q.name==='Summit Road').pieces.length)
   times.push(+run(r).toFixed(2))
  }
  // Identical vehicle, independent throttle, braking and cornering choices.
  for(const i of [1,5]){
-  const order=[0,1,2,3,4].map(level=>run(field(i,level,1)))
-  for(let j=1;j<order.length;j++)assert(order[j]<order[j-1]-.5)
+  const order=[0,1,2,3,4,5,6].map(level=>run(field(i,level,1)))
+  for(let j=1;j<order.length;j++)assert(order[j]<order[j-1]-(j<5?.5:.015),order.join(' '))
  }
  // Slots are matched once on the grid. An outlying low-speed vehicle
  // should still have a reachable field without changing any engine specs.

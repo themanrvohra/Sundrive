@@ -27,32 +27,37 @@ const Aviation=(()=>{
  }
  // Flight plan is specified in local east/up/north coordinates. The
  // airways rejoin the extended centerline before the instrument approach.
- const routes=['Direct','North Passage','South Passage']
- // Flying five miles between runway centres leaves little room for
- // turns. Keep a straight final and allow time for a heavy jet to bank.
- const amplitude=[0,365,-410],entry=420,span=gap-3290,rate=PI/span
- const fixes=[entry,entry+span*.5,entry+span],aimOffset=530
- function deviation(d,via){
-  if(!via||d<entry||d>entry+span)return 0
-  const a=sin((d-entry)*rate);return amplitude[via]*a*a
+ const routes=['Reef S-turns','North Passage','South Passage']
+ // Smooth joins at both ends, leaving room for liftoff and a wings-level final.
+ const amplitude=[470,840,-935],entry=540,span=gap-3500,rate=PI/span
+ const fixes=[entry,entry+span/3,entry+span*.5,entry+span*2/3,entry+span],aimOffset=530
+ function deviation(d,via=0){
+  if(d<=entry||d>=entry+span)return 0
+  const u=(d-entry)*rate,a=sin(u)
+  return amplitude[via]*a*a*(via?1:sin(2*u))
  }
  function routeLength(via){
   let total=0
   for(let j=1;j<=128;j++)total+=hypot(gap/128,deviation(j*gap/128,via)-deviation((j-1)*gap/128,via))
   return total
  }
+ const fixNames=[['COAST','REEF','CHANNEL','BEACON','MERGE'],
+  ['COAST','CLIMB','NORTH','INLET','MERGE'],['COAST','CLIMB','SOUTH','INLET','MERGE']]
  function nextFix(s){
   const dx=gap-s.remaining
-  for(const [distance,name] of [[entry,'COAST'],[entry+span*.5,['OCEAN','NORTH','SOUTH'][s.via||0]],[entry+span,'MERGE'],[gap-s.length*.5,'RWY '+runwayName(s.lane,s.from)]]){
-   if(dx<distance)return {name,distance:hypot(distance-dx,s.center+deviation(distance,s.via)-s.z)}
+  for(let i=0;i<fixes.length;i++){
+   const d=fixes[i]
+   if(dx<d)return {name:fixNames[s.via][i],distance:hypot(d-dx,s.center+deviation(d,s.via)-s.z)}
   }
+  const final=gap-s.length*.5
+  if(dx<final)return {name:'RWY '+runwayName(s.lane,s.from),distance:hypot(final-dx,s.center-s.z)}
   return {name:'ROLLOUT',distance:0}
  }
  function start(id,from,cold=false,lane=0){
   let m=types[id],sign=from?-1:1
   if(!allowed(id,lane))throw RangeError('Runway too short for this aircraft')
   const [side,length]=runways[lane],center=Z+side
-  return {id,from,sign,lane,center,length,remaining:gap+length/2+80,x:field(from)-sign*(length/2+80),y:H,z:center,vx:0,vy:0,vz:0,yaw:sign*PI/2,roll:0,pitch:0,p:0,q:0,r:0,
+  return {id,from,via:0,sign,lane,center,length,remaining:gap+length/2+80,x:field(from)-sign*(length/2+80),y:H,z:center,vx:0,vy:0,vz:0,yaw:sign*PI/2,roll:0,pitch:0,p:0,q:0,r:0,
    throttle:0,spool:cold?0:.05,fuel:m.tank,battery:!cold,engine:!cold,brake:true,gear:true,gearDown:1,flaps:1,flapTravel:1,fan:0,spoilers:false,reverse:false,lights:!cold,ground:true,airborne:false,
    ap:false,nav:true,autoSpeed:true,targetSpeed:m.cruise*.83,targetAlt:Math.round(m.cruise*5.1),heading:from?270:90,vs:0,
    mode:0,camera:1,phase:'Stand',elapsed:0,distance:0,comfort:5,damage:0,impact:0,ias:0,aoa:0,gearLoad:0,alt:0,wind:0,pressure:1009,maxAlt:0,training:false}
@@ -121,11 +126,13 @@ const Aviation=(()=>{
   const left=(field(1-s.from)-s.x)*s.sign,aim=left-s.length/2+aimOffset
   s.remaining=left
   const d=gap-left
-  const bend=s.via&&d>entry&&d<entry+span
+  const bend=d>entry&&d<entry+span
   s.guidance=s.center+deviation(d,s.via)
   s.crossTrack=(s.z-s.guidance)*s.sign
-  const tangent=bend?amplitude[s.via]*rate*sin(2*(d-entry)*rate):0
-  const curve=bend?2*amplitude[s.via]*rate*rate*cos(2*(d-entry)*rate):0
+  // Analytical slope and horizontal curvature feed forward the bank demand.
+  const phaseAngle=(d-entry)*rate,turnScale=bend?amplitude[s.via]*rate:0
+  const tangent=turnScale*(s.via?sin(2*phaseAngle):cos(2*phaseAngle)-cos(4*phaseAngle))
+  const curve=2*turnScale*rate*(s.via?cos(2*phaseAngle):2*sin(4*phaseAngle)-sin(2*phaseAngle))/(1+tangent*tangent)**1.5
   s.glide=aim>0?h-aim*.052:0
   s.rangeToAim=aim
   const auto=s.ap&&s.battery
@@ -237,5 +244,5 @@ const Aviation=(()=>{
   s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
   s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
- return {routes,fixes,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}
+ return {routes,fixes,fixNames,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}
 })()

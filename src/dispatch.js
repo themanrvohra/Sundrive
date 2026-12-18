@@ -51,7 +51,7 @@ const Dispatch=(()=>{
   if(!Array.isArray(v.owned)||!v.owned.every(k=>Number.isInteger(k)&&k>=0&&k<20)||!Array.isArray(v.planes)||!v.planes.every(k=>A.types[k]))throw Error('Invalid fleet')
   if(typeof v.free!=='boolean'||typeof v.unlocked!=='boolean'||typeof v.trained!=='boolean'||v.planes.some(k=>!Number.isInteger(k)))throw Error('Invalid profile')
   if(v.shiftGoals!==undefined&&(!Number.isSafeInteger(v.shiftGoals)||v.shiftGoals<0||v.shiftGoals>v.completed))throw Error('Invalid shift progress')
-  CoastCup.validate(v);Passport.validate(v)
+  CoastCup.validate(v);Passport.validate(v);Paddock.validate(v);DriverTour.validate(v)
   if(v.leases)for(const [id,t] of Object.entries(v.leases)){
    if(!v.owned.includes(+id)||v.car===+id||![t.left,t.income].every(a=>Number.isFinite(a)&&a>=0))throw Error('Invalid dispatch')
   }
@@ -75,12 +75,15 @@ const Dispatch=(()=>{
   if(v.job&&(!T.services[v.job.kind]||![v.job.distance,v.job.travel,v.job.quality,v.job.eta,v.job.surge,v.job.items,v.job.cargo,v.job.wait,v.job.prep].every(k=>Number.isFinite(k)&&k>=0)))throw Error('Invalid job')
   // Preserve the old electric slot and its upgrades after retiring the broken body.
   if(v.car===15&&v.edition==='ferzor')v.edition='taycan'
-  // Convert old Aurelia saves from the previous 39-mile coordinate system.
-  const shift=39*T.mile-T.gap
-  if(v.island&&v.position[0]>=T.U+shift-2350&&v.position[0]<=T.U+shift+6150){
-   v.position[0]-=shift
-   if(Number.isFinite(v.attached?.x))v.attached.x-=shift
+  // Absolute car and trailer coordinates changed twice. Jobs use location IDs.
+  if(v.island){
+   const miles=v.gapMiles??(v.position[0]>T.P+30*T.mile?39:5)
+   if(![5,8,39].includes(miles))throw Error('Invalid map')
+   const shift=T.gap-miles*T.mile
+   v.position[0]+=shift
+   if(Number.isFinite(v.attached?.x))v.attached.x+=shift
   }
+  v.gapMiles=T.gap/T.mile
   const [u,b]=v.position
   if(!Number.isSafeInteger(v.aureliaSeen)||v.aureliaSeen<0)v.aureliaSeen=0
   if(v.island?u<T.U-2350||u>T.U+9250||abs(b-T.Z)>3260:u< -1630&&!(typeof Peninsula!=="undefined"&&Peninsula.bounds(u,b))||u>T.P+2350||b>6600||b< -3040)throw Error('Invalid island')
@@ -147,7 +150,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V32.1</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V33</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -173,7 +176,7 @@ const Dispatch=(()=>{
     option.classList.toggle('sunButton',index===i)
   }
   overlay.innerHTML=`<div class="intro">
-   <div class="islands"><svg viewBox="0 0 48 48"><path fill="currentColor" d="M21 19V6q3-10 6 0v13l19 11v4l-19-5v11l6 4v3l-9-2-9 2v-3l6-4V29L2 34v-4Z"/></svg>${route} &nbsp; / &nbsp; 5.0 MI</div>
+   <div class="islands"><svg viewBox="0 0 48 48"><path fill="currentColor" d="M21 19V6q3-10 6 0v13l19 11v4l-19-5v11l6 4v3l-9-2-9 2v-3l6-4V29L2 34v-4Z"/></svg>${route} &nbsp; / &nbsp; ${(T.gap/T.mile).toFixed(1)} MI</div>
    <h1>FLIGHT<i>SELECT AIRCRAFT</i></h1>
    <div class="menu">${ids.map(id=>button(A.types[id].name+' <span>'+['Piston','Turboprop','Regional','Twin jet','Airbus','Widebody','Four jets'][id]+'</span>',()=>quickJet(id))).join('')}</div>
    ${button('Back to SunDrive',startMenu)}
@@ -201,7 +204,7 @@ const Dispatch=(()=>{
   }
  }
  function begin(v,departing=false){
-  cupResult=null;fareUntil=0;lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
+  tourFocus=tourResult=cupResult=null;fareUntil=0;lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
   clearNav();paint=legalShade(s.paint);choose(s.car,true);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
@@ -219,6 +222,7 @@ const Dispatch=(()=>{
   if(!$('pausePane').hidden)pause(false)
   if(plane){muteFlight();airTilt.suspend()}
   if(plane&&tab!=='World')tab='Flight'
+  if(tab!=='Journey'){tourFocus=null;tourResult=null}
   if(tab!==page&&overlay.querySelector('.body'))overlay.querySelector('.body').scrollTop=0
   $('flash').style.opacity=0
   page=tab;paused=true;work.hidden=true;inputs={};flightPointer=null;resetInput();dirty=true;sound();render()
@@ -428,6 +432,61 @@ const Dispatch=(()=>{
  }
  let cupResult=null,fareNotice="",fareUntil=0
  const cupStars=n=>'<span class="cupStars" aria-label="'+n+' of 3 stars">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
+ let tourResult=null
+ const raceUI={button,open,persist}
+ function launchTour(i,qualify){
+  if(s.free||s.job||s.rental||trial||race||plane||s.island||endless||!DriverTour.allowed(s,i))return
+  tourResult=null;offer=null;online=false
+  close();clearNav()
+  DriverTour.start(s,i,qualify)
+ }
+ function journey(){
+  const T=DriverTour,P=Paddock,d=P.profile(s),q=tourResult,next=T.next(s)
+  const lock=s.island?'Return to Pacifica to race.':race?'Finish your current race first.':
+   s.job||trial||s.rental?'Finish your trip, rental or test drive first.':endless?'Leave the endless highway first.':''
+  const result=q?(q.qualify?
+   card(row(q.slot===1?'Pole position':'Qualified P'+q.slot,formatRace(q.time))+info('Best run · '+formatRace(s.tour[q.i].lap)+' · '+T.course(q.i).name),'sky'):
+   (q.rank===1?P.finish(s,T.achieved(s,3)&&q.i===10?'Island champion':'Race winner',T.course(q.i).name+' · '+formatRace(q.time)):'')+
+   card(row('P'+q.slot+' → P'+q.rank+' · '+formatRace(q.time),'+'+q.gain+' pts')+
+    info('+'+money(q.amount)+' · +'+q.xp+' XP'+(q.pb?' · New best':''))+
+    q.milestones.map(a=>'<strong>'+a[4]+' earned</strong>').join(''))):''
+  function competition(i){
+   const division=T.divisions[T.div(i)],rec=s.tour?.[i],ready=T.hasLap(s,i)
+   const slot=T.grid(s,i),laps=i===10?'2 laps':i>=8?'1 lap':'Sprint'
+   const targets=T.targets(i)
+   return card('<small>'+division[0]+' &nbsp; / &nbsp; Round '+(i+1)+' of 11</small>'+
+    row(T.course(i).name,laps)+
+    info(ready?'Best qualifying time · '+formatRace(rec.lap)+' · P'+slot:rec?'Car or difficulty changed. Qualify again.':'Set a solo time to earn your grid position.')+
+    '<div class="gridTimes33">'+targets.map((t,j)=>'<span'+(ready&&slot===j+1?' class="live33"':'')+'>P'+(j+1)+' <b>'+formatRace(t)+'</b></span>').join('')+'</div>'+
+    info('Beat a time to take that spot. Finishing guarantees P4.')+
+    (lock?info(lock):'')+actions(
+     ready?button('Start race · P'+slot,()=>launchTour(i,false),'sunButton',!!lock):'',
+     button(ready?'Requalify':'Start qualifying',()=>launchTour(i,true),ready?'':'sunButton',!!lock)),
+    'sky round33')
+  }
+  const active=q?.qualify?q.i:next
+  const standings=T.standing(s).map(({id,pts},j)=>'<li class="'+(id?'':'you33')+'"><span>'+String(j+1).padStart(2,'0')+'</span><b>'+(id?T.teams[id]:esc(d.name))+'</b><strong>'+pts+' pts</strong></li>').join('')
+  const division=T.divisions.findIndex((_,k)=>!T.achieved(s,k))
+  const need=division<0?0:T.divisions[division][3]
+  const races=T.divisions.map(([title,first,end,cut],k)=>
+   '<section class="roundList33">'+row(title,T.achieved(s,k)?'✓ Earned':cut+' pts')+
+   T.calendar.slice(first,end).map((_,j)=>{
+    const i=j+first,r=s.tour?.[i],place=T.pos(r),available=T.allowed(s,i)
+    return button('<small>'+String(i+1).padStart(2,'0')+'</small><span>'+T.course(i).name+(place?'<em>'+formatRace(r.time)+'</em>':'')+'</span><b>'+(place?'P'+place+' · '+T.points[place-1]+' pts':available?'Enter ›':'Locked')+'</b>',()=>{
+     tourResult=null;tourFocus=i;overlay.querySelector('.body').scrollTop=0;render()
+    },'tourEvent33',!available)
+   }).join('')+'</section>').join('')
+  const focus=tourFocus??active
+  return '<div class="tour33">'+result+(!q?P.badge(s,raceUI,false):'')+
+   '<div class="cupSkill"><span>'+RivalModels.match().label+' class</span><select id="cupSkill" aria-label="Rival difficulty">'+skillNames.map((label,i)=>'<option value="'+i+'" '+(i===raceDifficulty?'selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
+   (focus>=0?competition(focus):card(row('Island champion','★')+info('Your championship is complete. Replay any round to improve your time.')))+
+   row('Driver standings',T.score(s)+' / 55 pts')+'<ol class="season33">'+standings+'</ol>'+
+   info('Finish each round. P1 through P4 earn 5, 3, 2 or 1 point. Only your best result counts.')+
+   (division<0?'':info(T.score(s)<need?'Earn '+(need-T.score(s))+' more points for '+T.divisions[division][4]+'. You can improve earlier finishes.':'Complete this division to earn your licence.'))+
+   info('Win the two-lap Grand Prix and lead the standings with 36+ points to take the title and $35,000 bonus. Ties favor you.')+
+   races+actions(button('Fleet',()=>open('Fleet')),button('Coast Cup',()=>open('Cup')))+'</div>'
+ }
+ let tourFocus=null
  function cupTeaser(){
   const n=CoastCup.total(s)
   return button('<span><small>LEVEL 1+ &nbsp; / &nbsp; PACIFICA</small><b>Coast Cup</b></span><span>'+n+' / 24 ★ &nbsp; ›</span>',()=>open('Cup'),'cupTeaser')
@@ -468,7 +527,8 @@ const Dispatch=(()=>{
   }).join('')
   return '<div class="cupBanner"><small>Pacifica &nbsp; / &nbsp; 08 rounds</small><b>Coast Cup</b><span>'+n+' / 24 ★</span>'+
    '<progress max="24" value="'+n+'"></progress><em>'+prize+'</em></div>'+
-   result+(lock?info(lock):'')+
+   (c?.stars===3&&!race?Paddock.finish(s,'Gold finish',C.events[c.i].name):'')+
+   result+button('Racing journey & qualifying  ›',()=>open('Journey'),'journeyLink33')+(lock?info(lock):'')+
    '<div class="cupSkill"><span>'+RivalModels.match().label+' class</span><select id="cupSkill" aria-label="Rival difficulty">'+
    skillNames.map((name,i)=>'<option value="'+i+'" '+(i===raceDifficulty?'selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
    rows+'<h3>Prize garage</h3>'+C.prizes.map(([cost,k])=>card(row(esc(defaults[k].name),n>=cost?'Earned':cost+' ★'))).join('')+
@@ -622,6 +682,7 @@ const Dispatch=(()=>{
   },'',list.includes(s.island)||!floorLevel(minLevel))
   return row(s.free?'Free Roam':T.rank(s)[1],s.free?'All vehicles':'Lv '+level())+
    (s.free?'':`<progress value="${s.xp%100}" max="100"></progress>`)+
+   (s.free?'':Paddock.badge(s,raceUI))+
    (s.free?'':Business.links(s,button,open)+passportLink())+
    stats([['Balance',money(s.cash)],['Experience',s.xp+' XP'],['Miles driven',s.miles.toFixed(1)],['Miles flown',s.airMiles.toFixed(1)],['Pilot rating',s.airStars.toFixed(2)+' ★'],['Expenses',money(s.costs)]])+
    actions(link('Save',()=>persist(true)),s.free?'':button('Export',exportSave),s.free?'':button('Import',importSave))+
@@ -766,16 +827,21 @@ const Dispatch=(()=>{
   choices=[];overlay.hidden=false;overlay.className=''
   const tabs=page==='starter'?[]:plane?['Flight','World']:['Work',...(s.free?[]:['Cup']),'Fleet','Flight','World','Career']
   const agency=page==='Taxi'||page==='Airline'
-  const current=agency||page==='Passport'?'Career':page
+  const current=agency||['Passport','Journey','Driver'].includes(page)?'Career':page
   const html=agency?Business.desk(s,page==='Airline',{button,card,row,actions,info,esc,money,open,persist,render,trial}):
    page==='Passport'?Passport.menu(s,button,navigate,close,persist,render):
+   page==='Journey'?journey():page==='Driver'?Paddock.editor(s,raceUI):
    page==='starter'?starter():page==='Cup'?cupBoard():page==='Work'?workTab():
    page==='Fleet'?fleet():page==='World'?world():page==='Flight'?hangar():profile()
   overlay.innerHTML=`<div class="sheet ${page==='World'?'wideSheet':''}"><div class="sheetHead"><div class="split"><div><small>${s.free?'Sundrive · coast to coast':'Sundrive · level '+level()}</small><h3>${page==='starter'?'New Career':plane?A.types[plane.id].name:s.free?'Free Roam':money(s.cash)}</h3></div>${button('✕',page==='starter'?startMenu:close)}</div>${tabs.length?'<div class="tabs">'+tabs.map(t=>button(t,()=>open(t),t===current?'selected':'')).join('')+'</div>':''}</div><div class="body">${html}</div></div>`
   overlay.querySelector('.selected')?.scrollIntoView?.({block:'nearest',inline:'nearest'})
   if(page==='Work'&&(s.job||offer))tripSketch(s.job||offer)
   if(agency)Business.setup(s,page==='Airline',money,esc)
-  if($('cupSkill'))$('cupSkill').onchange=e=>selectRaceSkill(+e.target.value)
+  if(page==='Driver')Paddock.setup(s)
+  if($('cupSkill'))$('cupSkill').onchange=e=>{
+   selectRaceSkill(+e.target.value)
+   if(page==='Journey'){tourResult=null;render()}
+  }
   if($('serviceApp'))$('serviceApp').onchange=e=>{kind=+e.target.value;option=0;online=false;offer=null;render()}
   if($('typeApp'))$('typeApp').onchange=e=>{option=+e.target.value;offer=null;if(online)request();render()}
   if(page==='World'){
@@ -901,7 +967,7 @@ const Dispatch=(()=>{
  }
 
 
- const flightKeys={thrust:'w',idle:'s',up:'arrowdown',down:'arrowup',left:'arrowleft',right:'arrowright',rudderL:'a',rudderR:'d',gear:'l',flaps:'f',brake:' ',autopilot:'b',start:'i',electric:'o',spoilers:'x',reverse:'r',camera:'c',radio:'t',lights:'k'}
+ const flightKeys={thrust:'w',idle:'s',up:'arrowdown',down:'arrowup',left:'arrowleft',right:'arrowright',rudderL:'a',rudderR:'d',gear:'g',flaps:'f',brake:' ',autopilot:'b',start:'i',electric:'o',spoilers:'x',reverse:'r',camera:'c',radio:'t',lights:'k'}
  let inputs={},flightPointer=null,flightNotice='',callTimer=0,atc=0,lastAltitude=0,voice=true,axes=[0,1,2],look=0
  // Tilt is opt-in per flight. Only control preferences survive a departure.
  function createAirTilt(){
@@ -1116,7 +1182,7 @@ const Dispatch=(()=>{
  function brief(){
   const code=A.runwayName(lane,s.island),len=A.runways[lane][1]
   return '<label>Ocean route<select id="airway">'+A.routes.map((name,j)=>'<option value="'+j+'" '+(j===airway?'selected':'')+'>'+name+' · '+miles(A.routeLength(j))+'</option>').join('')+'</select></label>'+
-    info('COAST → '+['OCEAN','NORTH','SOUTH'][airway]+' → MERGE → '+code)+
+    info(A.fixNames[airway].join(' → ')+' → '+code)+
     '<label>Runway pair<select id="strip">'+A.runways.map(([offset,d],j)=>'<option value="'+j+'" '+(j===lane?'selected':'')+'>'+A.runwayName(j,s.island)+' · '+round(d*3.28084).toLocaleString()+' ft</option>').join('')+'</select></label>'+
     '<canvas id="fieldPlan" width="690" height="251" aria-label="Airfield and selected runway"></canvas>'+
     info('RWY '+code+' · '+len.toLocaleString()+' m · '+(s.island?'270° west':'090° east')+' · '+T.code(s.island)+' to '+T.code(1-s.island))+
@@ -1175,7 +1241,7 @@ const Dispatch=(()=>{
    const input=(label,k,val,lo,hi)=>`<label>${label}<input id="f_${k}" type="number" min="${lo}" max="${hi}" value="${round(val)}"></label>`
    return row(T.code(p.from)+' → '+T.code(1-p.from),p.phase)+info(matchMedia('(pointer:coarse)').matches?
     'Steer by dragging the view, using the buttons or tapping Tilt. Use Power + and Power − to adjust thrust.':
-    'O battery · I engines · T radio · B flight director · Space brakes · W/S power · ↑ nose down · ↓ nose up · ←/→ bank · A/D rudder · F flaps · L gear · K lights · X spoilers · R reverse · C camera')+
+    'O battery · I engines · T radio · B flight director · Space brakes · W/S power · ↑ nose down · ↓ nose up · ←/→ bank · A/D rudder · F flaps · G gear · Shift+M map · K lights · X spoilers · R reverse · C camera')+
     card('<h3>Start & departure</h3>'+info((p.battery?'✓':'○')+' Battery　'+(p.engine?'✓':'○')+' Engine　'+(atc?'✓':'○')+' Clearance')+actions(toggle('Battery','electric'),toggle('Engine','start'),button('Call tower',()=>{command('radio');render()}),toggle('Brake','brake'))+
      info('For an assisted crossing, enable AP with GPS and auto power. Release brakes to begin. The pilot can take over at any time.'))+
     airTilt.settings()+
@@ -1296,6 +1362,7 @@ const Dispatch=(()=>{
  }
  function deplane(){
   airTilt.stop()
+  if(mobileDisplay)airCanvas.width=airCanvas.height=1
   plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
@@ -1583,7 +1650,7 @@ const Dispatch=(()=>{
   }
   if(rain&&rainDetail)showRain(X,Y,V,A,B,C,D)
   // Keep avionics at display density even in software and Auto.
-  const ratio=min(2,devicePixelRatio||1,sqrt(4000000/(innerWidth*innerHeight)))
+  const ratio=min(2,devicePixelRatio||1,sqrt((mobileDisplay?1450000:4000000)/max(1,innerWidth*innerHeight)))
   const W1=round(innerWidth*ratio),H1=round(innerHeight*ratio)
   if(airCanvas.width!==W1||airCanvas.height!==H1){airCanvas.width=W1;airCanvas.height=H1}
   const panel=airCanvas.getContext('2d')
@@ -1722,8 +1789,8 @@ const Dispatch=(()=>{
   }
   ctx.restore()
   text('▲',99,-76,ref,19)
-  text(p.taxi?'BRAVO':p.via?A.nextFix(p).name:T.code(1-p.from)+'  '+A.runwayName(p.lane,p.from),99,-132,mint,11)
-  text(p.taxi?round(p.taxiLeft)+' M':miles(abs(p.remaining)),99,-12,ink,11)
+  text(p.taxi?'BRAVO':A.nextFix(p).name,99,-132,mint,11)
+  text(p.taxi?round(p.taxiLeft)+' M':miles(A.nextFix(p).distance),99,-12,ink,11)
   // Engine and flight instruments.
   const start=.71*PI,end=2.28*PI
   circle(219,-115,23,'#3c5363',3,start,end)
@@ -1792,8 +1859,8 @@ const Dispatch=(()=>{
    return true
   }
   if(!$('gpsPane').hidden||!$('pausePane').hidden)return false
-  if(k==='p'||plane&&(k==='escape'||k==='g')){
-   if(!e.repeat)open(k==='g'?'World':plane?'Flight':'Work')
+  if(k==='p'||plane&&(k==='escape'||k==='m'&&e.shiftKey)){
+   if(!e.repeat)open(k==='m'?'World':plane?'Flight':'Work')
    return true
   }
   if(plane){
@@ -1815,7 +1882,7 @@ const Dispatch=(()=>{
   $('globe').onclick=()=>open('World')
   work.onclick=()=>{if(breakdown())open('Fleet');else if(s.job?.kind===3&&s.job.stage&&!trailer)hitch();else if(s.job||servicePoint()||near(here())<60)interact();else open()}
   flightControls()
-  $('airStrip').innerHTML=[['menu','Flight<span> · P</span>'],['electric','Battery'],['start','Engine'],['radio','ATC'],['autopilot','AP<span> · B</span>'],['brake','Brake'],['flaps','Flaps'],['gear','Gear'],['camera','View'],['map','Map']].map(([k,n])=>`<button data-air="${k}">${n}</button>`).join('')
+  $('airStrip').innerHTML=[['menu','Flight<span> · P</span>'],['electric','Battery'],['start','Engine'],['radio','ATC'],['autopilot','AP<span> · B</span>'],['brake','Brake'],['flaps','Flaps'],['gear','Gear<span> · G</span>'],['camera','View'],['map','Map']].map(([k,n])=>`<button data-air="${k}">${n}</button>`).join('')
   $('airStrip').onclick=e=>{let k=e.target.closest('[data-air]')?.dataset.air;if(k==='menu'||k==='map')open(k==='map'?'World':'Flight');else if(k)command(k)}
   $('airKeys').innerHTML=[['left','right','up','down'],['thrust','idle','rudderL','rudderR']].map(a=>'<div>'+a.map(k=>`<button data-input="${k}">${({left:'◀',right:'▶',up:'Pitch +',down:'Pitch −',thrust:'Power +',idle:'Power −',rudderL:'Yaw L',rudderR:'Yaw R'})[k]}</button>`).join('')+'</div>').join('')
   for(let b of $('airKeys').querySelectorAll('button')){
@@ -2005,7 +2072,13 @@ const Dispatch=(()=>{
   }
  }
  function raceFinish(r){
+  if(!r.cup&&!r.tour)Paddock.victory(s,r)
   if(!started||s.free)return
+  if(r.tour){
+   tourFocus=null;tourResult=DriverTour.settle(s,r)
+   persist();open('Journey')
+   return
+  }
   if(r.cup){
    const result=CoastCup.settle(s,r)
    if(result){cupResult=result;persist();open('Cup')}

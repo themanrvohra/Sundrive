@@ -121,12 +121,12 @@ async function scenario(browser,touch,storageState){
    assert(await page.locator('#raceSkill').isVisible())
   }
   const skill='#raceSkill button',selected=()=>page.locator(skill+'[aria-pressed=true]').allTextContents()
-  const labels=['Easy','Novice','Average','Hard','Very Hard']
+  const labels=['Easy','Novice','Average','Hard','Very Hard','Ultra Hard','Impossible']
   await click('#dispatch .sunButton')
   assert.deepEqual(await page.evaluate(()=>gridTest.settle()),[webgl,true])
   await menu()
   assert.deepEqual(await page.locator(skill).allTextContents(),labels)
-  assert.deepEqual(await selected(),[labels[touch?2:4]],'Default or restored difficulty')
+  assert.deepEqual(await selected(),[labels[touch?2:6]],'Default or restored difficulty')
   // Scroll each item into view inside the actual Explore pane. Landscape
   // layouts can require vertical scrolling. Labels must not clip or overlap.
   async function inspect(selector){
@@ -156,7 +156,7 @@ async function scenario(browser,touch,storageState){
    await size(...s)
    await inspect(skill+',#carClass,#pirGrid button,#pirLaunch')
   }
-  for(let i=0;i<5;i++){
+  for(let i=0;i<labels.length;i++){
    await click(skill,i)
    assert.deepEqual(await selected(),[labels[i]])
    assert.equal(await page.evaluate(()=>localStorage.getItem('sundrive.raceSkill')),String(i))
@@ -183,7 +183,7 @@ async function scenario(browser,touch,storageState){
    const grid=await page.evaluate(()=>gridTest.state())
    assert(grid&&!grid.waiting&&grid.modelLoading===false&&!grid.modelError,JSON.stringify(grid?.modelError||errors))
    assert(!grid.paused&&!grid.traffic&&grid.time<0)
-   assert.equal(grid.difficulty,4)
+   assert.equal(grid.difficulty,6)
    assert.equal(grid.cars.length,number-1)
    assert(grid.match?.mph>0&&grid.match.seconds>0,'Missing performance match')
    assert(displayed.includes(grid.match.label),'Wrong performance class in Explore')
@@ -203,7 +203,7 @@ async function scenario(browser,touch,storageState){
    }
    assert.deepEqual(await page.evaluate(()=>gridTest.paint()),[webgl,0])
    const info=await page.locator('#eventInfo').textContent()
-   assert(info.includes('Very Hard')&&info.includes(grid.match.label)&&info.includes(number+' cars'),info)
+   assert(info.includes('Impossible')&&info.includes(grid.match.label)&&info.includes(number+' cars'),info)
    assert.equal(await page.evaluate(checkHUD),undefined)
    await shot(tag)
    await accelerate(true)

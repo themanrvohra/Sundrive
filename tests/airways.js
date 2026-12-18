@@ -3,8 +3,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const {T,A}=new Function(fs.readFileSync('src/transit.js','utf8')+fs.readFileSync('src/aero.js','utf8')+';return {T:Transit,A:Aviation}')()
 let flights=0,maxTracking=0,worstTouch=0,slowest=0,highTaxi=0
-assert.equal(A.routeLength(0).toFixed(3),T.gap.toFixed(3))
-for(let via=1;via<=2;via++){
+assert(A.deviation(T.gap*.28)>255&&A.deviation(T.gap*.52)<-255)
+for(let via=0;via<=2;via++){
  assert(A.routeLength(via)>T.gap+10)
  for(const m of A.types)for(const from of [0,1]){
   const p=A.apron(A.start(m.id,from))
@@ -24,7 +24,7 @@ for(let via=1;via<=2;via++){
    }
   }
   assert(p.secured&&!p.failed&&p.landed===1-from,[via,m.name,from,p.failed,p.phase,p.x,p.z,error,remaining].join(' '))
-  assert(fixes.has(via===1?'NORTH':'SOUTH')&&fixes.has('MERGE'),m.name)
+  assert(fixes.has(!via?'REEF':via===1?'NORTH':'SOUTH')&&(via||fixes.has('BEACON'))&&fixes.has('MERGE'),m.name)
   assert(peak>65&&p.distance>A.routeLength(via),m.name+' skipped the ocean fix')
   maxTracking=Math.max(error,maxTracking)
   slowest=Math.max(p.elapsed,slowest)

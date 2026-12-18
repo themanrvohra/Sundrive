@@ -4,7 +4,7 @@ const {A,T}=new Function(['transit','aero'].map(n=>fs.readFileSync('src/'+n+'.js
 for(const {id} of A.types)for(const island of [0,1])for(const wet of [0,1]){
  const p=A.lineup(A.start(id,island))
  assert.equal(A.runway(p.x,p.z),island)
- assert(Math.abs((p.remaining-1640)/1609.344-5)<1e-7)
+ assert(Math.abs((p.remaining-1640)/1609.344-8)<1e-7)
  p.ap=true;p.brake=false
  let stowed=false,down=false
  for(let i=0;i<60000&&!p.secured&&!p.failed;i++){

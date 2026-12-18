@@ -1,13 +1,21 @@
-# SunDrive 32.1 • Coast Cup
+# SunDrive 33 • Racing journey
 
-Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
+Fly between Pacifica and Aurelia, now **8.00 statute miles (12,874.752 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
-## What to try in V32.1
+## What to try in V33
+
+- **Create a driver.** Open **P → Career → Edit avatar**. Pick a race number, name, helmet or hairstyle, suit and glasses. The profile saves with this career.
+- **Enter the championship.** Open **Career → Racing journey** on Pacifica. Set your qualifying time, line up against three rivals and earn licences through 11 events. The finale runs for two laps at Pacifica International Raceway. Earn 36 points, win the finale and top the table for the $35,000 title bonus.
+- **Fly the new route.** Free Flight follows Reef S-turns. The chart guides you past Reef, Channel and Beacon before the final approach. Use **G** for retractable landing gear in flight, **Shift+M** for the flight map and **G** for GPS on the road.
+- **Set up a G920.** Open **Esc → Driving → Racing wheel**. The [wheel guide](docs/Wheel.md) covers calibration, bindings and the optional desktop helper for steering force feedback.
+- **Check the road.** In Driver view, turn to look behind you in a storm. The wipers, windshield drops and cracks stay on the front glass. Nearby traffic now moves at the 120 Hz physics rate. Grass has a new blade texture with height, dry tips and patches of visible soil.
+
+## More to explore
 
 - **Race right away.** Start a Career and open the phone with **P → Cup**. The Coast Cup starts at level 1. Race, weave through precision gates, bank time and chain drifts. Stars unlock three prize cars.
 - **Build two businesses.** In **P → Career**, hire taxi drivers at level 5 and pilots after flight training at level 20. Name the companies, choose routes, train staff and compare net fares. See the [career guide](docs/Islands.md).
 - **Take a road trip.** **P → World → Scenic passport** has 24 stops. Slow down at each destination to collect stamps. Six on one island earn a garage and twelve earn a hangar.
-- **Choose your opponents.** In **Pause → Explore**, select Easy, Novice, Average, Hard or Very Hard. The game matches full garage cars to your performance before the lights go out. Aurelia now has both races and solo trials.
+- **Choose your opponents.** In **Pause → Explore**, select Easy, Novice, Average, Hard, Very Hard, Ultra Hard or Impossible. The game matches full garage cars to your performance before the lights go out. Aurelia now has both races and solo trials.
 - **Compare repair costs.** The fourth car stat shows the price to repair 10% body damage before insurance. A BMW M2 costs $104 at that damage level, plus wear.
 - **Pay for repairs in Career.** Stop and open **P → Fleet** to see the bill. Choose **Repair car** to pay from your balance. Resetting your position keeps damage. Free Roam still has free repairs.
 - **Try Auto · 30 FPS** in Graphics for a higher detail target. Aircraft shadows follow the airframe and sunlight. The Audi Nuvolari's wheels now turn about the measured hubs.
@@ -29,7 +37,7 @@ Fly between Pacifica and Aurelia, now **5.00 statute miles (8,046.72 m)** betwee
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V32.1** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V33** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
@@ -40,6 +48,8 @@ The GitHub checkout includes a complete web build. Run `bash build.sh` to rebuil
 For the installable edition, serve all files in dist together from HTTPS or localhost. For local development run `python3 -m http.server 8080 --directory dist` and visit http://localhost:8080. The browser controls app installation. Use Settings → Add to Home Screen or the browser’s install menu. On iOS, use Safari’s Share menu. Offline behavior depends on the host, storage availability and browser support.
 
 [Airport screenshots and career results](docs/Airport.md) · [Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [Garage gallery](src/gallery.webp) · [Test notes](docs/Checks.md)
+
+On phones, the game caps render targets separately from display density. It queues large car decodes and avoids allocating a second full-size display during a rotation. **Auto · 30 FPS** targets detail on devices that have room to spare. Switch to **Performance** or **Safe** if the browser still runs out of memory.
 
 ## Startup recovery
 

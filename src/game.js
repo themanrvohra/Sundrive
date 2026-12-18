@@ -9,7 +9,7 @@ for(let i=0;i<4;i++){
 }
 makeTraffic();markets()
 await loadStage('LIGHTING THE CITY',61)
-buildDistricts();prepareWalls()
+buildDistricts();settleForest();prepareWalls()
 await loadStage('PLANTING THE FORESTS',73)
 buildForest();undergrowth();shopUnits()
 if(typeof Lands!=="undefined")Lands.init()
@@ -17,6 +17,7 @@ if(typeof landscapeAtlas!=='undefined')landscapeAtlas=null
 await loadStage('CONNECTING THE ROADS',84)
 makeCrests()
 if(typeof Aurelia!=='undefined')Aurelia.init()
+const turfAtlas=texture(8,(_b,n)=>makeTurf(n))
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
@@ -77,6 +78,9 @@ try{
  low=['safeMode','lite','lo'].includes(detail);balanced=detail==='regular'||detail==='balanced'
  superUltra=detail==='super'||detail==='cinema';ultra=detail==='ultra'||superUltra
 }catch{}
+// A phone can have a 3× display and a fast GPU while still having a small
+// per-tab working set. Limit the physical targets independently of car detail.
+const mobileDisplay=matchMedia('(pointer:coarse)').matches||globalThis.navigator?.deviceMemory<=4
 let gpuContext=null
 function releaseGPU(){
  hardware=null;$('gpu').hidden=true
@@ -86,7 +90,7 @@ function releaseGPU(){
 if(!safeStart){
  try{
   try{sessionStorage.setItem(bootKey,'pending')}catch{}
-  const compact=matchMedia('(pointer:coarse)').matches&&!ultra||globalThis.navigator?.deviceMemory<=4
+  const compact=mobileDisplay
   hardware=await graphics(async(label,progress)=>{
    if(safeStart)throw Error('Safe mode requested')
    $('load').style.setProperty('--progress',progress+'%')
@@ -104,7 +108,7 @@ await loadStage('SETTING UP CONTROLS',98)
 $('gpu').addEventListener('webglcontextlost',e=>{
  e.preventDefault()
  if(!hardware)return
- releaseGPU();chooseQuality('safeMode',false)
+ Dispatch.persist();releaseGPU();chooseQuality('safeMode',false)
 })
 let x=2.57,z=31,yaw=0,speed=0,steer=0,angle=0,slide=0,cam=0,orbit=.325,tilt=0,drag,paint=bodyPalette[1],paused=false,mute=true,keys={},last=0,frame=null,dirty=true,stopped=false
 let w,h,f,flashTimer,renderScale=1
@@ -119,15 +123,29 @@ function resize(){
  const requested=densityGoal*renderScale*factor*(automatic?autoRatio:1)
  // Bound physical surface size when HiDPI scaling stacks with supersampling.
  // Manual presets do not consult the frame budget or change while driving.
- const limit=hardware?(automatic?4500000:low?2800000:balanced?4200000:8294400):3000000
+ const limit=mobileDisplay?(hardware?(low?900000:balanced?1240000:1780000):620000):hardware?(automatic?4500000:low?2800000:balanced?4200000:8294400):3000000
  const k=min(requested,sqrt(limit/max(1,innerWidth*innerHeight)),8192/max(1,innerWidth,innerHeight))
  const label=$('renderLabel')
  if(label&&label.textContent){
   label.textContent=label.textContent.split(' · Output ')[0]+' · Output '+round(innerWidth*k)+' × '+round(innerHeight*k)+(k<requested?' (pixel limit)':'')
  }
- w=canvas.width=max(1,round(innerWidth*k));h=canvas.height=max(1,round(innerHeight*k));frame=null;dirty=true
+ setSurface(max(1,round(innerWidth*k)),max(1,round(innerHeight*k)))
 }
-addEventListener('resize',resize)
+function setSurface(width,height){
+ // Safari can keep the old backing store until the next frame. A landscape
+ // to portrait resize must shrink the old long side before growing the other.
+ if(canvas.width>width)canvas.width=width
+ if(canvas.height!==height)canvas.height=height
+ if(canvas.width!==width)canvas.width=width
+ w=width;h=height;frame=null;dirty=true
+}
+let resizePending=false
+addEventListener('resize',()=>{
+ if(!mobileDisplay){resize();return}
+ if(resizePending)return
+ resizePending=true
+ requestAnimationFrame(()=>{resizePending=false;resize()})
+})
 function applyTune(){
  low=tune.tier===0;balanced=tune.tier===1||tune.tier===2
  ultra=tune.tier===4;superUltra=tune.extra;autoRatio=tune.scale
@@ -346,9 +364,25 @@ function usePad(i){
 choice('pads',0,usePad,true)
 touchMedia.addEventListener('change',()=>usePad(padOption))
 function controller(){
- let p
- try{p=navigator.getGamepads?.().find(g=>g&&g.mapping==='standard')}catch{}
+ let devices=[]
+ try{devices=Array.from(navigator.getGamepads?.()||[])}catch{}
+ const wheel=Wheel.poll(devices,paused)
  pad.axis=stickAxis;pad.acc=pad.dec=0;pad.hand=pad.jet=false
+ if(wheel||Wheel.claimed){
+  padPrev=[]
+  if(!wheel)return
+  if(wheel.pause){if(!$('gpsPane').hidden)gps(false);else pause(!paused);return}
+  if(!paused){
+   if(wheel.view)cameraView()
+   if(wheel.reset)nearest()
+   if(wheel.up)changeGear(1)
+   if(wheel.down)changeGear(-1)
+   if(!stickAxis)pad.axis=wheel.axis
+   pad.acc=wheel.acc;pad.dec=wheel.dec;pad.hand=wheel.hand;pad.jet=wheel.jet
+  }
+  return
+ }
+ const p=devices.find(g=>g&&g.mapping==='standard'&&!/g\s?920|046d.*c262/i.test(g.id))
  if(!p){padPrev=[];return}
  const edge=i=>p.buttons[i]?.pressed&&!padPrev[i]
  if(edge(9)){if(!$('gpsPane').hidden)gps(false);else pause(!paused)}
@@ -505,7 +539,7 @@ function closeRace(finished=false){
  $('traffic').setAttribute('aria-pressed',traffic);clearSpawn()
  if(finished){
   Dispatch.raceFinish(r)
-  if(r.cup)return
+  if(r.cup||r.tour)return
   if(r.c.park)return RacePark.results(r)
   if(r.c.meridian)return Peninsula.results(r)
   let record=false
@@ -533,7 +567,9 @@ const selectRaceSkill=choice('raceSkill',2,i=>{
   'Slower turns and longer gaps between cars.',
   'Balanced pace on straights and through corners.',
   'Fast launches and later braking into turns.',
-  'Quick reactions, close racing and full throttle on straights.'
+  'Quick reactions, close racing and full throttle on straights.',
+  'Ultra Hard · Later braking and quicker exits. Make every corner count.',
+  'Impossible · A near-perfect launch and a tightly matched pack. No catch-up boosts.'
  ][i]
  if(Dispatch.state)Peninsula.label()
 },true)
@@ -566,6 +602,12 @@ function eventDisplay(){
    title=recovering
    info='Progress saved  ·  '+formatRace(max(0,race.time))
   }else if(race.bots.length&&race.time<0)info=difficulty+' · '+(race.match?.label||'Open')+' · '+(race.bots.length+1)+' cars'
+  else if(race.tour){
+   const q=race.tour
+   if(race.time<0)info=q.qualify?'Qualifying · Pole '+formatRace(q.pole):'Grid P'+q.slot+' · '+difficulty
+   else if(!race.c.meridian&&q.qualify)info='Q · '+info
+   else if(race.c.meridian&&!q.qualify)info='P'+race.place+' / 4 · '+info
+  }
   else if(race.cup)[title,info]=CoastCup.hud(race,title,info)
   else if(race.bots.length&&race.outUntil>clock){
    title=race.outNote
@@ -1190,6 +1232,7 @@ function release(k,t){
  keys[k]=false
 }
 function resetInput(){
+ Wheel.stop()
  cancelControls();centerStick();pad.acc=pad.dec=0;pad.hand=pad.jet=false
  keys={};presses.clear();taps.clear()
  for(let b of document.querySelectorAll('[data-control]'))b.classList.remove('down')
@@ -1231,7 +1274,13 @@ function suspendDrive(){
 }
 addEventListener('blur',suspendDrive)
 addEventListener('pagehide',suspendDrive)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendDrive()})
+document.addEventListener('visibilitychange',()=>{
+ last=performance.now();accumulator=0
+ if(document.hidden){
+  suspendDrive();Dispatch.persist()
+  if(mobileDisplay&&Dispatch.started&&!paused)pause(true)
+ }else{dirty=true;warmup=3}
+})
 addEventListener('orientationchange',()=>{resetInput();drag=null})
 canvas.onpointerdown=e=>{
  if(Dispatch.plane||Dispatch.page)return
@@ -1288,11 +1337,10 @@ function studioSize(enabled){
   return
  }
  const area=innerWidth*innerHeight
- const multiplier=min(max(1,devicePixelRatio||1),sqrt((hardware?3450000:2230000)/area))
+ const multiplier=min(max(1,devicePixelRatio||1),sqrt((mobileDisplay?(hardware?1580000:620000):hardware?3450000:2230000)/area))
  const width=round(innerWidth*multiplier),height=round(innerHeight*multiplier)
  if(width<=w||height<=h)return
- w=canvas.width=width;h=canvas.height=height
- frame=null;garagePixels=true
+ setSurface(width,height);garagePixels=true
 }
 function draw(){
  let saved=[cam,orbit,tilt]
@@ -1435,7 +1483,7 @@ function paintScene(){
  if(surfaceFilm>.015)dampPixels(X,Z)
  ctx.putImageData(frame,0,0)
  }
- if(edition?.original)renderLocal(X,up-roadBase(z)-curb-hop,Z,a,pitch,grade,gradeX,sunAngle)
+ if(edition?.original&&cam!==2)renderLocal(X,up-roadBase(z)-curb-hop,Z,a,pitch,grade,gradeX,sunAngle)
  function glow(u,v,r,color){
   if(!(r>0)||!Number.isFinite(r+u+v)||u+r<0||v+r<0||u-r>w||v-r>h)return
   let gr=ctx.createRadialGradient(u,v,0,u,v,r);gr.addColorStop(0,color);gr.addColorStop(1,'rgba(255,100,30,0)');ctx.fillStyle=gr;ctx.fillRect(u-r,v-r,2*r,2*r)
@@ -1472,7 +1520,11 @@ function paintScene(){
   ctx.fillStyle='#dceaff';ctx.fillRect(0,0,w,h);ctx.restore()
  }
  tireMist(X,up,Z,A,B,C,D);if(rain&&rainDetail)showRain(X,up,Z,A,B,C,D)
- if(cam===2&&runningGear.glass)crackedGlass()
+ if(cam===2){
+  if(runningGear.glass)windshieldCrack()
+  // Composite the solid dashboard, A-pillars and seats over the weather layer.
+  if(edition?.original)renderLocal(X,up-roadBase(z)-curb-hop,Z,a,pitch,grade,gradeX,sunAngle)
+ }
  instruments();sound()
 }
 const bloom=document.createElement('canvas');bloom.width=324;bloom.height=190
@@ -1630,13 +1682,49 @@ const beads=Array.from({length:8},(_,j)=>sprite(48,b=>{
 const paneSample=document.createElement('canvas')
 paneSample.width=448;paneSample.height=256
 const paneCtx=paneSample.getContext('2d')
-function glassRain(base,top,storm){
+// Project a point on the glass into the driver's moving view. The original
+// cockpit rotates independently of the car. Keep all glass effects on one
+// plane and reject it altogether when the driver is looking out the back.
+function windshield(){
+ const designer=typeof edition!=='undefined'&&edition?.original
+ const turn=designer?orbit:0,nod=designer?tilt:0
+ const a=sin(turn),b=cos(turn),c=sin(nod),d=cos(nod)
+ if(b<.095||d<.4)return null
+ const seat=designer?localDriver.adjust:null
+ const dx=seat?.x||0,dy=seat?.y||0,dz=1+(seat?.z||0)
+ const top=-.434,base=(vehicle===1||models[vehicle].cab===1)?.161:.139
+ function project(u,v,out=[]){
+  const side=u-dx,down=v+dy,z=side*a+dz*b,depth=max(.09,z*d+down*c)
+  out[0]=w*.5+f*(side*b-dz*a)/depth
+  out[1]=h*.5+f*(down*d-z*c)/depth
+  return out
+ }
+ // Slightly tapered windshield and the cutout for the mirror.
+ ctx.beginPath()
+ ctx.moveTo(...project(-.60,top+.104))
+ ctx.quadraticCurveTo(...project(.18,top-.029),...project(1.25,top+.06))
+ ctx.lineTo(...project(1.24,base-.03))
+ ctx.quadraticCurveTo(...project(.44,base+.037),...project(-.39,base-.019))
+ ctx.closePath();ctx.clip()
+ ctx.beginPath();ctx.rect(0,0,w,h)
+ ctx.moveTo(...project(.285,-.524))
+ for(const uv of [[.996,-.524],[.996,-.32],[.285,-.32]])ctx.lineTo(...project(...uv))
+ ctx.closePath();ctx.clip('evenodd')
+ return {project,base,top}
+}
+function windshieldCrack(){
+ ctx.save()
+ const pane=windshield()
+ if(pane)crackedGlass(pane.project)
+ ctx.restore()
+}
+function glassRain(base,top,storm,project=(x,y,out=[])=>{out[0]=w*.5+f*x;out[1]=h*.5+f*y;return out}){
  let cadence=wiperRate(),cycle=bladePhase
- let phase=cycle%tau,sweep=1.84,park=.048
- let blade=park+sweep*(1-cos(phase))*.5,hinge=base+.018
- let pivot=[-.255,.318]
- const u=t=>w*.5+f*t,v=t=>h*.5+f*t
- paneCtx.drawImage(hardware?$('gpu'):canvas,0,0,448,256)
+ let phase=cycle%tau,sweep=1.706,park=.026
+ let blade=park+sweep*(1-cos(phase))*.5,hinge=base-.007
+ let pivot=[-.264,.277],point=[],outer=.532,inner=.104
+ const refraction=!low&&!(typeof mobileDisplay!=='undefined'&&mobileDisplay)
+ if(refraction)paneCtx.drawImage(hardware?$('gpu'):canvas,0,0,448,256)
  for(let i=0,count=min(2550,(low?700:storm?1690:1270)*rainDetail*(.24+.76*downpour));i<count;i++){
   let [a,b,c,d,e]=droplets[i],life=.88+2.22*e,t=clock/life+d,age=t%1
   let px=(a+floor(t)*.618)%1*1.94-.68,py=top+((b+.457*floor(t))%1)*(base-top)
@@ -1646,16 +1734,18 @@ function glassRain(base,top,storm){
   let dry=Infinity
   for(let p of pivot){
    let x=px-p,y=hinge-py,r=x*x+y*y
-   if(r<.0064||r>.3721)continue
+   if(r<inner*inner||r>outer*outer)continue
    let a=Math.atan2(y,x)-park
    if(a<0||a>sweep)continue
    let cross=Math.acos(1-2*a/sweep)
    dry=min(dry,(phase+tau-cross)%tau,(phase+cross)%tau)
   }
   if(age*life*cadence>dry)continue
-  let r=clamp(f*(.00165+.0044*mass)*(.81+age*.44),.84,4.4),X=u(px),Y=v(py)
+  let r=clamp(f*(.00165+.0044*mass)*(.81+age*.44),.84,4.4)
+  const [X,Y]=project(px,py,point)
+  if(X< -6||X>w+6||Y< -6||Y>h+6)continue
   ctx.globalAlpha=.82*min(1,age*21,(1-age)*12)
-  if(r>1.3&&!low){
+  if(r>1.3&&refraction){
    // Each large bead samples a small displaced patch of the actual street.
    ctx.save();ctx.beginPath();ctx.ellipse(X,Y,.83*r,r,0,0,tau);ctx.clip()
    ctx.translate(X,Y);ctx.scale(-1,-1)
@@ -1666,14 +1756,21 @@ function glassRain(base,top,storm){
  }
  ctx.globalAlpha=1
  if(!cadence)return
- for(let p of pivot){
-  ctx.save();ctx.translate(u(p),v(hinge));ctx.rotate(-blade)
-  ctx.strokeStyle='#0c1014';ctx.lineWidth=.013*f;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.22*f,.011*f);ctx.lineTo(.35*f,0);ctx.stroke()
-  ctx.lineWidth=.003*f;ctx.strokeStyle='#555c62';ctx.stroke()
-  ctx.fillStyle='#171a1d';ctx.fillRect(.306*f,-.011*f,.067*f,.024*f)
-  ctx.lineWidth=.012*f;ctx.strokeStyle='#0c1117';ctx.beginPath();ctx.moveTo(.08*f,0);ctx.lineTo(.61*f,0);ctx.stroke()
-  ctx.lineWidth=.0018*f;ctx.strokeStyle='#68747b';ctx.stroke()
-  ctx.restore()
+ const dx=cos(blade),dy=sin(blade)
+ ctx.lineCap='round';ctx.lineJoin='round'
+ for(const p of pivot){
+  const joint=(length,offset=0)=>project(p+length*dx+offset*dy,hinge-length*dy+offset*dx)
+  const stroke=(ink,width,...joints)=>{
+   ctx.beginPath();ctx.strokeStyle=ink;ctx.lineWidth=max(.65,width*f)
+   ctx.moveTo(...joints[0])
+   for(let j=1;j<joints.length;j++)ctx.lineTo(...joints[j])
+   ctx.stroke()
+  }
+  stroke('#121a21',.012,joint(0),joint(.21,.009),joint(.319))
+  stroke('#50606b',.002,joint(.009,-.003),joint(.21,.006),joint(.319,-.002))
+  stroke('#10151a',.008,joint(inner),joint(outer))
+  stroke('#6c7881',.0015,joint(inner,-.002),joint(outer,-.002))
+  stroke('#22272b',.016,joint(.293),joint(.341))
  }
 }
 function wiperRate(){
@@ -1682,17 +1779,14 @@ function wiperRate(){
 function showRain(X,Y,Z,A,B,C,D){
  if(interiorZone(x,z))return
  ctx.save()
- let u=t=>w*.5+f*t,v=t=>h*.5+f*t
- let top=-.434,base=(vehicle===1||models[vehicle].cab===1)?.161:.139
- if(cam===2){
-  ctx.beginPath();ctx.moveTo(u(-.63),v(top+.112))
-  ctx.quadraticCurveTo(u(.05),v(top-.014),u(1.31),v(top+.038))
-  ctx.lineTo(u(1.26),v(base-.04));ctx.quadraticCurveTo(u(.49),v(base+.046),u(-.296),v(base-.024));ctx.closePath()
-  // Leave the rear-view mirror clear.
-  ctx.clip();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(u(.297),v(-.508),.715*f,.207*f);ctx.clip('evenodd')
- }
- drawShower(X,Y,Z,A,B,C,D)
- if(cam===2)glassRain(base,top,climate===4)
+ const cabin=cam===2&&!(typeof Dispatch!=='undefined'&&Dispatch.plane)
+ if(cabin){
+  const pane=windshield()
+  if(pane){
+   drawShower(X,Y,Z,A,B,C,D)
+   glassRain(pane.base,pane.top,climate===4,pane.project)
+  }
+ }else drawShower(X,Y,Z,A,B,C,D)
  ctx.restore()
 }
 let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
@@ -1701,7 +1795,7 @@ function tick(t){
  try{driveFrame(t)}catch(err){
   console.error(err)
   if(hardware){
-   releaseGPU();chooseQuality("safeMode",false);dirty=true
+   Dispatch.persist();releaseGPU();chooseQuality("safeMode",false);dirty=true
    requestAnimationFrame(tick);return
   }
   $('load').hidden=false;$('phase').textContent='Display error • '+err.message
@@ -1710,6 +1804,9 @@ function tick(t){
  }
 }
 function driveFrame(t){
+ if(document.hidden){
+  last=t;accumulator=0;requestAnimationFrame(tick);return
+ }
  // The full-screen start menu has its own image. Leave the 3D buffers
  // untouched until entering the world, including while importing a career.
  if(!lastPaint&&!Dispatch.started){
@@ -1760,7 +1857,10 @@ function driveFrame(t){
    if(taps.size)for(let k of taps.keys())keys[k]=true
    clock+=tickLength
    if(Dispatch.plane){Dispatch.simulate(tickLength);if(paused)break;continue}
-   if(trafficStep===0&&(x<1700||endless))animateTraffic(4*tickLength)
+   if(x<1700||endless){
+    if(trafficStep===0)animateTraffic(4*tickLength,tickLength)
+    else substepTraffic(tickLength)
+   }
    trafficStep=(trafficStep+1)%4
    if(race){advanceRace(race,tickLength);if(race.finished){closeRace(true);if(paused)break}}
    if(!race||race.time>=0){step(tickLength);Dispatch.roadStep(tickLength)}
@@ -1777,7 +1877,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v32.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v33':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

@@ -8,7 +8,9 @@ const Drivers=(()=>{
   [.54,.52,.64,.73,4.1,.77],
   [.36,.69,.77,.81,5.0,.64],
   [.22,.87,.91,.89,6.1,.5],
-  [.12,1,1,.97,7.1,.39]
+  [.12,1,1,.97,7.1,.39],
+  [.073,1,1.022,1.004,7.48,.345],
+  [.036,1,1.045,1.035,7.86,.30]
  ]
  function route(r,level){
   const length=r.lengthM||r.total,n=ceil(length/2),ds=length/n
@@ -94,14 +96,15 @@ const Drivers=(()=>{
  }
  function init(r){
   if(!r.bots.length)return
-  const g=r.drivers=route(r,clamp(r.difficulty??2,0,4))
+  const g=r.drivers=route(r,clamp(r.difficulty??2,0,settings.length-1))
   for(let i=0;i<r.bots.length;i++){
    const b=r.bots[i]
-   const pace=1-.058*i/max(2,r.bots.length-1)-.013*(i*7%5)
+   const spread=r.difficulty===6?.24:r.difficulty===5?.57:1
+   const pace=1-spread*(.058*i/max(2,r.bots.length-1)+.013*(i*7%5))
    const lane=(b.lane<0?-1:1)*(g.dirt?2.08:2.48)
    const h=b.driver={arc:b.d,goal:lane,offset:lane,here:{},ahead:{},safe:{},pace,
     corner:min(1,sqrt(b.spec.mu/1.16)),
-    top:min(b.spec.limit,r.match?.ceiling??Infinity)*g.cfg[2],
+    top:min(b.spec.limit,r.match?.ceiling??Infinity)*min(1,g.cfg[2]),
     acceleration:(r.match?.acceleration||0)*g.cfg[1]*pace,requested:b.v,
     wait:g.cfg[0]+.027*(i*3%7),signal:0,reverse:0,stuck:0,out:0,high:b.d,
     next:0,recoveries:0,control:{steer:0,throttle:0,brake:0,reverse:false}}

@@ -121,7 +121,15 @@ const RivalModels=(()=>{
     const donor=cars[slot]??={...pool.find(c=>c.id===ids[slot]).car}
     b.modelId=donor.id;b.spec={...frames[donor.base],...donor.spec};b.mesh=null
    }
-   const rigs=await Promise.all(cars.map((c,i)=>load(entry,c,i)))
+   // Keep all geometry, but avoid holding four simultaneous decompression
+   // and mesh conversion jobs while the player's car is resident.
+   const rigs=[]
+   if(typeof mobileDisplay!=='undefined'&&mobileDisplay){
+    for(const [i,car] of cars.entries()){
+     if(active!==entry)return false
+     rigs.push(await load(entry,car,i))
+    }
+   }else rigs.push(...await Promise.all(cars.map((c,i)=>load(entry,c,i))))
    if(active!==entry)return false
    const ptr=E.rivalPoses(0)
    for(let i=0;i<r.bots.length;i++){

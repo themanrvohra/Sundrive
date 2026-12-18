@@ -241,6 +241,7 @@ uniform int seaPhase,mirrorOn,pavingID,flying;
 uniform vec2 bank;
 uniform ivec3 roadMaps;
 uniform ivec2 groundMaps,groundFamily;
+uniform int bladeMap;
 uniform ivec4 materialLayers;
 uniform vec3 airports,runways[4];
 uniform ivec2 waters;
@@ -1168,6 +1169,30 @@ vec3 renderSurface(float sunlit){
      c*=1.+fade*(detail*1.22+.41*(loam.g-.43));
     }
    }else if(fade>0.)c*=1.+(texture(maps,vec3(local*.57,float(id))).g-(roughGrass?.72:.45))*fade;
+   // Resolve distinct blades near the camera. View-dependent offsets give
+   // the leaning tips depth above dark roots. Use the same derivatives on
+   // both taps so the pattern converges cleanly at highway speed.
+   if(bladeMap>0&&dist<45.){
+    vec2 meadow=local*(roughGrass?.674:.97);
+    float detailFade=1.-smoothstep(6.,low==1?18.:45.,dist);
+    vec2 dx=dFdx(meadow),dy=dFdy(meadow);
+    float shade=texture(maps,vec3(local.yx*.093,1.)).g-.46;
+    vec2 drift=vec2(broad*.39,shade*.42);
+    vec3 stem=textureGrad(maps,vec3(meadow+drift,float(bladeMap)),dx,dy).rgb;
+    if(low!=1&&dist<24.){
+     vec2 look=(d.xz*mat2(.618,.786,-.786,.618))/max(.26,abs(d.y));
+     vec2 lift=look*(roughGrass?.039:.023)*(1.-smoothstep(8.,24.,dist));
+     vec3 tips=textureGrad(maps,vec3(meadow+drift-lift*(.58+stem.g*.42),float(bladeMap)),dx,dy).rgb;
+     stem=mix(stem,tips,smoothstep(.32,.84,tips.y)*.79);
+    }
+    float straw=smoothstep(.29,.87,stem.b+.27*shade+.42*broad);
+    float blade=(stem.r-.63)*1.37+(stem.g-.55)*.26+shade*.37;
+    float rim=pow(1.-abs(d.y),3.)*lit*max(0.,stem.g-.48);
+    vec3 warm=vec3(1.43,1.056,.74);
+    vec3 tint=mix(vec3(.947,1.056,.988),warm,straw);
+    c*=mix(vec3(1.),tint*clamp(1.+blade,.32,1.95),detailFade);
+    c+=vec3(.16,.19,.066)*rim*detailFade;
+   }
   }
  }
  if((mat&256)!=0){
@@ -1331,8 +1356,8 @@ vec3 renderSurface(float sunlit){
  // Long clear sightlines across the eastern lakes. The city retains
  // its shorter blend, which conceals the edge of streamed blocks.
  float density=flying==1?.000061:low==1?.00205:wet==1?(low>=2?.00086:.0011):low==3?.000256:low==2?.000344:.00048;
- if(flying==0&&eye.x>14300.){
-  float reach=smoothstep(16500.,18400.,eye.x)*smoothstep(16350.,18100.,P.x);
+ if(flying==0&&eye.x>airports.y+2150.){
+  float reach=smoothstep(4350.,6250.,eye.x-airports.y)*smoothstep(4200.,5950.,P.x-airports.y);
   density=mix(density,wet==1?.00068:low==1?.00024:low==3?.000132:.000177,reach);
  }
  float fog=sat((distance(P,eye)-12.)*density);fog*=1.53-.53*fog;
@@ -1545,7 +1570,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose rivalRig castMap castBox castCount'.split(' ')
+ const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps bladeMap groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose rivalRig castMap castBox castCount'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -2043,10 +2068,11 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  gl.uniform1i(u.pavingID,paving)
  gl.uniform3i(u.roadMaps,asphalt,tarRelief,slabRelief)
  gl.uniform2i(u.groundMaps,fieldTex,beachSand)
+ gl.uniform1i(u.bladeMap,typeof turfAtlas==='undefined'?0:turfAtlas)
  gl.uniform2i(u.groundFamily,rockTex,striping)
  gl.uniform4i(u.materialLayers,...materialLayers.slice(0,4))
  if(typeof Transit!=='undefined')gl.uniform3f(u.airports,Transit.P,Transit.U,Transit.Z)
- else gl.uniform3f(u.airports,4100,12146.72,3964)
+ else gl.uniform3f(u.airports,4100,16974.752,3964)
  if(typeof Aviation!=='undefined'&&Aviation.runways)gl.uniform3fv(u.runways,Aviation.runways.slice(0,4).flat())
  gl.uniform2i(u.waters,reedLake,fallingWater)
  }
@@ -2071,7 +2097,9 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    gl.uniform4f(u.scuff,0,0,0,0)
    gl.uniform4f(u.contactAxis,0,0,0,0)
   }
-  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  if(surface.width>w)surface.width=w
+  if(surface.height!==h)surface.height=h
+  if(surface.width!==w)surface.width=w
   if(mode===3){
    // The inspection bay uses one car pass, one backdrop and a glass pass.
    // Keep all stream buffers and reflection probe state intact for resume.

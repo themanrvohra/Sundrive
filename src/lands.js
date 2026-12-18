@@ -170,6 +170,7 @@ const Lands=(()=>{
   for(const b of trafficBoxes){
    if(incidents.has(b.key)||!b.park&&!traffic)continue
    // Keep the body moving between rendered frames at the physics rate.
+   b.lastStreetX=b.x+b.ox;b.lastStreetZ=b.z+b.oz
    b.x+=sin(b.a)*b.v*dt;b.z+=cos(b.a)*b.v*dt
    if(abs(elevated(x,z)-b.deck)>=2.2)continue
    solve(b,true)
@@ -196,12 +197,16 @@ const Lands=(()=>{
  }
  function treeAt(X,V,h,palm=false){
   if(!near(X,V,low?124:210))return
+  // Keep the trunk and its lowest branches away from live traffic.
+  if(X>U+2390&&surface(X,V))return
   let k=E.size(),kind=palm?4:floor(abs(X+V))%3,o=specimens[kind][floor(abs(X))%3]
   let t=X*13+V*7,sc=h*.9
   if(E.size()+o.farEnd-o.farStart+10>margin)return
   const close=!low&&near(X,V,46)&&E.size()+o.end-o.start<margin-1300
   E.instance(close?o.start:o.farStart,close?o.end:o.farEnd,0,0,sin(t)*sc,cos(t)*sc)
   E.pose(k,X,H,V,0,1)
+  const diameter=clamp(sc*.051,.44,1.08)
+  hit(X,V,diameter,diameter)
   // Soil around the root flare follows the planting radius.
   const r=clamp(sc*.114,.55,1.12),step=tau/10
   const edge=a=>[X+r*cos(a),H+.016,V+r*sin(a)]
