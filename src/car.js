@@ -501,6 +501,7 @@ function alternative(suv){
  }
 }
 const hideGrain=texture(8,(b,n)=>{
+ if(finishTile(b,n,2))return
  // Fine pebbled leather with a shaded leading edge on each perforation.
  let R=randomStream(484),[fine,lump]=grainFields(n,385,[84,23])
  noise(b,n,(x,y)=>{
@@ -512,6 +513,7 @@ const hideGrain=texture(8,(b,n)=>{
  })
 })
 const dashWalnut=texture(8,(b,n)=>{
+ if(finishTile(b,n,1))return
  let R=randomStream(91)
  noise(b,n,(x,y)=>{
   let p=y+sin(x*tau/n)*.91+sin(2*x*tau/n+y*.11)*.37

@@ -58,7 +58,76 @@ function syncCrush(rig,patches){
  }
 }
 
+// One small, tileable linear-data map per active vehicle. Shared by all
+// finishes and released with the body. No extra mesh pass or image fetch.
+function finishMap(){
+ const n=128,data=new Uint8Array(n*n*4)
+ let state=19352
+ function noise(){return (state=Math.imul(state,1664525)+1013904223>>>0)>>>24}
+ for(let i=0;i<data.length;i+=4)data[i]=noise()
+ const at=(x,y)=>data[4*((x&127)+128*(y&127))]
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=4*(x+n*y)
+  // Sharp pigment, low ridges, brushed grooves and irregular leather pores.
+  data[i+1]=(3*at(x,y)+at(x-1,y)+at(x+1,y)+at(x,y-1)+at(x,y+1))/7
+  data[i+2]=(at(x,y)+at(x+1,y)+at(x+2,y)+at(x+3,y)+at(x+4,y))/5
+  const p=at(x>>2,y>>2)/255
+  data[i+3]=Math.min(255,at(x,y)*.32+data[i+1]*.52+58*p)
+ }
+ const tex=new T.DataTexture(data,n,n)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter
+ tex.generateMipmaps=true;tex.needsUpdate=true
+ return tex
+}
+// Repeat per metre, pigment contrast, relief in metres and pattern index.
+function finishRecipe(mat,paint){
+ const name=mat.name.toLowerCase()
+ if(mat.transparent||mat.alphaTest||mat.emissiveMap||mat.emissive.getHex()||
+    /glass|mirror|lens|lamp|light|logo|badge|decal|screen|plate|dial|gauge|chrome/.test(name))return null
+ if(paint)return [2.7,.038,.000069,0]
+ if(/carbon|crbn|cfk|fiber/.test(name))return [2.8,.49,.00014,3]
+ if(/tread|thread|rubber|sidewall|pneu|tyre|goma|tire(?!_hub|_disk|_brake)/.test(name))return [2.1,.24,.00029,1]
+ if(/leather|seat|interior|alcantara|fabric|carpet|cloth|trim|vinyl/.test(name))return [2.9,.36,.00036,1]
+ if(/rim|rotor|disc|disk|wheel|metal|brushed|alloy|brake/.test(name))return [1.8,.14,.000092,2]
+ if(/plastic|matte|grille/.test(name)||mat.roughness>.58&&mat.metalness<.25)return [3.4,.14,.000145,1]
+ return null
+}
+function surfaceShader(shader,texture,recipe){
+ shader.uniforms.finishGrain={value:texture}
+ shader.uniforms.finishData={value:new T.Vector4(...recipe)}
+ shader.vertexShader='varying vec3 stockPoint;\n'+shader.vertexShader
+  .replace('#include <uv_vertex>','#include <uv_vertex>\nstockPoint=position;')
+ shader.fragmentShader='varying vec3 stockPoint;\nuniform sampler2D finishGrain;\nuniform vec4 finishData;\n'+shader.fragmentShader
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   // Use the factory position before deformation so grain cannot swim
+   // during a crash. Screen derivatives keep the weave stable in motion.
+   vec2 grainUV=vec2(stockPoint.x+.727*stockPoint.z,stockPoint.y+.686*stockPoint.z);
+   vec2 grainWidth=fwidth(grainUV);
+   float clarity=1.-smoothstep(.003,.017,max(grainWidth.x,grainWidth.y));
+   vec4 fibres=texture2D(finishGrain,grainUV*finishData.x)-.5;
+   float ridge=finishData.w<.5?fibres.g:finishData.w<1.5?fibres.a:fibres.b;
+   if(finishData.w>2.5){
+    vec2 twill=vec2(grainUV.x-grainUV.y,grainUV.x+grainUV.y)*172.;
+    vec2 strand=abs(fract(twill)-.5);
+    float warp=mod(floor(twill.x)+floor(twill.y),2.);
+    float weave=.5-2.*mix(strand.x,strand.y,warp);
+    ridge=mix(fibres.b,weave,1.-smoothstep(.001,.004,max(grainWidth.x,grainWidth.y)));
+   }
+   float threadHeight=ridge*finishData.z;
+   vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+   vec3 a=cross(dy,normal),b=cross(normal,dx);
+   float jac=dot(dx,a);
+   vec3 gradient=dFdx(threadHeight)*a+dFdy(threadHeight)*b;
+   vec3 tilt=clamp(sign(jac)*gradient/max(1.e-12,abs(jac)),vec3(-.20),vec3(.20));
+   normal=normalize(normal-tilt*clarity);
+   diffuseColor.rgb*=1.+ridge*clarity*finishData.y;
+   roughnessFactor=clamp(roughnessFactor+clarity*(.138*ridge+.058*fibres.r),.045,1.);
+  `)
+}
+
 export async function load(compressed){
+ let grain=null
  const field=()=>({value:Array.from({length:12},()=>new T.Vector4())})
  const hits={hitCount:{value:0},hitSite:field(),hitLoad:field()}
  const raw=gunzipSync(compressed)
@@ -70,7 +139,7 @@ export async function load(compressed){
   const image=new Image(),url=URL.createObjectURL(new Blob([raw.subarray(offset+off,offset+off+size)],{type:compact?'image/webp':'image/png'}))
   try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
   const t=new T.Texture(image)
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true
   return t
  }))
  const vec=p=>new T.Vector3(...p),root=new T.Group()
@@ -106,12 +175,22 @@ export async function load(compressed){
     Math.min(def.glowMap!=null?1.3:10,def.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1),
    map:pbr.baseColorTexture?textures[pbr.baseColorTexture.index]:null
   })
-  if(part===0&&(meta.paint||[12]).includes(m)){
+  const paintable=part===0&&(meta.paint||[12]).includes(m)
+  if(paintable){
    finish.push({mat,col:mat.color.clone(),map:mat.map,rough:mat.roughness,metal:mat.metalness,vc:mat.vertexColors})
   }
-  if(part===0)mat.onBeforeCompile=shader=>dentShader(shader,hits)
+  const recipe=finishRecipe(mat,paintable)
+  if(recipe)grain??=finishMap()
+  if(part===0||recipe){
+   mat.customProgramCacheKey=()=>('body'+Number(part===0)+'grain'+Number(!!recipe))
+   mat.onBeforeCompile=shader=>{
+    if(part===0)dentShader(shader,hits)
+    if(recipe)surfaceShader(shader,grain,recipe)
+   }
+  }
   const piece=new T.Mesh(geom,mat)
   piece.userData.factory=mat.map
+  if(recipe)piece.userData.finishGrain=grain
   parents[part].add(piece)
  }
  if(cursor!==raw.byteLength)throw Error('Incomplete cabin data.')
@@ -217,6 +296,7 @@ export function release(node){
  node?.traverse(m=>{
   m.geometry?.dispose()
   if(m.userData.factory)maps.add(m.userData.factory)
+  if(m.userData.finishGrain)maps.add(m.userData.finishGrain)
   if(m.material?.map)maps.add(m.material.map)
   if(m.material?.emissiveMap)maps.add(m.material.emissiveMap)
   m.material?.dispose()

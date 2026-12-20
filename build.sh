@@ -10,6 +10,7 @@ clang++-19 --target=wasm32 -std=c++17 -nostdlib -O3 -ffast-math -flto -mbulk-mem
 else
  cp vendor/engine.wasm /tmp/sun.wasm
 fi
+cp sw.js dist/sw.js
 python3 - <<'PY'
 from pathlib import Path
 import base64,re
@@ -26,7 +27,7 @@ data=data.replace('/*local-controls*/',Path('src/x7.js').read_text())
 data=data.replace('@audio-credits.html',Path('src/audio-credits.html').read_text())
 for sheet in ['transport.css','passport.css','business.css','paddock.css']:
  data=data.replace('@'+sheet,Path('src',sheet).read_text())
-for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/designer.webp','src/landscape.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp',*[f'src/fleet{i}.webp' for i in (0,1,2,3,4,6)]]:
+for f in ['/tmp/sun.wasm','src/inter.ttf','src/sport.ttf','src/icon.svg','src/gallery.webp','src/designer.webp','src/landscape.webp','src/relief.webp','src/botany.bin','src/air-lod.pack','src/pacifica.webp','src/departure.webp',*[f'src/fleet{i}.webp' for i in (0,1,2,3,4,6)]]:
  data=data.replace('@'+f,base64.b64encode(Path(f).read_bytes()).decode())
 assert Path('dist/coach/x7.sdc').is_file(), 'Missing BMW X7 game asset'
 Path('dist/index.html').write_text(data)

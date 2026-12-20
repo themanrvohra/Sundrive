@@ -23,8 +23,8 @@ function commercialBase(i){
   side(s*17.05,2.98,0,30,.052,0xffda9b,solid)
   for(let q of [-1,1]){
    box(s*12.68,.222,q*10.65,.32,4.41,.37,0x423327)
-   box(s*9,1.05,q*12.76,8,.195,.95,0xbb8454,solid)
-   box(s*14.62,.245,q*7.5,.95,.88,9,0x624739,solid)
+   box(s*9,1.05,q*12.76,8,.195,.95,0xffe5ce,walnut|solid,4,.21)
+   box(s*14.62,.245,q*7.5,.95,.88,9,0xc2ae9d,walnut|solid,2,1)
   }
  }
 }
@@ -40,18 +40,18 @@ function displayFurniture(style){
   rod([X,2.76,-1.68],[X,2.42,-1.68],.07,.345,style===1?0x3e5551:0x9a623a,9)
   rod([X,2.42,-1.68],[X,2.39,-1.68],.298,.26,0xffdfa1,9,solid)
   if(style===1){
-   box(X,.235,-1.52,2.87,.86,.72,0x814c34,cedar|solid)
+   box(X,.235,-1.52,2.87,.86,.72,0xf1d3bd,cedar|solid,1.45,.48)
    for(let k=-4;k<=4;k++){
     let y=.115+.06*(k%3)
     oval(X+k*.273,1.084+y,-1.48,.13,y,.163,k%2?0xca8047:0xf1b96e,6,3,solid)
    }
   }else{
-   box(X,1,-1.42,1.35,.09,.82,0xb98b62,solid)
+   box(X,1,-1.42,1.35,.09,.82,0xffedda,walnut|solid,1.23,.09)
    box(X,.23,-1.42,.12,.78,.12,metal)
    for(let s of [-1,1]){
     let u=X+s*.91
     box(u,.246,-1.4,.14,.48,.13,0x493022)
-    box(u,.66,-1.4,.51,.094,.49,0x956142,solid)
+    box(u,.66,-1.4,.51,.094,.49,0xead8bd,walnut|solid,1,.19)
     box(u+s*.23,.711,-1.4,.079,.57,.49,0x633d2b)
     rod([X+s*.38,1.09,-1.38],[X+s*.38,1.23,-1.38],.055,.08,0xf5eed8,7,solid)
    }

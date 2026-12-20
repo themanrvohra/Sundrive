@@ -97,9 +97,15 @@ const tiles=texture(8,(b,n)=>{
  let R=randomStream(2204)
  for(let j=0;j<8;j++)for(let i=0;i<4;i++){
   b.fillStyle='hsl(193,10%,'+(82+12*R())+'%)';b.fillRect(i*64,j*32,64,32)
-  b.fillStyle='#292f374f';b.fillRect(i*64,j*32,1,32);b.fillRect(i*64,j*32,64,1)
+  const x=i*64,y=j*32
+  b.fillStyle='#38414f99';b.fillRect(x,y,1.4,32);b.fillRect(x,y,64,1.4)
+  b.fillStyle='#fffbf8a8';b.fillRect(x+2,y+2,1,29);b.fillRect(x+2,y+2,61,1)
+  b.fillStyle='#392c2319';b.fillRect(x+63,y,1,32);b.fillRect(x,y+31,64,1)
  }
+ finishTile(b,n,3,.40)
 })
+wrappedTops.add(tiles)
+wrappedTops.add(rockTex)
 function layAsphalt(){
  for(let [index,path] of routes.entries()){
   let w=path.half,h=index<18?-.008+index*.0016:.006+.002*(index%7),free=w>9

@@ -26,6 +26,15 @@ function surfaceScan(b,n,tile,opacity=1,repeat=1){
  for(let i=0;i<repeat;i++)for(let j=0;j<repeat;j++)b.drawImage(landscapeAtlas,x,y,512,512,i*n/repeat,j*n/repeat,n/repeat,n/repeat)
  b.restore();return true
 }
+// The final row contains diffuse textures shared with the software renderer.
+// Only the first four rows are linear material data for the GPU.
+function finishTile(b,n,column,opacity=1){
+ if(typeof reliefAtlas==='undefined'||!reliefAtlas)return false
+ b.save();b.globalAlpha=opacity
+ b.drawImage(reliefAtlas,column*320,1280,320,320,0,0,n,n)
+ b.restore()
+ return true
+}
 function noise(b,n,fn){
  let im=b.createImageData(n,n),a=im.data
  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k+=4){
@@ -346,11 +355,23 @@ function side(x,y,z,d,h,col,m=0,u=1,v=1){
  quad([x,y+h,z-d/2],[x,y+h,z+d/2],[x,y,z+d/2],[x,y,z-d/2],col,m,u,v)
 }
 function dark(c,k){return ((c>>16)*k<<16)|(((c>>8)&255)*k<<8)|((c&255)*k|0)}
+// Retain the finish across the cap of a solid instead of ending the
+// texture at its top edge. Labels, facades and windows only face out.
+const wrappedTops=new Set([paving])
 function box(x,y,z,w,h,d,col,m=0,u=1,v=1){
  if(m===hedging)return clippedHedge(x,y,z,w,h,d,col)
+ // Metre-scaled plaster for bare buildings, retaining their original paint.
+ // Avoid vehicle geometry, emissive props, custom UVs and small fittings.
+ if(!m&&h>=2.5&&w>=2.2&&d>=2.2&&u===1&&v===1&&typeof stucco!=='undefined'&&stucco){
+  const f=h/2.6
+  front(x,y,z-d/2,w,h,dark(col,.82),stucco,w/2.6,f);front(x,y,z+d/2,w,h,col,stucco,w/2.6,f)
+  side(x-w/2,y,z,d,h,dark(col,.95),stucco,d/2.6,f);side(x+w/2,y,z,d,h,dark(col,.72),stucco,d/2.6,f)
+  return rect(x,z,w,d,y+h,col,stucco,w/2.6,d/2.6)
+ }
  front(x,y,z-d/2,w,h,dark(col,.82),m,u,v);front(x,y,z+d/2,w,h,col,m,u,v)
  side(x-w/2,y,z,d,h,dark(col,.95),m,u,v);side(x+w/2,y,z,d,h,dark(col,.72),m,u,v)
- rect(x,z,w,d,y+h,col,m&512)
+ if(wrappedTops.has(m&255))rect(x,z,w,d,y+h,col,m&(512|255),u,clamp(u*d/max(.01,w),.11,64))
+ else rect(x,z,w,d,y+h,col,m&512)
 }
 function line(a,b,w,c,m=0){
  let [x,y,z]=a,[i,j,k]=b
@@ -506,13 +527,15 @@ function cityBlock(x,z){
   })
  }
 }
-const shingles=texture(7,(b,n)=>{
+const shingles=texture(8,(b,n)=>{
  const R=randomStream(57439),shade=Array.from({length:128},()=>86+34*rnd())
+ if(finishTile(b,n,0))return
  if(typeof landscapeAtlas!=='undefined'&&landscapeAtlas){
   b.drawImage(landscapeAtlas,896,1920,128,128,0,0,n,n)
   return
  }
  noise(b,n,(x,y)=>{
+  x>>=1;y>>=1
   let row=y>>3,u=(x+7*(row&1))&127,lap=y&7
   let v=shade[(row<<3)+(u>>4)]+(R()-.5)*24
   if(lap===0)v*=.47
@@ -522,17 +545,17 @@ const shingles=texture(7,(b,n)=>{
   return [v*1.11,v*.934,v*.86]
  })
 })
-const siding=texture(7,(b,n)=>{
+const siding=texture(8,(b,n)=>{
  const R=randomStream(941850),boards=Array.from({length:16},()=>241+R()*11)
  noise(b,n,(x,y)=>{
-  let step=y&7,v=boards[y>>3]+(R()-.5)*8
-  if(step===0)v*=.68
-  else if(step===1)v*=.87
-  else if(step===2)v*=.95
-  else if(step===7)v+=12
-  if(((x+floor(y/8)*55)&127)===0)v-=15
+  let step=y&15,row=y>>4,v=boards[row]+(R()-.5)*9
+  const seam=(x+row*109)&255
+  v*=step===0?.47:step===1?.72:step===2?.86:step===3?.93:step===15?1.09:1
+  if(seam===0)v*=.76
+  if(step===5&&(seam===5||seam===251))v-=53
   return [v,v-1,v-3]
  })
+ finishTile(b,n,1,.095)
 })
 function house(x,z,s){
  if(urbanKit)houseSites.push([x,z,s])

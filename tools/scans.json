@@ -71,6 +71,10 @@
         "brick_wall_08.jpg": {
           "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_08/brick_wall_08_diff_1k.jpg",
           "sha256": "e20bb6a284e612c4b3fd67e501fb1578705de3559872434e98be832c42671b85"
+        },
+        "brick_wall_08_nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_08/brick_wall_08_nor_gl_1k.jpg",
+          "sha256": "d35e7be27c840ba20d68d10276a5954190ec5a3b2d8c8fd6672a6f7c6386e1df"
         }
       }
     },

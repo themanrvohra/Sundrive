@@ -1118,14 +1118,20 @@ async function loadStage(label,progress){
 }
 await new Promise(ready=>requestAnimationFrame(()=>requestAnimationFrame(ready)))
 // Decode the local atlas while preparing the engine.
-let landscapeAtlas=null,tilesReady
+let landscapeAtlas=null,tilesReady,reliefAtlas=null,reliefReady
 if(typeof Image==='function'){
  const tiles=new Image()
  tiles.src='data:image/webp;base64,@src/landscape.webp'
  if(tiles.decode)tilesReady=tiles.decode().then(()=>tiles,()=>null)
+ if(!safeStart&&tiles.decode){
+  const material=new Image()
+  material.src='data:image/webp;base64,@src/relief.webp'
+  reliefReady=material.decode().then(()=>material.naturalWidth===1280&&material.naturalHeight===1600?material:null,()=>null)
+ }
 }
 const E=(await WebAssembly.instantiate(Uint8Array.from(atob('@/tmp/sun.wasm'),c=>c.charCodeAt(0)))).instance.exports
 if(tilesReady){landscapeAtlas=await tilesReady;tilesReady=null}
+if(reliefReady){reliefAtlas=await reliefReady;reliefReady=null}
 const botanicalFile='@src/botany.bin'
 @world.js
 await loadStage('DRAWING FOLIAGE',7)

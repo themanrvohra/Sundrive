@@ -148,7 +148,7 @@ function importCabinRenderer(){
  if(cabinImport)return cabinImport
  cabinImport=new Promise((resolve,reject)=>{
   const tag=document.createElement('script')
-  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js'
+  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js?v=34'
   tag.onload=()=>resolve(window.OriginalDriver)
   tag.onerror=()=>{cabinImport=null;reject(Error('Cannot load the cabin renderer. Please reconnect.'))}
   document.head.appendChild(tag)

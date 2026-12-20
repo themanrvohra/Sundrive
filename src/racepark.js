@@ -367,6 +367,7 @@ const RacePark=(()=>{
  function init(){
   if(!atlas)atlas=allocate(9,lettering)
   if(!clay)clay=allocate(9,soil)
+  if(clay)images[clay].relief=[8,.88,.89,2]
   if(!detail)detail=allocate(8,seating)
   if(!ready){prepareTrack();preparePaddock();prepareTerrain();ready=true}
  }

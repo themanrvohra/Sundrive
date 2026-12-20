@@ -21,7 +21,7 @@ uniform vec3 wind;
 uniform int lightPass;
 uniform vec2 sunSlope;
 uniform vec3 shadowBox;
-out vec3 P,T,C;
+out vec3 P,T,C,modelPoint;
 flat out int mat,windowStamp;
 vec3 turn(vec3 p){return vec3(dot(heading.yx,p.xz),p.y,heading.y*p.z-heading.x*p.x);}
 // Original-mesh aircraft. Static vertex attributes retain their local
@@ -157,7 +157,7 @@ void rigRival(){
  P+=origin.xyz;
 }
 void main(){
- mat=int(code);C=color/255.;P=position;T=attr;windowStamp=int(attr.z);
+ mat=int(code);C=color/255.;modelPoint=position;P=position;T=attr;windowStamp=int(attr.z);
  if(mode==2){gl_Position=vec4(position.xy,1.,1.);return;}
  if(code<0.){gl_Position=vec4(0.,0.,-2.,1.);return;}
  if(mode==5||mode==6)rigAirframe(P,T);
@@ -241,14 +241,14 @@ uniform int seaPhase,mirrorOn,pavingID,flying;
 uniform vec2 bank;
 uniform ivec3 roadMaps;
 uniform ivec2 groundMaps,groundFamily;
-uniform int bladeMap;
+uniform int bladeMap,surfaceBase;
 uniform ivec4 materialLayers;
 uniform vec3 airports,runways[4];
 uniform ivec2 waters;
 uniform float surfaceY;
 uniform highp sampler2D drainage,asphaltMirror,wakeMap;
 uniform int lampsOn,glassPass,capturing,climate,glassShade,cabin;
-in vec3 P,T,C;
+in vec3 P,T,C,modelPoint;
 flat in int mat,windowStamp;
 out vec4 frag;
 uniform vec4 cycle;
@@ -694,6 +694,33 @@ vec3 room(vec3 c,vec3 d,int id){
  float grazing=sq(1.-h);
  // The outer pane stays in front of all furnishings and fabrics.
  float bars=sash?min(abs(xy.x-.5)-.023,abs(xy.y-.486)-.018):min(abs(xy.x-.5)-.009,abs(xy.y-.218)-.009);
+ // Recess the glass behind the frame. Relative to the front opening,
+ // the far reveal widens with the viewing angle and catches the sky.
+ float rimLight=1.;
+#ifndef QUICK
+ if(surfaceBase>0&&capturing==0&&dist<103.){
+  float frame=1.-smoothstep(35.,103.,dist);
+  vec2 tilt=vec2(dot(d.xz,tangent),-d.y)/max(.32,h);
+  vec2 inner=xy+tilt*(sash?.083:office?.029:.054);
+  vec2 reveal=min(inner,1.-inner);
+  float borderGap=min(reveal.x,reveal.y);
+  float edge=min(min(xy.x,1.-xy.x),min(xy.y,1.-xy.y));
+  float bevel=clamp(dist*.00042,.003,.031);
+  float lip=1.-smoothstep(.009,.009+bevel,edge);
+  float surround=1.-smoothstep(-bevel,.013+bevel,borderGap);
+  float down=step(reveal.y,reveal.x)*step(.5,inner.y);
+  float side=step(reveal.x,reveal.y);
+  float shine=(.31+.32*side+.65*down)*(.44+.56*smoothstep(-bevel,.04,edge));
+  vec3 liner=mix(c,vec3(c.r*1.26,c.g*1.12,c.b*.96),.66);
+  liner=liner*shine+vec3(.12,.11,.09)*lip*down*(climate>=5?.15:1.);
+  if(bars<0.||edge<.01||borderGap<.012){
+   float barLip=1.-smoothstep(.0,.007+bevel,abs(bars));
+   vec3 frameColor=c*(.49+.39*barLip+.22*lip);
+   return mix(c*(bars<0.?.68:1.),mix(frameColor,liner,max(lip,surround)),frame);
+  }
+  rimLight-=frame*(.32*(1.-smoothstep(.012,.082,borderGap))+.17*(1.-smoothstep(.0,.048,bars)));
+ }
+#endif
  if(bars<0.)return c*.68;
  // Neighbouring bays share a household or office. Room contents, fabrics
  // and lights still vary from one opening to the next.
@@ -797,7 +824,7 @@ vec3 room(vec3 c,vec3 d,int id){
  }
 #endif
  float transmit=(.28+.105*opening+.14*lit*dusk)*(1.-.91*grazing)*(1.-.5*sat(dist*.006));
- return mix(pane,interior,transmit);
+ return mix(pane,interior,transmit)*rimLight;
 }
 vec3 cityLight(vec3 c){
  float z=P.z;
@@ -899,6 +926,154 @@ vec3 coatNormal(vec3 n,vec3 local,vec3 axis,float dist){
 }
 // The vertex wind range also identifies thin, two-sided foliage.
 uniform vec3 wind;
+// Lock the microfinish to original vertices before steering, suspension or
+// flight animation. Derivatives filter out the grain before it can sparkle.
+#ifndef QUICK
+vec3 enamelGrain(vec3 n,float strength){
+ vec2 uv=vec2(modelPoint.x+.617*modelPoint.z,modelPoint.y+.847*modelPoint.z);
+ vec2 dx=dFdx(uv),dy=dFdy(uv);
+ float close=1.-smoothstep(.004,.022,max(length(dx),length(dy)));
+ vec3 grain=textureGrad(maps,vec3(uv*1.48,float(surfaceBase+14)),dx*1.48,dy*1.48).rgb-.502;
+ return normalize(n+grain*strength*close);
+}
+#endif
+// Surface detail uses the mesh UV frame, including mirrored panels, rotated
+// instances and banked roads. Work in metres only when the mesh has no UVs.
+#ifndef QUICK
+vec3 surfaceLight(inout vec2 uv,int id,vec3 d,float sunlit,out vec3 sheen){
+ sheen=vec3(0.);
+ float dist=distance(P,eye),reach=low==1?29.:low>=2?106.:67.;
+ vec3 px=dFdx(P),py=dFdy(P);
+ vec2 ux=dFdx(uv),uy=dFdy(uv);
+ if(surfaceBase==0||dist>=reach||id==roadMaps.x||id==pavingID||(mat&1024)!=0)return vec3(1.);
+ bool plain=id==0;
+ bool window=(mat&524288)!=0;
+ if(plain&&((mode!=0&&mode!=3)||(mat&(512|65536|524288))!=0))return vec3(1.);
+ vec4 tag=texelFetch(maps,ivec3(id,0,0),0);
+ if(plain)tag=vec4(5./255.,.46,.81,.03137);
+ if(window&&T.y>=256.)tag=vec4(6./255.,.87,.8,24./255.);
+ if(tag.r==0.)return vec3(1.);
+ int kind=int(tag.r*255.+.5)-1;
+ float amp=tag.g*(1.-smoothstep(.34*reach,reach,dist));
+ float repeats=floor(tag.a*255.+.5)*.125;
+ vec3 n=cross(px,py);
+ float area=dot(n,n);
+ if(area<1.e-22)return vec3(1.);
+ n*=inversesqrt(area);
+ if(dot(n,d)>0.)n=-n;
+ vec2 st=uv*repeats;
+ ux*=repeats;uy*=repeats;
+ if(plain){
+  vec3 a=abs(n);
+  vec3 u=a.x>max(a.y,a.z)?vec3(0,0,1):vec3(1,0,0);
+  vec3 v=a.y>max(a.x,a.z)?vec3(0,0,-1):vec3(0,-1,0);
+  st=vec2(dot(P,u),dot(P,v))*.52;
+  ux=vec2(dot(px,u),dot(px,v))*.52;
+  uy=vec2(dot(py,u),dot(py,v))*.52;
+ }
+ // Mask glazing and leave lettering, alpha cutouts and moving displays
+ // untouched. The actual inset and mullions are shaded in room().
+ if(window){
+  bool sash=T.y>=256.;
+  vec2 opening=abs(fract(T.xy*(sash?3.:6.))-.5);
+  vec2 limit=sash?vec2(.285,.365):vec2((id==9||id==12)?.395:.457,.4);
+  if(all(lessThan(opening,limit)))return vec3(1.);
+ }
+ float footprint=max(length(ux),length(uy));
+ amp*=1.-smoothstep(.038,.15,footprint);
+ if(amp<.01)return vec3(1.);
+ float det=ux.x*uy.y-ux.y*uy.x;
+ if(abs(det)<1.e-14)return vec3(1.);
+ vec3 u=normalize((px*uy.y-py*ux.y)*sign(det));
+ vec3 v=normalize((py*ux.x-px*uy.x)*sign(det));
+ float layer=float(surfaceBase+kind);
+ vec3 info=textureGrad(maps,vec3(st,layer),ux,uy).rgb;
+ float facing=sat(-dot(n,d)),nl=dot(n,sun);
+ float detail=low==1?0.:1.-smoothstep(9.,low>=2?43.:27.,dist);
+ // A bounded two-step height intersection. Use pre-offset gradients to
+ // prevent shimmer between mip levels or at grazing angles.
+ if(detail>0.&&!window&&!plain&&kind<=11&&kind!=4){
+  float heightScale=kind==0?.039:kind==1||kind==2||kind==11?.026:kind==3||kind==10?.017:.009;
+  vec2 ray=vec2(dot(u,d),dot(v,d))*(amp*detail*heightScale/max(.42,facing));
+  vec2 shift=(.5-info.b)*ray;
+  info=textureGrad(maps,vec3(st+shift,layer),ux,uy).rgb;
+  if(low>=2){
+   shift=mix(shift,(.5-info.b)*ray,.55);
+   info=textureGrad(maps,vec3(st+shift,layer),ux,uy).rgb;
+  }
+  st+=shift;
+  uv+=shift/repeats;
+ }
+ vec2 slope=(info.rg-.502)*1.88;
+ float elevation=info.b-.502;
+ float cavity=max(-elevation,0.);
+ float rough=tag.b;
+ // Layered cladding, cast metal ribs, recessed panels and stamped grates
+ // have extra relief at the edges painted into their colour textures.
+ if((kind==12||kind==14)&&detail>0.&&!window){
+  vec2 stepUV=vec2(max(.0026,footprint*.62),0.);
+  vec2 dx=ux/repeats,dy=uy/repeats;
+  float center=textureGrad(maps,vec3(uv,float(id)),dx,dy).g;
+  vec2 edge=center-vec2(textureGrad(maps,vec3(uv+stepUV,float(id)),dx,dy).g,
+                        textureGrad(maps,vec3(uv+stepUV.yx,float(id)),dx,dy).g);
+  slope=slope*.54+clamp(edge*1.6,-.49,.49)*detail;
+ }
+ // Two scales on solid-colour planes prevent obvious repetition on
+ // large structures. Darken worn concrete along the base of walls.
+ float mottling=0.;
+ if((kind==0||kind==1||kind==2||kind==10||kind==11)&&detail>0.){
+  // A fine second pass keeps pores and bark ridges readable at arm's length.
+  vec3 pores=textureGrad(maps,vec3(st*4.37,layer),ux*4.37,uy*4.37).rgb-.502;
+  slope+=.87*detail*pores.xy;
+  mottling+=.32*detail*pores.z;
+ }
+ if((plain||kind==4)&&low!=1){
+  vec3 broad=textureGrad(maps,vec3(st*.193+vec2(.13,.41),layer),ux*.193,uy*.193).rgb;
+  mottling=(broad.b-.5)*.19;
+  // A fine aggregate above the pigment avoids large cloudy patches.
+  if(detail>0.){
+   vec3 grit=textureGrad(maps,vec3(st*3.8,float(surfaceBase+9)),ux*3.8,uy*3.8).rgb-.502;
+   mottling+=detail*.36*grit.z;
+   slope+=detail*.92*grit.xy;
+  }
+  slope+=.24*(broad.rg-.502);
+  if(!window&&abs(n.y)<.38)mottling-=.28*(1.-smoothstep(.04,.82,abs(P.y)+.25*broad.b));
+ }
+ vec3 bump=normalize(n+amp*(u*slope.x+v*slope.y));
+ float visibility=climate>=5?.09:climate>=2?.27:sunlit;
+ float change=dot(bump,sun)-nl;
+ float directional=change*smoothstep(-.33,.38,nl)*visibility;
+ float sky=(bump.y-n.y)*.58;
+ float shade=1.+sky+.8*directional+amp*(mottling+.31*elevation-.72*cavity);
+ // Compressed grooves collect more rain and dirt than exposed faces.
+ if(kind==10||kind==0||kind==3)shade-=.19*amp*(1.-smoothstep(-.35,-.07,elevation));
+ if(low>=2&&detail>0.&&nl>.04&&rough>.57){
+  vec2 rayStep=vec2(dot(sun,u),dot(sun,v))*.014;
+  float ridge=textureGrad(maps,vec3(st+rayStep,layer),ux,uy).b;
+  shade-=amp*visibility*detail*.42*max(0.,ridge-info.b-.13*nl);
+ }
+ if(window&&detail>0.&&(kind==5||kind==10)){
+  // Mortar lines follow the actual staggered courses in each facade.
+  vec2 courses=T.y>=256.?vec2(16.,64.):kind==5?vec2(54.,120.):vec2(12.,30.);
+  vec2 brick=T.xy*courses;
+  vec2 footprint=max(abs(dFdx(brick))+abs(dFdy(brick)),vec2(.001));
+  brick.x+=mod(floor(brick.y),2.)*.5;
+  vec2 joint=abs(fract(brick+.5)-.5);
+  vec2 line=1.-smoothstep(vec2(.014,.033),vec2(.032,.077)+footprint,joint);
+  float mortar=max(line.x,line.y)*(1.-smoothstep(.12,.47,max(footprint.x,footprint.y)));
+  shade*=1.-.34*detail*mortar;
+ }
+ float film=wet==1&&mode!=1?moisture.x*(.43+.57*max(n.y,0.)):0.;
+ rough=clamp(rough+.15*elevation-.32*film,.14,.98);
+ float gloss=1.-rough;
+ vec3 r=reflect(d,bump);
+ float shine=pow(sat(dot(r,sun)),12.+sq(gloss)*146.)*sat(dot(bump,sun))*visibility;
+ float rim=sq(1.-facing);
+ sheen=amp*(vec3(1.,.90,.74)*shine*(.069+.53*sq(gloss))+
+       vec3(.69,.82,1.)*(.036+.117*film)*gloss*(.38+rim)*sat(.53+.47*r.y));
+ return clamp(vec3(shade)*(1.-film*amp*(.1+cavity*.35)),.48,1.5);
+}
+#endif
 vec3 renderSurface(float sunlit){
  if(mode==2){
   vec2 uv=(gl_FragCoord.xy-vec2(0.,float(max(0,capturing-1))*lens.y)-.5*lens.xy)/lens.z;
@@ -925,7 +1100,23 @@ vec3 renderSurface(float sunlit){
    if(enamelBase.w>.5)lacquer*=texture(livery,C.xy*255.).rgb;
    if(enamelBase.w<0.)lacquer=mix(vec3(.062,.14,.21),lacquer,.18);
   }
-  vec3 n=normalize(T+vec3(0.,1.e-6,0.)),r=reflect(d,n);
+  vec3 n=normalize(T+vec3(0.,1.e-6,0.));
+#ifndef QUICK
+  if((mode==5||mode==6)&&surfaceBase>0&&low!=1&&distance(P,eye)<73.&&enamelBase.w>=0.){
+   // Faint lap joints on the painted skin. Material and livery boundaries
+   // remain intact, including windows, markings and the cockpit.
+   vec3 face=abs(cross(dFdx(modelPoint),dFdy(modelPoint)));
+   vec2 skin=face.y>max(face.x,face.z)?modelPoint.xz:face.x>face.z?modelPoint.zy:modelPoint.xy;
+   vec2 panel=skin*vec2(.54,.79);
+   vec2 fw=max(fwidth(panel),vec2(.0002));
+   vec2 line=abs(fract(panel+.5)-.5);
+   vec2 seam=(1.-smoothstep(vec2(.0012),.004+fw,line))*min(vec2(1.),.008/fw);
+   float join=max(seam.x,seam.y)*(1.-smoothstep(14.,58.,distance(P,eye)));
+   lacquer*=1.-.167*join;
+   n=enamelGrain(n,.031);
+  }
+#endif
+  vec3 r=reflect(d,n);
   float grazing=pow(1.-clamp(abs(dot(n,d)),0.,1.),2.35);
   float day=climate>=6?.245:climate==5?.62:climate>=2?.76:1.;
   float metal=smoothstep(.23,.44,lacquer.r)*(1.-smoothstep(.58,.83,lacquer.r));
@@ -948,6 +1139,11 @@ vec3 renderSurface(float sunlit){
    vec3 signY=lightPass==2?vec3(1.,-1.,1.):vec3(1.);
    return studioPaint(P*signY,n,d*signY,(mat&65536)!=0?C:paint,mat,bodyFinish);
   }
+#ifndef QUICK
+  if(surfaceBase>0&&(mode==1||mode==7)&&low!=1&&(mat&8192)==0&&distance(P,eye)<15.){
+   n=enamelGrain(n,(mat&65536)!=0?.049:.023);
+  }
+#endif
   if(mode==1&&(mat&4194304)==0){
    vec2 right=vec2(heading.y,-heading.x);
    vec3 local=vec3(dot(P.xz-car.xz,right),P.y-bodyFrame.y,dot(P.xz-car.xz,heading));
@@ -977,7 +1173,11 @@ vec3 renderSurface(float sunlit){
   if((mat&131072)!=0)return .09+.94*refl+spec;
   float highlight=smoothstep(.32,.88,dot(refl,vec3(.28,.59,.13)));
   vec2 bodyUV=vec2(dot(P.xz-car.xz,heading.yx*vec2(1.,-1.)),dot(P.xz-car.xz,heading));
-  float flake=textureLod(maps,vec3(bodyUV*.49,2.),1.).g-.27;
+  float flake=0.;
+  if(surfaceBase>0&&(mode==1||mode==7)){
+   vec2 point=modelPoint.xz+modelPoint.y*vec2(.72,.935);
+   flake=(texture(maps,vec3(point*1.29,float(surfaceBase+14))).r-.502)*.61;
+  }else if(surfaceBase==0)flake=textureLod(maps,vec3(bodyUV*.49,2.),1.).g-.27;
   float film=wet==1&&mode==1?moisture.x*smoothstep(-.12,.58,n.y):0.;
   // GGX clear coat over a pigmented base, softened at grazing angles.
   vec3 v=-d,hv=normalize(v+sun);
@@ -1037,20 +1237,48 @@ vec3 renderSurface(float sunlit){
  vec3 c=C;int id=mat&255;
  vec2 uv=T.xy;
  if((mat&2097152)!=0)return textureLod(maps,vec3(uv,float(id)),0.).rgb;
+#ifndef QUICK
+ vec3 finishLight;
+ vec3 reliefGain=surfaceLight(uv,id,d,sunlit,finishLight);
+#endif
  if(id!=0){vec4 texel=texture(maps,vec3(uv,float(id)),-.38*(1.-smoothstep(14.,48.,distance(P,eye))));if((mat&1024)!=0&&texel.a<.263)discard;c*=texel.rgb;}
+#ifndef QUICK
+ c=c*reliefGain+finishLight;
+#endif
  if(waters.x>0&&id==waters.y){
+  vec2 bend=vec2(0.);
+  if(low!=1&&materialLayers.w>0){
+   bend=texture(maps,vec3(uv*vec2(1.8,.53)-vec2(.03,.59)*time,float(materialLayers.w))).rg-.502;
+   uv.x+=.073*bend.r+.017*bend.g;
+  }
   vec3 f=texture(maps,vec3(uv-vec2(0.,time*1.21),float(id))).rgb;
   vec3 g=texture(maps,vec3(uv*vec2(1.85,1.325)+vec2(.19,-time*1.86),float(id))).rgb;
-  return C*(f*.588+g*.46)*(climate>=6?.18:wet==1?.61:1.);
+  float crest=smoothstep(.59,.89,g.g+.56*bend.y);
+  vec3 plunging=C*(f*.51+g*.432)*mix(vec3(.76,.93,1.02),vec3(1.18,1.09,1.08),crest);
+  return (plunging+vec3(.19,.22,.23)*crest)*(climate>=6?.18:wet==1?.61:1.);
  }
  if(waters.x>0&&id==waters.x){
   vec2 a=texture(maps,vec3(P.xz*vec2(.16,.52)+time*vec2(.078,-.057),1.)).rg-vec2(.456);
+  if(materialLayers.w>0&&low!=1){
+   vec3 flicker=texture(maps,vec3(P.xz*.138+vec2(-.093,.036)*time,float(materialLayers.w))).rgb-.502;
+   a+=flicker.rg*.76;
+   c*=1.+.28*flicker.b;
+  }
   vec3 r=reflect(d,normalize(vec3(a.x*.164,1.,a.y*.155)));
   vec3 reflected=capturing==0?sceneReflection(P,r):ambientSky(r);
-  return mix(c*(climate>=6?.18:1.),reflected,.24+.61*pow(sat(1.+d.y),2.));
+  vec3 lake=mix(c*(climate>=6?.18:1.),reflected,.24+.61*pow(sat(1.+d.y),2.));
+  if(climate<2)lake+=vec3(.88,.74,.53)*pow(sat(dot(r,sun)),347.)*.68;
+  return lake;
  }
  if(id==poolMap){
   vec2 a=texture(maps,vec3(uv.yx*.44+time*vec2(.051,-.022),float(id))).rg-vec2(.14,.72);
+  if(materialLayers.w>0&&low!=1){
+   vec3 ripple=texture(maps,vec3(P.xz*.22+time*vec2(.08,.036),float(materialLayers.w))).rgb-.502;
+   vec3 returnFlow=texture(maps,vec3(P.zx*.15-time*vec2(.055,.035),float(materialLayers.w))).rgb-.502;
+   a+=.28*(ripple.xy+returnFlow.yx);
+   float caustic=1.-smoothstep(.018,.15,abs(ripple.z+returnFlow.z));
+   c*=1.+.26*caustic-.09;
+  }
   vec3 r=reflect(d,normalize(vec3(a.x*.43,1.,a.y*.38)));
   c=mix(c,ambientSky(r),.12+.58*pow(sat(1.+d.y),3.));
   c+=vec3(.89,.64,.35)*pow(sat(dot(r,sun)),176.);
@@ -1072,6 +1300,20 @@ vec3 renderSurface(float sunlit){
   if(climate==4)c*=vec3(.69,.78,.83);
  }
  if((mat&512)==0)c*=mix(vec3(.543,.639,.852),vec3(1.145,1.023,.881),lit);
+#ifndef QUICK
+ // Neighbouring alpha gives thin outer leaves a sunward rim and separates
+ // overlapping leaf clusters without offsetting the silhouette.
+ if(surfaceBase>0&&(mat&1024)!=0&&float(id)>=wind.x&&float(id)<=wind.y&&low!=1&&distance(P,eye)<39.){
+  vec2 span=vec2(.0041,.0032);
+  vec4 edge=texture(maps,vec3(uv+span,float(id)));
+  vec4 back=texture(maps,vec3(uv-span,float(id)));
+  float nearLeaf=1.-smoothstep(9.,39.,distance(P,eye));
+  float fold=clamp(edge.g-back.g,-.43,.43);
+  float rim=1.-min(edge.a,back.a);
+  c*=1.+nearLeaf*(.52*fold-.084+.18*rim);
+  if(climate<5)c+=nearLeaf*lit*(.031*rim+max(fold,0.)*(wet==1?.145:.048))*vec3(.91,1.,.66);
+ }
+#endif
  // Light through leaf blades warms the sunward edge of the canopy. The
  // forward-scattering lobe is evaluated only for masked leaves. Reuse the scene
  // shadow and sun direction so night, clouds and overlapping boughs dim it.
@@ -1214,6 +1456,21 @@ vec3 renderSurface(float sunlit){
    c*=1.-(1.-sampleMat.a)*.55*close+lit*dot(sun.xz,slope)*.91;
    vec2 a=P.xz*mat2(.873,.487,-.487,.873);
    float aged=texture(maps,vec3(a*.017,1.)).r-.47;
+   if(id==pavingID&&surfaceBase>0&&close>0.){
+    // The narrow concrete arrises and damp recess share one world grid,
+    // so adjoining footpath quads never break up a slab.
+    vec2 slab=abs(fract(P.xz/1.56+.5)-.5)*1.56;
+    float joint=min(slab.x,slab.y);
+    float aa=min(.038,.00085*dist);
+    float gap=1.-smoothstep(.005,.012+aa,joint);
+    float bevel=1.-smoothstep(.009,.027+aa,joint);
+    vec2 edge=slab.x<slab.y?vec2(1.,0.):vec2(0.,1.);
+    edge*=sign(fract(P.xz/1.56)-.5);
+    float power=close*(1.-smoothstep(7.,28.,dist));
+    c*=1.+power*(.16*(bevel-gap)*dot(edge,normalize(sun.xz+vec2(.001)))-.41*gap);
+    grain=normalize(grain+vec3(edge.x,0.,edge.y)*power*bevel*.37);
+    polish*=1.+.24*power*gap;
+   }
    c*=1.+aged*.41;
    if(id==roadMaps.x){
     // Align the rubber with the local roadway. Runway touchdown zones
@@ -1570,7 +1827,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.uniform1i(edgeLoc,13);bind(back);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)
  }
- const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps bladeMap groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose rivalRig castMap castBox castCount'.split(' ')
+ const samplers=[],u={},names='baySize axleLight groundSlope rigidShell bodyFinish duoPaint eye car localEye bodyFrame view lens heading mode paintLine flying bank wet cityGlow time brake low signals paint maps shadows coast alpine boxes env glassPass capturing climate glassShade cabin roomFirst poolMap dashSpeed lampsOn street ocean beams seaPhase mirrorOn surfaceY pavingID roadMaps groundMaps bladeMap surfaceBase groundFamily materialLayers airports runways waters drainage asphaltMirror wakeMap cycle solar moon wind moisture exposure indicators lightPass shadowBox sunSlope sunlightDepth closeBox outerBox shadowSize scuff contactAxis flightClip livery enamelBase airPose rivalRig castMap castBox castCount'.split(' ')
  for(const key of names)u[key]=key
  function textureUnit(index,target,loc){
   let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(target,t);samplers.push([loc,index])
@@ -1579,7 +1836,35 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  }
  let tex=gl.TEXTURE_2D_ARRAY;textureUnit(0,tex,u.maps)
  const side=compact?256:512
- gl.texStorage3D(tex,compact?9:10,gl.RGBA8,side,side,images.length)
+ // Layer zero is never a colour texture. A single row maps the final,
+ // dynamically allocated material IDs to profile, strength, roughness and UV
+ // repeat. All other texels in this layer are unused, even during capture.
+ const withSurfaces=typeof reliefAtlas!=='undefined'&&reliefAtlas&&
+  images.length+16<=gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)
+ const surfaceBase=withSurfaces?images.length:0
+ gl.texStorage3D(tex,compact?9:10,gl.RGBA8,side,side,images.length+(withSurfaces?16:0))
+ if(withSurfaces){
+  const lookup=new Uint8Array(256*4)
+  function assign(id,slot,strength,roughness,repeats=1){
+   if(id>0&&id<256)lookup.set([slot+1,round(255*strength),round(255*roughness),round(8*repeats)],id*4)
+  }
+  assign(rockTex,0,1,.79);assign(bark,1,.95,.86);assign(ringBark,2,.88,.81)
+  assign(shingles,3,.96,.68);assign(stucco,4,.68,.87)
+  for(let i=0;i<glass.length;i++){
+   const brick=i===3||i===4,masonry=i===2||i===7
+   assign(glass[i],brick?5:masonry?10:14,brick?.84:masonry?.66:.22,brick?.82:masonry?.75:.36,brick?5:2)
+  }
+  assign(lawn,6,.52,.85);assign(fieldTex,6,.73,.86);assign(beachSand,7,.59,.86)
+  assign(stone,10,.97,.78);assign(hedging,11,.92,.8)
+  assign(cedar,12,.83,.68);assign(siding,12,.56,.55);assign(walnut,12,.79,.47)
+  assign(dashWalnut,12,.49,.29);assign(hideGrain,13,.69,.66)
+  assign(weave,14,.48,.43);assign(freightFinish,14,.72,.52)
+  assign(rollup,14,.38,.48);assign(vent,14,.59,.49)
+  assign(ironCover,14,.74,.54);assign(drainageGrid,14,.58,.5)
+  assign(tiles,15,.91,.43);assign(frontage,4,.46,.76,5)
+  for(let i=1;i<images.length;i++)if(images[i].relief)assign(i,...images[i].relief)
+  gl.texSubImage3D(tex,0,0,0,0,256,1,1,gl.RGBA,gl.UNSIGNED_BYTE,lookup)
+ }
  const aux=document.createElement('canvas');aux.width=aux.height=side
  const b=aux.getContext('2d',{willReadFrequently:true})
  const staging=document.createElement('canvas')
@@ -1610,6 +1895,16 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   if(i%6===1)await stage('LOADING MATERIALS',89+floor(4*i/images.length))
   upload(i)
   if(i!==panelTex)images[i]=null
+ }
+ // Keep one independent mip chain per tile. Reuse the diffuse upload
+ // canvas. In compact mode this adds 5.33 MiB including all mip levels.
+ if(withSurfaces){
+  for(let i=0;i<16;i++){
+   if(i%4===0)await stage('LIGHTING SURFACES',93)
+   b.drawImage(reliefAtlas,i%4*320,(i>>2)*320,320,320,0,0,side,side)
+   gl.texSubImage3D(tex,0,0,0,surfaceBase+i,side,side,1,gl.RGBA,gl.UNSIGNED_BYTE,aux)
+  }
+  reliefAtlas=null
  }
  gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(tex)
  if(ext)gl.texParameterf(tex,ext.TEXTURE_MAX_ANISOTROPY_EXT,maxFiltering)
@@ -2069,6 +2364,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  gl.uniform3i(u.roadMaps,asphalt,tarRelief,slabRelief)
  gl.uniform2i(u.groundMaps,fieldTex,beachSand)
  gl.uniform1i(u.bladeMap,typeof turfAtlas==='undefined'?0:turfAtlas)
+ gl.uniform1i(u.surfaceBase,surfaceBase)
  gl.uniform2i(u.groundFamily,rockTex,striping)
  gl.uniform4i(u.materialLayers,...materialLayers.slice(0,4))
  if(typeof Transit!=='undefined')gl.uniform3f(u.airports,Transit.P,Transit.U,Transit.Z)

@@ -1329,6 +1329,23 @@ const rollup=texture(9,(b,n)=>{
  }
 })
 const cedar=texture(9,(b,n)=>{
+ // Split shakes with staggered joints and pockets along the lower lips.
+ if(finishTile(b,n,1)){
+  const R=randomStream(31)
+  for(let j=0;j<16;j++){
+   const y=j*32
+   for(let i=-1;i<9;i++){
+    const x=i*64-(j%2)*32
+    b.fillStyle='rgba(46,30,21,'+R()*.25+')';b.fillRect(x,y,64,32)
+    b.fillStyle='#241511a8';b.fillRect(x,y,2.3,32)
+    b.fillStyle='#ffedca67';b.fillRect(x+2,y,1,31)
+   }
+   const g=b.createLinearGradient(0,y,0,y+32)
+   g.addColorStop(0,'#110907c7');g.addColorStop(.19,'#21180e42');g.addColorStop(1,'#ffefd920')
+   b.fillStyle=g;b.fillRect(0,y,n,32)
+  }
+  return
+ }
  let R=randomStream(31)
  for(let j=0;j<27;j++){
   let y=19*j
@@ -1438,7 +1455,11 @@ const marketSigns=['CITRUS','ESPRESSO','GELATO'].map((name,i)=>texture(9,(b,n)=>
  b.fillStyle=bg;b.fillRect(0,0,n,n);b.strokeStyle='#fbd4a4';b.lineWidth=6;b.strokeRect(7,22,498,468)
  b.scale(1,3.1);b.fillStyle='#fff2cc';b.font='bold 104px Arial';b.textAlign='center';b.fillText(name,256,119,453)
 }))
+const stucco=typeof reliefAtlas!=='undefined'&&reliefAtlas?texture(8,(b,n)=>{
+ b.fillStyle='#ffffff';b.fillRect(0,0,n,n);finishTile(b,n,3,.57)
+}):0
 const walnut=texture(8,(b,n)=>{
+ if(finishTile(b,n,1))return
  let R=randomStream(298)
  for(let i=0;i<n;i++){
   b.fillStyle='hsl(25,46%,'+(34+13*R()+6*sin(i*.12))+'%)'
@@ -1449,6 +1470,7 @@ const walnut=texture(8,(b,n)=>{
   b.strokeStyle=i%2?'#42180238':'#ffda8b36';b.beginPath();b.moveTo(X,Y);b.quadraticCurveTo(X+28,Y+2,X+82,Y-2);b.stroke()
  }
 })
+for(const id of [walnut,cedar,stone,bark,ringBark])wrappedTops.add(id)
 const priceBoard=texture(8,b=>{
  b.fillStyle='#172528';b.fillRect(0,0,256,256);b.strokeStyle='#deb180';b.lineWidth=9;b.strokeRect(5,5,246,246)
  b.fillStyle='#fff4cd';b.font='italic bold 40px serif';b.textAlign='center';b.fillText('Specials',128,60)

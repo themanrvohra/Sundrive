@@ -1,5 +1,5 @@
 // A network-first shell. Never cache authentication redirects or outside pages.
-const cacheName='sundrive-podium-v33'
+const cacheName='sundrive-surface-v34'
 const root=new URL('./',self.location.href)
 const assets=['','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','favicon.ico','favicon.svg'].map(p=>new URL(p,root).href)
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
@@ -16,7 +16,7 @@ async function valid(r){
   return header[0]===83&&header[1]===70&&header[2]===88&&header[3]===49
  }
  if(new URL(r.url).pathname.endsWith('.sdc')){const bytes=new Uint8Array(await r.clone().arrayBuffer());return bytes.length>100000&&bytes[0]===31&&bytes[1]===139}
- if(r.url.endsWith('/coach/driver.js'))return (r.headers.get('Content-Type')||'').includes('javascript')
+ if(new URL(r.url).pathname.endsWith('/coach/driver.js'))return (r.headers.get('Content-Type')||'').includes('javascript')
  if(r.url.endsWith('.uv')){
   // Stream the texture pack into Cache Storage without allocating a second
   // full-size ArrayBuffer. The aircraft decoder checks the header and lengths.

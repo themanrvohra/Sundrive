@@ -1,8 +1,15 @@
-# SunDrive 33 • Racing journey
+# SunDrive 34 • Surface detail
 
 Fly between Pacifica and Aurelia, now **8.00 statute miles (12,874.752 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
-## What to try in V33
+## What to try in V34
+
+- **Drive past a café at an angle.** Look at the mortar between bricks, the inset apartment windows, the shop counters and the joints between sidewalk slabs. Switch on rain with **V** to see the finish change.
+- **Visit Heron Falls.** Compare wet rock, bark, hedges, grass and beach sand as you move from a close view to the chase camera. The lake, pools and falling water have separate ripple and highlight patterns.
+- **Switch to Driver view.** Compare leather, walnut and metal with the exterior paint. The Designer vehicles use their own materials, including a fine carbon weave on matching parts. The aircraft retain their original markings.
+- **Compare the [surface samples](docs/Landscape.md).** Balanced and higher settings add view-dependent depth. Performance uses a shorter detail range. Safe mode skips the extra material atlas.
+
+## Racing journey and flight controls
 
 - **Create a driver.** Open **P → Career → Edit avatar**. Pick a race number, name, helmet or hairstyle, suit and glasses. The profile saves with this career.
 - **Enter the championship.** Open **Career → Racing journey** on Pacifica. Set your qualifying time, line up against three rivals and earn licences through 11 events. The finale runs for two laps at Pacifica International Raceway. Earn 36 points, win the finale and top the table for the $35,000 title bonus.
@@ -37,7 +44,7 @@ Fly between Pacifica and Aurelia, now **8.00 statute miles (12,874.752 m)** betw
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V33** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V34** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 

@@ -177,6 +177,8 @@ const Peninsula=(()=>{
     b.fillStyle=['#d7c4a9','#cfbaa2','#a89c8a','#baa384'][j%4];b.fillRect(x,y,2.3,2)
    }
   })
+  images[gravel].relief=[9,.93,.9,1]
+  images[curbs].relief=[4,.63,.7,1]
   // One shared fabric and garage sheet. The top half is a 12 m bleacher
   // section; the bottom contains the workbenches and live timing consoles.
   crowd=texture(9,(b,n)=>{

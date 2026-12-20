@@ -2,22 +2,40 @@
 
 The terrain and neighborhood pack uses [Poly Haven assets](https://polyhaven.com/license) released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The credits below identify each artist. The machine-readable manifest in `tools/scans.json` lists the original asset pages, downloaded files, license and SHA-256 digests. Catalog preview renders and the original large meshes are excluded.
 
+## V34 surface comparison
+
+These are frames from a test scene using the in-game camera, shaders and texture generators. Both captures use the same panel positions and daylight. The upper row shows rock, masonry, tree bark, roofing and a hedge. The lower row shows cedar, a brick window surround, tile, a plain wall and walnut.
+
+### V34
+
+![Ten in-game material samples in V34](Sundrive-Surfaces-V34.webp)
+
+### V33
+
+![The same ten material samples in V33](Sundrive-Surfaces-V33.webp)
+
 ## Runtime data
 
-- `src/landscape.webp` is a 2048 by 2048 atlas. Its 16 tiles include asphalt and concrete albedo, surface normal and roughness channels, vegetation cutouts, bark, architectural surfaces, street furnishings and beach materials. The browser decodes it locally. The original paint functions remain available when WebP decoding fails.
+- `src/landscape.webp` is a 2048 by 3072 atlas. Its tiles include asphalt and concrete albedo, surface normal and roughness channels, vegetation cutouts, bark, architectural surfaces, street furnishings and beach materials. The browser decodes it locally. The original paint functions remain available when WebP decoding fails.
+- `src/relief.webp` contains sixteen 320 by 320 surface maps and four base colors. The red and green channels encode the surface slope in image coordinates. Blue stores relative elevation. The last row contains the roof, wood, leather and plaster colors for both rendering paths. The source scans are listed in `tools/scans.json`.
+- Each surface map has its own mip levels in the existing WebGL texture array. The renderer matches a profile to each texture as it loads, using a lookup row on layer zero. A smaller 256-pixel upload on touch and low-memory devices uses about 5.33 MiB for all sixteen maps, including mip levels. Desktop uses 512-pixel layers. Safe mode, unavailable WebP decoders and insufficient array depth have fallback paths.
+- Balanced and higher settings use the mesh UVs to offset nearby surface samples as the camera moves. Higher presets refine the intersection and check nearby ridges for shadows. Glass, markings, signs and cutout silhouettes stay in place. Window recesses follow the existing opening and interior coordinates.
 - `src/botany.bin` stores 28 mesh records in little-endian order. Each header contains four unsigned 16-bit values giving vertex count, triangle count, presence of UVs and crown count. Signed positions use 8192 units per metre. Optional UVs use unsigned normalized 16-bit pairs. Triangle indices are unsigned 16-bit triples. The optional crown records contain two signed XYZ positions for each foliage cluster and its associated branch.
 - The new assets share prototype buffers and reuse the existing visibility system. Tree crowns retain their branch origins between detail levels. Decorative street models and ground cover have shorter individual drawing ranges. The custom buildings use imported architectural parts, textures and furnishings. The assemblies and palm fronds remain procedural.
 
 ## Rebuilding the assets
 
-Ordinary builds already embed the two files above and need no asset downloads. To regenerate them from the source files, use Python 3 with NumPy, SciPy, Pillow with WebP support and fast-simplification. From the repository root run the following commands.
+Ordinary builds already embed the baked files and need no asset downloads. To regenerate them from the source files, use Python 3 with NumPy, SciPy, Pillow with WebP support and fast-simplification. From the repository root run the following commands.
 
 ```sh
 python tools/fetch_scans.py
 python tools/landscape.py
+python tools/relief.py
 python tools/botany.py
 bash build.sh
 ```
+
+Run `node tests/materials-browser.js` and repeat with `--compact` to compare each material with its normal and height response enabled and disabled. The test checks for visible changes and WebGL errors. Set `CHROMIUM` to a Chromium executable and optionally `SCENES` to an existing output folder.
 
 The fetch script verifies the cached files before reuse. Keep the source cache in `scans/` outside of the published game. To render representative views, run `node tests/scenarios.js previews`. Add `--fallback` to check the original texture painters.
 

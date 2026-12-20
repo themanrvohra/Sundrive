@@ -33,8 +33,14 @@ The in-game editions adapt the credited models with changes to scale, geometry, 
 | raptor | [Ford F150 Raptor](https://sketchfab.com/3d-models/ford-f150-raptor-5bde9684bf6d40e0902ee8e482ad1063) | [Outlaw Games™](https://sketchfab.com/Outlaw_Games) | [CC-BY-NC-4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | scania | [Scania Touring (2026)](https://sketchfab.com/3d-models/scania-touring-2026-24153002d63147b08241d5fa0812478d) | [geyges](https://sketchfab.com/geyges) | [SKETCHFAB Standard](https://sketchfab.com/licenses) |
 
+## Material detail
+
+The active vehicle shares one 128-pixel texture for paint grain, leather, rubber, brushed metal and carbon weave. The renderer uses the original part coordinates so the material follows wheel rotation and body deformation. The detail fades as it gets smaller than a screen pixel. Glass, displays, lights and decals keep their original maps. The map is released when the vehicle changes.
+
+Run `node tests/finish-browser.js` with `CHROMIUM` set to a local Chromium executable to load and draw each SDC model. The check catches shader errors, missing bodywork and duplicate grain maps.
+
 ## Build and test
 
-The runtime models ship with the project. To regenerate an SDC2 pack from its Sketchfab glTF ZIP, run `python3 tools/designer.py tesla /path/to/exports dist/coach` with the appropriate game key. The X7 retains its original SDC format. For renderer changes, bundle `tools/original-driver.js` with esbuild, Three.js and the global name OriginalDriver to `dist/coach/driver.js`. Then run `bash build.sh`. Serve the entire dist directory. See [the main guide](../README.md) for the disk build.
+The runtime models ship with the project. To regenerate an SDC2 pack from its Sketchfab glTF ZIP, run `python3 tools/designer.py tesla /path/to/exports dist/coach` with the appropriate game key. The X7 retains its original SDC format. To rebuild the renderer with Three.js 0.170.0, fflate 0.8.2 and esbuild 0.24.0, run `esbuild tools/original-driver.js --bundle --global-name=OriginalDriver --minify --outfile=dist/coach/driver.js`. Copy that file to `coach/driver.js` for the repository root. Then run `bash build.sh`. Serve the entire dist directory. See [the main guide](../README.md) for the disk build.
 
 Run `node tests/designer-impact.js` for a head-on collision, side impact and repair on each of the 16 models. Check driving and damage with the handling, dynamics, crumple and impact-work tests in the tests folder. Run `node tests/traffic.js` to test the 36 traffic models, `node tests/motors.js --designer --recorded` for road audio, and `node tests/flight-sound.js --recorded` for the aircraft.
