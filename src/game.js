@@ -26,6 +26,9 @@ function parkVehicle(){
  editionCabin=false
  Lands.invalidate()
  E.rewind(garageBase);dynamicStart=garageBase
+ // A skipped garage build still supplies a valid empty range to the
+ // software renderer, even for a car that was never loaded this session.
+ carRanges[vehicle]=[garageBase,garageBase]
 }
 function loadVehicle(i,cabin=false){
  restorePanels()
@@ -86,7 +89,6 @@ try{
 }catch{}
 let gpuContext=null
 function releaseGPU(){
- AirModels.release()
  hardware=null;$('gpu').hidden=true
  try{gpuContext?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
  gpuContext=null
@@ -1915,7 +1917,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.2':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }

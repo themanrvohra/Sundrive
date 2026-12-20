@@ -13,11 +13,6 @@ const Aviation=(()=>{
  ['Delta A350-900','Airbus',236000,443,64.75,66.8,768000,254,.018,93000,3.2,12000000],
  ['Airbus A380-800','Double deck',522000,845,79.75,72.72,1260000,250,.019,186000,7.4,20100000]
  ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<2,level:[18,20,21,24,25,28,30][id]}))
- // Game tuning in degrees per second. Separate response rates give
- // light trainers, fighters and long-span transports different inertia.
- const controls=[
-  [52,23,13],[32,14,9],[38,16,10],[134,48,24],[28,13,8],[21,10,7],[17,8,6]
- ]
  const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
   return (from?'27':'09')+['C',from?'L':'R',from?'R':'L','S'][id]
@@ -121,12 +116,9 @@ const Aviation=(()=>{
   const speed=hypot(vx,vz,vy),fwd=vx*sy+vz*cy,side=vx*cy-vz*sy
   const along=s.vx*sy+s.vz*cy,slip=s.vx*cy-s.vz*sy
   const air=max(0,fwd*ct+vy*st),q=.5*rho*speed*speed
-  // Resolve the airstream against the banked wing. Right wing down
-  // rotates body up toward the right and body right toward the ground.
-  const down=fwd*st-vy*ct
-  const alpha=atan2(down*cr-side*sr,max(4,air))
-  const beta=atan2(side*cr+down*sr,max(8,air))
-  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225);s.slipAngle=beta/rad
+  const alpha=atan2((fwd*st-vy*ct)*cr+side*sr,max(4,air))
+  const beta=atan2(side*cr+(vy*ct-fwd*st)*sr,max(8,air))
+  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225)
   const stallAngle=(15.6-1.1*s.flapTravel)*rad
   const cl0=.24+.19*s.flapTravel,slope=5.25
   const stallSpeed=sqrt(2*mass*g/(rho*m.area*(cl0+slope*stallAngle)))
@@ -145,7 +137,7 @@ const Aviation=(()=>{
   s.rangeToAim=aim
   const auto=s.ap&&s.battery
   let pitch=c.pitch||0,roll=c.roll||0,rudder=c.rudder||0
-  let targetPitch,bank
+  let gamma=atan2(s.vy,max(5,along)),targetPitch,bank
   let height=s.targetAlt,target=s.targetSpeed
   let descending=aim<height*20+3500&&s.nav
   // Intercept the glide from below. Do not enter final on liftoff.
@@ -199,20 +191,12 @@ const Aviation=(()=>{
   s.spool+=((s.engine?max(.045,s.reverse?.65:s.throttle):0)-s.spool)*(1-exp(-dt/(prop?.56:1.65)))
   s.fuel=max(0,s.fuel-dt*m.burn*(s.engine?.09+.91*s.spool:0))
   const thrust=m.thrust*s.spool*(rho/1.225)**.76*max(.26,1-(prop?.60:.21)*speed/m.cruise)*(s.reverse&&s.ground?-.52:1)
-  // Airflow detaches progressively beyond the critical angle. Lowering
-  // the nose restores attached flow with a short lag, even at low speed.
-  const excess=abs(alpha)-stallAngle
-  const detached=s.ground?0:clip(excess/.19,0,1)
-  const previous=s.separation||0
-  const stall=s.separation=previous+(detached-previous)*(1-exp(-dt/(detached>previous?.1:.29)))
-  s.stall=!s.ground&&(excess>0||stall>.17)
-  s.slow=!s.ground&&!s.stall&&speed<stallSpeed*.96
+  let stall=clip((abs(alpha)-stallAngle)/.2,0,1)
+  s.stall=!s.ground&&(abs(alpha)>stallAngle||speed<stallSpeed*.93)
   s.overspeed=s.ias>m.cruise*1.11||s.gearDown>.1&&s.id>0&&s.ias>m.cruise*.79
   let cl=clip(cl0+alpha*slope,-1.3,2.02)*(1-.69*stall)*(s.spoilers?.37:1)
-  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.43*exp(-max(0,s.agl??h)/(m.span*.22)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
-  const inertia=clip(1.22-m.length*.009,.53,1.2)
-  const authority=clip((speed/stallSpeed)**2,.08,1.15)*(1-.48*stall)
-  const [rollLimit,pitchLimit,yawLimit]=controls[s.id]
+  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.39*exp(-h/(m.span*.20)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
+  const inertia=clip(1.22-m.length*.009,.53,1.2),authority=clip(speed/stallSpeed,.12,1.18)
   const assist=s.mode===0?1:s.mode===1?.38:0
   if(!auto){
    const trim=(mass*g/(max(1,q)*m.area*max(.7,cr))-cl0)/slope
@@ -220,54 +204,31 @@ const Aviation=(()=>{
    bank=roll*.71
   }
   const flightRate=auto||s.mode===0?clip((targetPitch-s.pitch)*2.5,-.62,.62):pitch*.58-(alpha-.04)*.58-.08*s.pitch
-  const groundPitch=fwd>s.vr*.93&&!s.airborne?(auto?.156:Math.max(0,pitch)*.195):0
-  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-Math.sign(alpha)*stall*.43
-  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?wrap(bank-s.roll)*2.5:roll*rollLimit*rad-s.roll*assist
+  const groundPitch=along>s.vr*.93&&!(s.ground&&s.airborne)?(auto?.156:Math.max(0,pitch)*.195):0
+  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-stall*.35
+  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?(bank-s.roll)*2.5:roll*1.52-s.roll*assist
   const yawRate=s.ground?rudder*min(.6,abs(along)*.065)/(1+.013*abs(along)):
-    lift*sr/(mass*max(12,speed))+rudder*yawLimit*rad*authority+beta*(auto?.32:1.3)
-  const turnLimit=rollLimit*rad,rotationLimit=pitchLimit*rad
-  s.q+=(clip(pitchRate*authority,-rotationLimit,rotationLimit)-s.q)*(1-exp(-dt*5.2*inertia))
-  s.p+=(clip(rollRate*authority,-turnLimit,turnLimit)-s.p)*(1-exp(-dt*5.1*inertia))
+    g*sr/max(9,speed*max(.3,cr))+rudder*.21+beta*(auto?.32:1.3)
+  s.q+=(pitchRate*authority-s.q)*dt*5.2*inertia
+  s.p+=(rollRate*authority-s.p)*dt*5.1*inertia
   s.r+=(yawRate-s.r)*dt*(s.ground?9:3.4)
   s.pitch=clip(s.pitch+s.q*dt,-1.46,1.46);s.roll=wrap(s.roll+s.p*dt);s.yaw=wrap(s.yaw+s.r*dt)
-  // Wind axes in the horizontal heading frame (forward, right, up).
-  // Lift is perpendicular to both airflow and wing span. Drag opposes
-  // the air-relative velocity, including vertical gusts and sideslip.
-  const inv=1/max(.01,speed),fx=fwd*inv,fy=vy*inv,fz=side*inv
-  const lx=-fz*ct*sr-fy*cr,lz=(fx*ct+fy*st)*sr,ly=fx*cr-fz*st*sr
-  const liftScale=lift/max(.01,hypot(lx,ly,lz))
-  const sideForce=-q*m.area*.68*beta
-  const acc=(thrust*ct-drag*fx+liftScale*lx+sideForce*(lz*fy-ly*fz))/mass
-  const lateral=(-drag*fz+liftScale*lz+sideForce*(ly*fx-lx*fy))/mass
-  const normal=(thrust*st-drag*fy+liftScale*ly+sideForce*(lx*fz-lz*fx))/mass
-  // Wheel braking builds as weight returns to the tires. Spoilers dump
-  // lift after touchdown, reverse thrust stays independent of grip.
-  const wet=clip((weather-.18)/.82,0,1),weight=clip(1-normal/g,0,1.5)
-  const rolling=(s.brake?.47-.13*wet:.018)*weight*g
-  const v=s.ground?max(0,along+(acc-rolling)*dt):along+acc*dt
-  const u=s.ground?slip*exp(-dt*(6-1.45*wet)):slip+lateral*dt
-  s.loadFactor=s.ground?1:(normal*ct*cr-acc*st*cr+lateral*sr)/g
+  const acc=(thrust*ct-drag*cos(gamma)-lift*sin(gamma)*cr)/mass
+  const axial=s.ground?acc-(s.brake?(weather?.34:.47):.018)*g:acc
+  const lateral=lift*sr/mass-q*m.area*.68*beta/mass
+  const v=s.ground?max(0,along+axial*dt):along+axial*dt,u=s.ground?slip*exp(-dt*6):slip+lateral*dt
   s.vx=v*sy+u*cy;s.vz=v*cy-u*sy
-  if(s.ground&&(fwd<stallSpeed*.85||normal<g||s.brake))s.vy=0
+  const normal=(thrust*st+lift*cr*cos(gamma)-drag*sin(gamma))/mass
+  if(s.ground&&(along<stallSpeed*.85||normal<g||s.brake))s.vy=0
   else s.vy+=dt*(normal-g)
   s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.distance+=dt*hypot(s.vx,s.vz)
-  // Damped shock strut travel drives the wheels and cockpit together.
-  const sag=s.ground?.12*weight:0
-  s.strutRate=(s.strutRate||0)+dt*(145*(sag-s.gearLoad)-18*(s.strutRate||0))
-  s.gearLoad=clip(s.gearLoad+dt*s.strutRate,0,1)
+  s.gearLoad*=exp(-dt*6)
   if(s.y<=H){
    if(!s.ground){
     const k=runway(s.x,s.z)
-    const sink=abs(s.vy)
-    s.impact=max(s.impact,sink);s.landed=k;s.strutRate=min(21,sink*4.1)
-    s.damage=max(s.damage,clip((sink-2)*.14+abs(s.roll)*.82,0,1))
+    s.impact=abs(s.vy);s.landed=k;s.gearLoad=min(1,s.impact/4)
+    s.damage=clip((s.impact-2)*.14+abs(s.roll)*.82,0,1)
     if(!s.gear||s.gearDown<.975||k<0||abs(s.roll)>.32||s.impact>7.2||abs(slip)>10){s.failed='Hard landing or outside a runway';return}
-   }
-   // A firm arrival can rebound. Do not latch rollout or autobrakes
-   // until the aircraft settles, and retain the worst impact for grading.
-   if(!s.ground&&s.vy< -3.6&&!s.spoilers&&v>stallSpeed*.9){
-    s.vy=min(1.65,(-s.vy-3.6)*.55);s.y=H+.001;s.phase='Bounce'
-    s.bounces=(s.bounces||0)+1;s.alt=.001;return
    }
    s.ground=true;s.y=H;s.vy=0
    if(s.taxi){
@@ -280,7 +241,7 @@ const Aviation=(()=>{
    s.ground=false;if(s.y>H+1)s.airborne=true
   }
   s.alt=max(0,s.y-H);s.maxAlt=max(s.alt,s.maxAlt)
-  s.comfort=max(1,s.comfort-dt*(max(0,abs(s.loadFactor-1)-.52)*.12+(s.stall?.2:0)))
+  s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
   s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
  return {routes,fixes,fixNames,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}

@@ -29,9 +29,13 @@ async function run(){
    assert(pixels>5000,'Aircraft '+i+' missing')
    assert.equal(triangles,[311433,8946,22732,41808,2942,20547,6778][i])
    assert.equal(dimensions.length,[10,3,7,1,1,2,2][i])
-   const size=dimensions.reduce((n,pair)=>n+Number(pair.split('x')[0])**2,0)
-   if(compact)assert(size<=6.25*1024*1024,'Phone texture limit for '+i)
-   else if(i===3||i===5)assert(dimensions.includes('4096x4096'))
+   // Touch devices must receive the same original livery resolutions.
+   const sides=[
+    [1024,1024,1024,1024,2048,2048,512,2048,2048,2048],
+    [2048,2048,2048],[512,1024,256,512,1024,1024,1024],[4096],
+    [1024],[4096,2048],[1024,1024]
+   ]
+   assert.deepEqual(dimensions,sides[i].map(n=>n+'x'+n))
    console.log(i,triangles,'triangles',dimensions.join(' '),pixels,'visible pixels')
    if(process.env.SCENES)fs.writeFileSync(process.env.SCENES+'/plane'+i+'.png',Buffer.from(image.split(',')[1],'base64'))
   }

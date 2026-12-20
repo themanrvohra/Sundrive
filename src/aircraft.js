@@ -62,14 +62,11 @@ const AirModels=(()=>{
   return m
  }
  const submissions=[],coats=new Map(),inFlight=new Map(),retry=new Map()
- const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||globalThis.navigator?.deviceMemory<=4||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
- // UV2 paint sheets are square. Request a smaller decode of the largest
- // packs on phones. Preserve every sheet, mesh index and control surface.
- const phoneMaps=[[512,512,512,512,1024,1024,512,1024,1024,1024],[1024,1024,1024],[],[2048],[],[2048,1024],[]]
- // Upper estimates in MiB for compact mip chains plus geometry. Reserve
- // room for the player before loading additional aircraft at the gates.
- const residentMiB=[42,17,26,24,6,28,11]
- let decoding=Promise.resolve()
+ const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
+ // Estimated resident MiB per UV2 pack, including full mip chains and buffers.
+ // This ceiling only defers traffic. The selected aircraft always gets its
+ // original mesh and every paint sheet at source resolution.
+ const residentMiB=[139,65,26,88,6,108,11]
  let frameNumber=0,decodedBytes=0,selected=null
  function evict(id,coat){
   coat.dispose?.()
@@ -80,7 +77,7 @@ const AirModels=(()=>{
  function prioritize(id){
   if(!compact||selected===id)return
   selected=id
-  for(const old of fine.keys())if(old!==id)fine.delete(old)
+  if(id===null)return
   for(const [other,task] of inFlight)if(other!==id){
    task.controller?.abort()
    inFlight.delete(other)
@@ -151,44 +148,28 @@ const AirModels=(()=>{
   return joined.buffer
  }
  async function getCoat(id,signal){
-  if(signal?.aborted)throw Error('Aircraft changed')
   const data=await coatData(id,signal)
   const {end,nv,nf,batches,sizes,length,total}=coatHeader(data,id)
   if(total!==data.byteLength)throw Error('Incomplete aircraft payload')
   const vertices=new Uint8Array(data,4+end,length)
   const order=new Uint32Array(data,4+end+length,nf*3)
   let cursor=4+end+length+nf*12
-  async function decode(n,index){
+  async function decode(n){
    if(signal?.aborted)throw Error('Aircraft changed')
    const bytes=new Uint8Array(data,cursor,n);cursor+=n
    const blob=new Blob([bytes],{type:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp'})
-   const side=compact&&phoneMaps[id][index]
-   let image
    if(typeof createImageBitmap==='function'){
-    const options={premultiplyAlpha:'none',colorSpaceConversion:'none'}
-    if(side)Object.assign(options,{resizeWidth:side,resizeHeight:side,resizeQuality:'high'})
-    try{image=await createImageBitmap(blob,options)}catch{}
+    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
    }
-   if(!image){
-    image=new Image()
-    const url=URL.createObjectURL(blob)
-    try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
-   }
-   if(signal?.aborted){image.close?.();throw Error('Aircraft changed')}
-   if(!side||image.width<=side)return image
-   // Some browsers accept resize options but return the original image.
-   const tile=document.createElement('canvas')
-   tile.width=tile.height=side
-   try{tile.getContext('2d').drawImage(image,0,0,side,side)}finally{image.close?.()}
-   tile.close=()=>{tile.width=tile.height=1}
-   return tile
+   const image=new Image(),url=URL.createObjectURL(blob)
+   try{image.src=url;await image.decode();return image}finally{URL.revokeObjectURL(url)}
   }
   // Avoid simultaneous large decoder scratch buffers on phones. An aborted
   // fetch can still finish decoding an image already handed to the browser.
   let images=[]
   if(compact){
    try{
-    for(const n of sizes)images.push(await decode(n,images.length))
+    for(const n of sizes)images.push(await decode(n))
    }catch(error){
     for(const image of images)image.close?.()
     throw error
@@ -203,13 +184,11 @@ const AirModels=(()=>{
   if(clock<(retry.get(id)||0))return
   if(compact&&id!==selected){
    if(inFlight.size||selected!==null&&!coats.has(selected))return
-   if(decodedBytes+residentMiB[id]*1048576>56*1048576)return
+   if(decodedBytes+residentMiB[id]*1048576>176*1048576)return
   }
   const controller=compact&&typeof AbortController!=='undefined'?new AbortController():null
   const task={controller}
-  const run=()=>getCoat(id,controller?.signal)
-  const result=compact?decoding.then(run):run()
-  task.promise=result.then(item=>{
+  task.promise=getCoat(id,controller?.signal).then(item=>{
    if(inFlight.get(id)!==task){
     for(const image of item.images)image.close?.()
     return
@@ -220,7 +199,6 @@ const AirModels=(()=>{
   }).finally(()=>{
    if(inFlight.get(id)===task)inFlight.delete(id)
   })
-  if(compact)decoding=task.promise
   inFlight.set(id,task)
   return task.promise
  }
@@ -228,9 +206,7 @@ const AirModels=(()=>{
   if(fine.has(id)||pending.has(id)||(failed.get(id)||0)>clock)return
   pending.add(id)
   try{
-   const data=await stream('flight-'+id,'.bin',failed.has(id))
-   if(compact&&selected!==id&&typeof hardware!=='undefined'&&hardware)return
-   fine.set(id,mesh(data,id))
+   fine.set(id,mesh(await stream('flight-'+id,'.bin',failed.has(id)),id))
    dirty=true;failed.delete(id)
   }catch{failed.set(id,clock+25)}
   finally{pending.delete(id)}
@@ -421,7 +397,7 @@ const AirModels=(()=>{
   const waiting=compact&&hardware&&ai&&selected!==null&&selected!==id&&!coats.has(selected)
   if(nearby&&!waiting){
    if(hardware)loadCoat(id)
-   if((!ai||!compact||!hardware)&&!fine.has(id)&&!pending.has(id))loadFallback(id)
+   if(!fine.has(id)&&!pending.has(id))loadFallback(id)
   }
   const coat=hardware&&nearby&&coats.get(id)
   const detail=nearby&&fine.get(id)
@@ -548,13 +524,5 @@ const AirModels=(()=>{
   if(!inFlight.has(id)&&retry.has(id))return 'failed'
   return 'loading'
  }
- function release(){
-  if(!compact)return
-  selected=null
-  for(const task of inFlight.values())task.controller?.abort()
-  inFlight.clear();submissions.length=0
-  for(const [id,coat] of coats)evict(id,coat)
-  fine.clear()
- }
- return {load,begin,release,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
+ return {load,begin,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
 })()

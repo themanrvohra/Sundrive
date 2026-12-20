@@ -16195,11 +16195,6 @@ const Aviation=(()=>{
  ['Delta A350-900','Airbus',236000,443,64.75,66.8,768000,254,.018,93000,3.2,12000000],
  ['Airbus A380-800','Double deck',522000,845,79.75,72.72,1260000,250,.019,186000,7.4,20100000]
  ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<2,level:[18,20,21,24,25,28,30][id]}))
- // Game tuning in degrees per second. Separate response rates give
- // light trainers, fighters and long-span transports different inertia.
- const controls=[
-  [52,23,13],[32,14,9],[38,16,10],[134,48,24],[28,13,8],[21,10,7],[17,8,6]
- ]
  const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
   return (from?'27':'09')+['C',from?'L':'R',from?'R':'L','S'][id]
@@ -16303,12 +16298,9 @@ const Aviation=(()=>{
   const speed=hypot(vx,vz,vy),fwd=vx*sy+vz*cy,side=vx*cy-vz*sy
   const along=s.vx*sy+s.vz*cy,slip=s.vx*cy-s.vz*sy
   const air=max(0,fwd*ct+vy*st),q=.5*rho*speed*speed
-  // Resolve the airstream against the banked wing. Right wing down
-  // rotates body up toward the right and body right toward the ground.
-  const down=fwd*st-vy*ct
-  const alpha=atan2(down*cr-side*sr,max(4,air))
-  const beta=atan2(side*cr+down*sr,max(8,air))
-  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225);s.slipAngle=beta/rad
+  const alpha=atan2((fwd*st-vy*ct)*cr+side*sr,max(4,air))
+  const beta=atan2(side*cr+(vy*ct-fwd*st)*sr,max(8,air))
+  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225)
   const stallAngle=(15.6-1.1*s.flapTravel)*rad
   const cl0=.24+.19*s.flapTravel,slope=5.25
   const stallSpeed=sqrt(2*mass*g/(rho*m.area*(cl0+slope*stallAngle)))
@@ -16327,7 +16319,7 @@ const Aviation=(()=>{
   s.rangeToAim=aim
   const auto=s.ap&&s.battery
   let pitch=c.pitch||0,roll=c.roll||0,rudder=c.rudder||0
-  let targetPitch,bank
+  let gamma=atan2(s.vy,max(5,along)),targetPitch,bank
   let height=s.targetAlt,target=s.targetSpeed
   let descending=aim<height*20+3500&&s.nav
   // Intercept the glide from below. Do not enter final on liftoff.
@@ -16381,20 +16373,12 @@ const Aviation=(()=>{
   s.spool+=((s.engine?max(.045,s.reverse?.65:s.throttle):0)-s.spool)*(1-exp(-dt/(prop?.56:1.65)))
   s.fuel=max(0,s.fuel-dt*m.burn*(s.engine?.09+.91*s.spool:0))
   const thrust=m.thrust*s.spool*(rho/1.225)**.76*max(.26,1-(prop?.60:.21)*speed/m.cruise)*(s.reverse&&s.ground?-.52:1)
-  // Airflow detaches progressively beyond the critical angle. Lowering
-  // the nose restores attached flow with a short lag, even at low speed.
-  const excess=abs(alpha)-stallAngle
-  const detached=s.ground?0:clip(excess/.19,0,1)
-  const previous=s.separation||0
-  const stall=s.separation=previous+(detached-previous)*(1-exp(-dt/(detached>previous?.1:.29)))
-  s.stall=!s.ground&&(excess>0||stall>.17)
-  s.slow=!s.ground&&!s.stall&&speed<stallSpeed*.96
+  let stall=clip((abs(alpha)-stallAngle)/.2,0,1)
+  s.stall=!s.ground&&(abs(alpha)>stallAngle||speed<stallSpeed*.93)
   s.overspeed=s.ias>m.cruise*1.11||s.gearDown>.1&&s.id>0&&s.ias>m.cruise*.79
   let cl=clip(cl0+alpha*slope,-1.3,2.02)*(1-.69*stall)*(s.spoilers?.37:1)
-  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.43*exp(-max(0,s.agl??h)/(m.span*.22)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
-  const inertia=clip(1.22-m.length*.009,.53,1.2)
-  const authority=clip((speed/stallSpeed)**2,.08,1.15)*(1-.48*stall)
-  const [rollLimit,pitchLimit,yawLimit]=controls[s.id]
+  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.39*exp(-h/(m.span*.20)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
+  const inertia=clip(1.22-m.length*.009,.53,1.2),authority=clip(speed/stallSpeed,.12,1.18)
   const assist=s.mode===0?1:s.mode===1?.38:0
   if(!auto){
    const trim=(mass*g/(max(1,q)*m.area*max(.7,cr))-cl0)/slope
@@ -16402,54 +16386,31 @@ const Aviation=(()=>{
    bank=roll*.71
   }
   const flightRate=auto||s.mode===0?clip((targetPitch-s.pitch)*2.5,-.62,.62):pitch*.58-(alpha-.04)*.58-.08*s.pitch
-  const groundPitch=fwd>s.vr*.93&&!s.airborne?(auto?.156:Math.max(0,pitch)*.195):0
-  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-Math.sign(alpha)*stall*.43
-  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?wrap(bank-s.roll)*2.5:roll*rollLimit*rad-s.roll*assist
+  const groundPitch=along>s.vr*.93&&!(s.ground&&s.airborne)?(auto?.156:Math.max(0,pitch)*.195):0
+  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-stall*.35
+  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?(bank-s.roll)*2.5:roll*1.52-s.roll*assist
   const yawRate=s.ground?rudder*min(.6,abs(along)*.065)/(1+.013*abs(along)):
-    lift*sr/(mass*max(12,speed))+rudder*yawLimit*rad*authority+beta*(auto?.32:1.3)
-  const turnLimit=rollLimit*rad,rotationLimit=pitchLimit*rad
-  s.q+=(clip(pitchRate*authority,-rotationLimit,rotationLimit)-s.q)*(1-exp(-dt*5.2*inertia))
-  s.p+=(clip(rollRate*authority,-turnLimit,turnLimit)-s.p)*(1-exp(-dt*5.1*inertia))
+    g*sr/max(9,speed*max(.3,cr))+rudder*.21+beta*(auto?.32:1.3)
+  s.q+=(pitchRate*authority-s.q)*dt*5.2*inertia
+  s.p+=(rollRate*authority-s.p)*dt*5.1*inertia
   s.r+=(yawRate-s.r)*dt*(s.ground?9:3.4)
   s.pitch=clip(s.pitch+s.q*dt,-1.46,1.46);s.roll=wrap(s.roll+s.p*dt);s.yaw=wrap(s.yaw+s.r*dt)
-  // Wind axes in the horizontal heading frame (forward, right, up).
-  // Lift is perpendicular to both airflow and wing span. Drag opposes
-  // the air-relative velocity, including vertical gusts and sideslip.
-  const inv=1/max(.01,speed),fx=fwd*inv,fy=vy*inv,fz=side*inv
-  const lx=-fz*ct*sr-fy*cr,lz=(fx*ct+fy*st)*sr,ly=fx*cr-fz*st*sr
-  const liftScale=lift/max(.01,hypot(lx,ly,lz))
-  const sideForce=-q*m.area*.68*beta
-  const acc=(thrust*ct-drag*fx+liftScale*lx+sideForce*(lz*fy-ly*fz))/mass
-  const lateral=(-drag*fz+liftScale*lz+sideForce*(ly*fx-lx*fy))/mass
-  const normal=(thrust*st-drag*fy+liftScale*ly+sideForce*(lx*fz-lz*fx))/mass
-  // Wheel braking builds as weight returns to the tires. Spoilers dump
-  // lift after touchdown, reverse thrust stays independent of grip.
-  const wet=clip((weather-.18)/.82,0,1),weight=clip(1-normal/g,0,1.5)
-  const rolling=(s.brake?.47-.13*wet:.018)*weight*g
-  const v=s.ground?max(0,along+(acc-rolling)*dt):along+acc*dt
-  const u=s.ground?slip*exp(-dt*(6-1.45*wet)):slip+lateral*dt
-  s.loadFactor=s.ground?1:(normal*ct*cr-acc*st*cr+lateral*sr)/g
+  const acc=(thrust*ct-drag*cos(gamma)-lift*sin(gamma)*cr)/mass
+  const axial=s.ground?acc-(s.brake?(weather?.34:.47):.018)*g:acc
+  const lateral=lift*sr/mass-q*m.area*.68*beta/mass
+  const v=s.ground?max(0,along+axial*dt):along+axial*dt,u=s.ground?slip*exp(-dt*6):slip+lateral*dt
   s.vx=v*sy+u*cy;s.vz=v*cy-u*sy
-  if(s.ground&&(fwd<stallSpeed*.85||normal<g||s.brake))s.vy=0
+  const normal=(thrust*st+lift*cr*cos(gamma)-drag*sin(gamma))/mass
+  if(s.ground&&(along<stallSpeed*.85||normal<g||s.brake))s.vy=0
   else s.vy+=dt*(normal-g)
   s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.distance+=dt*hypot(s.vx,s.vz)
-  // Damped shock strut travel drives the wheels and cockpit together.
-  const sag=s.ground?.12*weight:0
-  s.strutRate=(s.strutRate||0)+dt*(145*(sag-s.gearLoad)-18*(s.strutRate||0))
-  s.gearLoad=clip(s.gearLoad+dt*s.strutRate,0,1)
+  s.gearLoad*=exp(-dt*6)
   if(s.y<=H){
    if(!s.ground){
     const k=runway(s.x,s.z)
-    const sink=abs(s.vy)
-    s.impact=max(s.impact,sink);s.landed=k;s.strutRate=min(21,sink*4.1)
-    s.damage=max(s.damage,clip((sink-2)*.14+abs(s.roll)*.82,0,1))
+    s.impact=abs(s.vy);s.landed=k;s.gearLoad=min(1,s.impact/4)
+    s.damage=clip((s.impact-2)*.14+abs(s.roll)*.82,0,1)
     if(!s.gear||s.gearDown<.975||k<0||abs(s.roll)>.32||s.impact>7.2||abs(slip)>10){s.failed='Hard landing or outside a runway';return}
-   }
-   // A firm arrival can rebound. Do not latch rollout or autobrakes
-   // until the aircraft settles, and retain the worst impact for grading.
-   if(!s.ground&&s.vy< -3.6&&!s.spoilers&&v>stallSpeed*.9){
-    s.vy=min(1.65,(-s.vy-3.6)*.55);s.y=H+.001;s.phase='Bounce'
-    s.bounces=(s.bounces||0)+1;s.alt=.001;return
    }
    s.ground=true;s.y=H;s.vy=0
    if(s.taxi){
@@ -16462,7 +16423,7 @@ const Aviation=(()=>{
    s.ground=false;if(s.y>H+1)s.airborne=true
   }
   s.alt=max(0,s.y-H);s.maxAlt=max(s.alt,s.maxAlt)
-  s.comfort=max(1,s.comfort-dt*(max(0,abs(s.loadFactor-1)-.52)*.12+(s.stall?.2:0)))
+  s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
   s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
  return {routes,fixes,fixNames,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}
@@ -18168,14 +18129,11 @@ const AirModels=(()=>{
   return m
  }
  const submissions=[],coats=new Map(),inFlight=new Map(),retry=new Map()
- const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||globalThis.navigator?.deviceMemory<=4||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
- // UV2 paint sheets are square. Request a smaller decode of the largest
- // packs on phones. Preserve every sheet, mesh index and control surface.
- const phoneMaps=[[512,512,512,512,1024,1024,512,1024,1024,1024],[1024,1024,1024],[],[2048],[],[2048,1024],[]]
- // Upper estimates in MiB for compact mip chains plus geometry. Reserve
- // room for the player before loading additional aircraft at the gates.
- const residentMiB=[42,17,26,24,6,28,11]
- let decoding=Promise.resolve()
+ const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
+ // Estimated resident MiB per UV2 pack, including full mip chains and buffers.
+ // This ceiling only defers traffic. The selected aircraft always gets its
+ // original mesh and every paint sheet at source resolution.
+ const residentMiB=[139,65,26,88,6,108,11]
  let frameNumber=0,decodedBytes=0,selected=null
  function evict(id,coat){
   coat.dispose?.()
@@ -18186,7 +18144,7 @@ const AirModels=(()=>{
  function prioritize(id){
   if(!compact||selected===id)return
   selected=id
-  for(const old of fine.keys())if(old!==id)fine.delete(old)
+  if(id===null)return
   for(const [other,task] of inFlight)if(other!==id){
    task.controller?.abort()
    inFlight.delete(other)
@@ -18257,44 +18215,28 @@ const AirModels=(()=>{
   return joined.buffer
  }
  async function getCoat(id,signal){
-  if(signal?.aborted)throw Error('Aircraft changed')
   const data=await coatData(id,signal)
   const {end,nv,nf,batches,sizes,length,total}=coatHeader(data,id)
   if(total!==data.byteLength)throw Error('Incomplete aircraft payload')
   const vertices=new Uint8Array(data,4+end,length)
   const order=new Uint32Array(data,4+end+length,nf*3)
   let cursor=4+end+length+nf*12
-  async function decode(n,index){
+  async function decode(n){
    if(signal?.aborted)throw Error('Aircraft changed')
    const bytes=new Uint8Array(data,cursor,n);cursor+=n
    const blob=new Blob([bytes],{type:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp'})
-   const side=compact&&phoneMaps[id][index]
-   let image
    if(typeof createImageBitmap==='function'){
-    const options={premultiplyAlpha:'none',colorSpaceConversion:'none'}
-    if(side)Object.assign(options,{resizeWidth:side,resizeHeight:side,resizeQuality:'high'})
-    try{image=await createImageBitmap(blob,options)}catch{}
+    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
    }
-   if(!image){
-    image=new Image()
-    const url=URL.createObjectURL(blob)
-    try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
-   }
-   if(signal?.aborted){image.close?.();throw Error('Aircraft changed')}
-   if(!side||image.width<=side)return image
-   // Some browsers accept resize options but return the original image.
-   const tile=document.createElement('canvas')
-   tile.width=tile.height=side
-   try{tile.getContext('2d').drawImage(image,0,0,side,side)}finally{image.close?.()}
-   tile.close=()=>{tile.width=tile.height=1}
-   return tile
+   const image=new Image(),url=URL.createObjectURL(blob)
+   try{image.src=url;await image.decode();return image}finally{URL.revokeObjectURL(url)}
   }
   // Avoid simultaneous large decoder scratch buffers on phones. An aborted
   // fetch can still finish decoding an image already handed to the browser.
   let images=[]
   if(compact){
    try{
-    for(const n of sizes)images.push(await decode(n,images.length))
+    for(const n of sizes)images.push(await decode(n))
    }catch(error){
     for(const image of images)image.close?.()
     throw error
@@ -18309,13 +18251,11 @@ const AirModels=(()=>{
   if(clock<(retry.get(id)||0))return
   if(compact&&id!==selected){
    if(inFlight.size||selected!==null&&!coats.has(selected))return
-   if(decodedBytes+residentMiB[id]*1048576>56*1048576)return
+   if(decodedBytes+residentMiB[id]*1048576>176*1048576)return
   }
   const controller=compact&&typeof AbortController!=='undefined'?new AbortController():null
   const task={controller}
-  const run=()=>getCoat(id,controller?.signal)
-  const result=compact?decoding.then(run):run()
-  task.promise=result.then(item=>{
+  task.promise=getCoat(id,controller?.signal).then(item=>{
    if(inFlight.get(id)!==task){
     for(const image of item.images)image.close?.()
     return
@@ -18326,7 +18266,6 @@ const AirModels=(()=>{
   }).finally(()=>{
    if(inFlight.get(id)===task)inFlight.delete(id)
   })
-  if(compact)decoding=task.promise
   inFlight.set(id,task)
   return task.promise
  }
@@ -18334,9 +18273,7 @@ const AirModels=(()=>{
   if(fine.has(id)||pending.has(id)||(failed.get(id)||0)>clock)return
   pending.add(id)
   try{
-   const data=await stream('flight-'+id,'.bin',failed.has(id))
-   if(compact&&selected!==id&&typeof hardware!=='undefined'&&hardware)return
-   fine.set(id,mesh(data,id))
+   fine.set(id,mesh(await stream('flight-'+id,'.bin',failed.has(id)),id))
    dirty=true;failed.delete(id)
   }catch{failed.set(id,clock+25)}
   finally{pending.delete(id)}
@@ -18527,7 +18464,7 @@ const AirModels=(()=>{
   const waiting=compact&&hardware&&ai&&selected!==null&&selected!==id&&!coats.has(selected)
   if(nearby&&!waiting){
    if(hardware)loadCoat(id)
-   if((!ai||!compact||!hardware)&&!fine.has(id)&&!pending.has(id))loadFallback(id)
+   if(!fine.has(id)&&!pending.has(id))loadFallback(id)
   }
   const coat=hardware&&nearby&&coats.get(id)
   const detail=nearby&&fine.get(id)
@@ -18654,15 +18591,7 @@ const AirModels=(()=>{
   if(!inFlight.has(id)&&retry.has(id))return 'failed'
   return 'loading'
  }
- function release(){
-  if(!compact)return
-  selected=null
-  for(const task of inFlight.values())task.controller?.abort()
-  inFlight.clear();submissions.length=0
-  for(const [id,coat] of coats)evict(id,coat)
-  fine.clear()
- }
- return {load,begin,release,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
+ return {load,begin,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
 })()
 
 // Stream visible road tiles directly into the existing scene buffer.
@@ -28645,7 +28574,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34.1</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34.2</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -29739,9 +29668,7 @@ const Dispatch=(()=>{
   const step=(text,done)=>'<li class="'+(done?'mint':'')+'">'+(done?'✓  ':'○  ')+text+'</li>'
   return card(row(contracts[contract],'RWY '+A.runwayName(p.lane,p.from))+
    '<ul class="checklist">'+step('Electrical power and engine',p.battery&&p.engine)+step('Tower clearance',atc)+step('Taxi and rotate',p.airborne)+step('Climb through 400 ft',p.maxAlt>=122)+step('Reach the destination approach',p.airborne&&p.rangeToAim<2150)+step('Configure landing gear and flaps',p.airborne&&p.gearDown>.975&&p.flapTravel>0&&p.rangeToAim<2150)+step('Land and brake',p.secured)+'</ul>'+
-   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★'],
-    ['Angle of attack',p.ground?'—':p.aoa.toFixed(1)+'°'],['Load factor',(p.loadFactor??1).toFixed(2)+' g'],
-    ['Sideslip',p.ground?'—':(p.slipAngle??0).toFixed(1)+'°'],['Wind',round(p.wind*1.944)+' kt']]))
+   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★']]))
  }
 
  function hangar(){
@@ -29838,14 +29765,6 @@ const Dispatch=(()=>{
   if(contract===6)changeSky(6)
   if(contract===7)changeSky(4)
   persist();online=false;offer=null;clearNav();inputs={};atc=0;lastAltitude=0;look=0
-  guardLoad()
-  if(mobileDisplay){
-   // Stop garage work before decoding aircraft maps. Restore through the
-   // saved edition on exit, including when boarding from the terminal.
-   editionRequest++;abortEdition();cabinFetch?.abort()
-   cancelOpeningCar();edition=null;parkVehicle();localSelection()
-   releaseCabin()
-  }
   AirModels.load(id)
   plane=A.start(id,s.island,cold,lane);if(longTaxi)A.apron(plane);plane.via=airway;plane.mode=airMode;plane.training=contract===0
   plane.payload=loadPlan(A.types[id]).payload
@@ -29887,14 +29806,11 @@ const Dispatch=(()=>{
  }
  function deplane(){
   airTilt.stop()
-  if(mobileDisplay){
-   AirModels.release()
-   airCanvas.width=airCanvas.height=1
-  }
+  if(mobileDisplay)airCanvas.width=airCanvas.height=1
   plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
-  reset(p.x,p.z,PI);resize();choose(s.car,true);close();persist()
+  reset(p.x,p.z,PI);resize();choose(s.car);close();persist()
   if(s.island)flash('Welcome to Aurelia · Open Explore for the highlands and circuits')
  }
  function command(k){
@@ -30075,7 +29991,7 @@ const Dispatch=(()=>{
    const mark='translate('+round(airTilt.stick.roll*6)+' '+round(airTilt.stick.pitch*6)+')'
    if(tiltDot.getAttribute('transform')!==mark)tiltDot.setAttribute('transform',mark)
   }
-  advisory.classList.toggle('alert',!!(p.stall||p.slow||p.overspeed||p.terrainWarning))
+  advisory.classList.toggle('alert',!!(p.stall||p.overspeed||p.terrainWarning))
  }
  function navDisplay(p,m,ctx,compact){
   const dim=min(154,innerWidth*.162,innerHeight*.22),s=w/innerWidth*dim/150
@@ -30171,9 +30087,7 @@ const Dispatch=(()=>{
    E.localCamera(X-x,V-z,Lands.localFirst)
    E.flightView(1,sin(bank),cos(bank))
    E.planar(0,0,0,0,0,0,0,1,0,1,0,0)
-   // Direct flight entry has no parked car mesh. Pass an empty range
-   // even if Safe Mode took over after the flight was already underway.
-   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,0,0,dynamicStart,1,0,dynamicStart)
+   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,...carRanges[vehicle],dynamicStart,1,0,dynamicStart)
    E.flightView(0,0,1);E.localCamera(0,0,-1)
    if(!frame||frame.width!==w||frame.height!==h)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,ptr,w*h*4),w,h)
    ctx.putImageData(frame,0,0)
@@ -30373,8 +30287,7 @@ const Dispatch=(()=>{
    texture==='loading'?'Loading original aircraft and textures…':
    texture==='failed'?'Using backup aircraft · Retrying textures…':
    texture==='software'&&p.elapsed<12?'Software display · Textures need WebGL 2':'')
-  const msg=p.terrainWarning?'Terrain ahead · Climb':p.stall?'Stall · Lower the nose and level the wings':
-   p.slow?'Low airspeed · Add power':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
+  const msg=p.terrainWarning?'Terrain ahead · Climb':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
   if(compact)showReadings(p,kn,ft,hdg,msg,textureHint||'')
   else{rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)}
   ctx.restore()
@@ -32333,6 +32246,9 @@ function parkVehicle(){
  editionCabin=false
  Lands.invalidate()
  E.rewind(garageBase);dynamicStart=garageBase
+ // A skipped garage build still supplies a valid empty range to the
+ // software renderer, even for a car that was never loaded this session.
+ carRanges[vehicle]=[garageBase,garageBase]
 }
 function loadVehicle(i,cabin=false){
  restorePanels()
@@ -32393,7 +32309,6 @@ try{
 }catch{}
 let gpuContext=null
 function releaseGPU(){
- AirModels.release()
  hardware=null;$('gpu').hidden=true
  try{gpuContext?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
  gpuContext=null
@@ -34466,7 +34381,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.2':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }
