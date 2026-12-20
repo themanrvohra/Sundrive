@@ -13,6 +13,7 @@ const storage=new Map(),localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>s
 const boot=new Function('localStorage','touch','software',`
  const nodes={},$=id=>nodes[id]??={classList:{toggle(){}},setAttribute(k,v){this[k]=v}}
  const matchMedia=()=>({matches:touch}),{max,min,round,sqrt}=Math
+ ${fs.readFileSync('src/world.js','utf8').match(/^const mobileDisplay=.*$/m)[0].replace('globalThis.matchMedia','matchMedia')}
  const innerWidth=390,innerHeight=844,devicePixelRatio=3,canvas={},addEventListener=()=>{}
  let superUltra=false,gpuFrameMs=0,frame=null,dirty=false
  ${part('function tuneWindow','await loadStage(\'PREPARING DISPLAY\'')}

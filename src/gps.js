@@ -361,7 +361,7 @@ function drawAtlas(){
  $('drive').textContent=destination?'Drive • '+$('remaining').textContent:'Back to driving'
  $('cancelRoute').disabled=!destination
 }
-function clearNav(){if(typeof roadPilot!=='undefined')roadPilot.stop();$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
+function clearNav(){if(typeof roadPilot!=='undefined')roadPilot.stop();$('landmark').value='';destination=null;route=[];routeLength=0;$('directions').hidden=true;dirty=true}
 function gps(open){
  if(open&&Dispatch.plane)return Dispatch.open("World")
  cancelAtlas()
@@ -372,6 +372,7 @@ function gps(open){
  if(eastern!==Dispatch.onIsland)refillLandmarks(Dispatch.onIsland)
  $('landmark').value='';$('landmark').hidden=!!endless
  $('repairGPS').hidden=!!endless||Dispatch.onIsland
+ $('pacificaGPS').hidden=!Dispatch.canReturn()
  $('allMap').textContent=endless?'Region':'Island'
  navigation(true)
  if(destination)fitRoute()
@@ -484,6 +485,7 @@ $('nearMap').onclick=locateCar
 $('zoomIn').onclick=()=>zoomGPS(1.66)
 $('zoomOut').onclick=()=>zoomGPS(1/1.66)
 $('allMap').onclick=entireMap
+$('pacificaGPS').onclick=()=>Dispatch.returnToPacifica()
 $('repairGPS').onclick=()=>{$('landmark').value='';navigation(true,true);fitRoute()}
 $('cancelRoute').onclick=()=>{clearNav();drawAtlas()}
 // A second finger doesn't always synthesize a click while a pedal is held.

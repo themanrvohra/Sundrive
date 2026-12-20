@@ -2,6 +2,7 @@
 // existing folder for inspection of the actual in-game textured draw pass.
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict')
 const {chromium}=require('playwright')
+const compact=process.argv.includes('--compact')
 const src=file=>fs.readFileSync('src/'+file+'.js','utf8')
 const retrieved=[]
 const server=http.createServer((request,response)=>{
@@ -14,7 +15,7 @@ async function run(){
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
  try{
-  const page=await browser.newPage()
+  const page=await browser.newPage({hasTouch:compact})
   await page.goto('http://127.0.0.1:'+server.address().port+'/')
   const gpu=src('gpu')
   const air=src('aircraft').replace('@src/air-lod.pack',fs.readFileSync('src/air-lod.pack').toString('base64'))
@@ -28,6 +29,9 @@ async function run(){
    assert(pixels>5000,'Aircraft '+i+' missing')
    assert.equal(triangles,[311433,8946,22732,41808,2942,20547,6778][i])
    assert.equal(dimensions.length,[10,3,7,1,1,2,2][i])
+   const size=dimensions.reduce((n,pair)=>n+Number(pair.split('x')[0])**2,0)
+   if(compact)assert(size<=6.25*1024*1024,'Phone texture limit for '+i)
+   else if(i===3||i===5)assert(dimensions.includes('4096x4096'))
    console.log(i,triangles,'triangles',dimensions.join(' '),pixels,'visible pixels')
    if(process.env.SCENES)fs.writeFileSync(process.env.SCENES+'/plane'+i+'.png',Buffer.from(image.split(',')[1],'base64'))
   }

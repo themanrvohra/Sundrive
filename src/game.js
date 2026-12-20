@@ -21,6 +21,12 @@ const turfAtlas=texture(8,(_b,n)=>makeTurf(n))
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
+function parkVehicle(){
+ restorePanels()
+ editionCabin=false
+ Lands.invalidate()
+ E.rewind(garageBase);dynamicStart=garageBase
+}
 function loadVehicle(i,cabin=false){
  restorePanels()
  editionCabin=cabin
@@ -78,11 +84,9 @@ try{
  low=['safeMode','lite','lo'].includes(detail);balanced=detail==='regular'||detail==='balanced'
  superUltra=detail==='super'||detail==='cinema';ultra=detail==='ultra'||superUltra
 }catch{}
-// A phone can have a 3× display and a fast GPU while still having a small
-// per-tab working set. Limit the physical targets independently of car detail.
-const mobileDisplay=matchMedia('(pointer:coarse)').matches||globalThis.navigator?.deviceMemory<=4
 let gpuContext=null
 function releaseGPU(){
+ AirModels.release()
  hardware=null;$('gpu').hidden=true
  try{gpuContext?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
  gpuContext=null
@@ -763,8 +767,7 @@ describeCar();$('garage').children[0].classList.add('active')
 Array.from($('garage').children).forEach((b,i)=>b.onclick=()=>{
  if(!Dispatch.choose(i))return flash('Select an owned car in Fleet')
  if(race&&vehicle!==i)closeRace()
- vehicle=i;loadVehicle(i);speed=0;dirty=true
- describeCar()
+ dirty=true
  $('launchInfo').hidden=!models[i].coldGas
  if(i>=12){selectView(0);orbit=.38}
  if(i===3){selectView(0);orbit=.31}
@@ -1121,7 +1124,7 @@ function pause(p,showMap=false){
 }
 function cameraView(){selectView((cam+1)%5);dirty=true;flash(['Chase camera','High chase','Driver seat','Hood camera','Tracking camera'][cam])}
 $('sound').onclick=audio;$('view').onclick=cameraView;$('pause').onclick=()=>pause(true)
-$('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(2.57,31);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
+$('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(...Transit.downtown);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
 function atGarage(){return abs(speed)<2&&depots.some(p=>abs(x-p.x)<10&&z>p.z-3&&z<p.z+13)}
 $('service').onclick=()=>Dispatch.open('Fleet')
 for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
@@ -1274,11 +1277,11 @@ function suspendDrive(){
  else if(!paused&&abs(speed)>.3)pause(true)
 }
 addEventListener('blur',suspendDrive)
-addEventListener('pagehide',suspendDrive)
+addEventListener('pagehide',()=>{clearLoadGuard();suspendDrive();Dispatch.persist()})
 document.addEventListener('visibilitychange',()=>{
  last=performance.now();accumulator=0
  if(document.hidden){
-  suspendDrive();Dispatch.persist()
+  clearLoadGuard();suspendDrive();Dispatch.persist()
   if(mobileDisplay&&Dispatch.started&&!paused)pause(true)
  }else{dirty=true;warmup=3}
 })
@@ -1343,15 +1346,27 @@ function studioSize(enabled){
  if(width<=w||height<=h)return
  setSurface(width,height);garagePixels=true
 }
+function cancelOpeningCar(){
+ if(openingCar)$('load').hidden=true
+ openingCar=null
+}
+function finishOpeningCar(){
+ if(!openingCar)return
+ cancelOpeningCar()
+ if(!edition&&!Dispatch.plane)loadVehicle(vehicle)
+ dirty=true
+}
 function draw(){
+ // Photo mode and explicit previews may render outside the animation loop.
+ finishOpeningCar()
  let saved=[cam,orbit,tilt]
  if(paused&&!$('pausePane').hidden&&stage===0){cam=garageCam;orbit=garageAngle;tilt=garageTilt}
  else if(keys.q){if(!edition?.original||cam!==2)cam=0;orbit=PI;tilt=0}
  cabButtons(!paused&&!!edition?.original&&cam===2&&!Dispatch.plane)
  studioSize(edition&&!edition.original&&cam===0&&paused&&stage===0&&studioEnabled&&!drag&&!$('pausePane').hidden&&!Dispatch.plane&&$('pausePane').clientWidth)
  if(runningGear.flip&&(cam===2||cam===3))cam=0
- if(edition&&!edition.original&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
- if(!edition?.original)damagedPose()
+ if(!Dispatch.plane&&edition&&!edition.original&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
+ if(!Dispatch.plane&&!edition?.original)damagedPose()
  paintScene()
  ;[cam,orbit,tilt]=saved
 }
@@ -1792,6 +1807,20 @@ function showRain(X,Y,Z,A,B,C,D){
 }
 let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
 const tickLength=1/120
+// An interrupted GPU upload can kill a mobile tab without a JS error.
+// Leave the existing Safe Mode marker armed until the new scene has
+// survived several frames. Clean exits and backgrounding disarm it.
+let loadingFrames=0,openingCar=null
+function guardLoad(){
+ if(!mobileDisplay||!hardware)return
+ loadingFrames=6
+ try{sessionStorage.setItem(bootKey,'pending')}catch{}
+}
+function clearLoadGuard(){
+ if(!loadingFrames)return
+ loadingFrames=0
+ try{sessionStorage.removeItem(bootKey)}catch{}
+}
 function tick(t){
  try{driveFrame(t)}catch(err){
   console.error(err)
@@ -1817,7 +1846,15 @@ function driveFrame(t){
   }
   last=t;requestAnimationFrame(tick);return
  }
- if(!lastPaint&&hardware)try{sessionStorage.setItem(bootKey,'pending')}catch{}
+ if(openingCar){
+  if(!edition&&openingCar.model.pending&&t<openingCar.until){
+   $('load').hidden=false;$('phase').textContent='LOADING '+openingCar.model.name.toUpperCase()
+   last=t;accumulator=0;requestAnimationFrame(tick);return
+  }
+  // Offline, failed or slow downloads can still enter with the local model.
+  finishOpeningCar()
+ }
+ if(!lastPaint&&hardware&&!loadingFrames)try{sessionStorage.setItem(bootKey,'pending')}catch{}
  if(Dispatch.plane)Dispatch.poll()
  else if(!Dispatch.page)controller()
  if(demo&&!dirty)sound()
@@ -1878,7 +1915,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }
@@ -1886,9 +1923,13 @@ function driveFrame(t){
   frameDt=paused?0:dt;draw()
   if(!lastPaint){
    $('load').hidden=true
-   try{sessionStorage.removeItem(bootKey)}catch{}
+   if(!loadingFrames)try{sessionStorage.removeItem(bootKey)}catch{}
   }
   dirty=false;lastPaint=t
+ }
+ if(loadingFrames&&(!Dispatch.plane||AirModels.detail(Dispatch.plane.id)!=='loading')){
+  if(loadingFrames===1)clearLoadGuard()
+  else loadingFrames--
  }
  requestAnimationFrame(tick)
 }

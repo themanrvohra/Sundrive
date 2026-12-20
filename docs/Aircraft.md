@@ -25,7 +25,15 @@ Choose **Free Flight** to preview and board an aircraft. In WebGL 2, the selecte
 
 The seven UV2 models contain 415,186 triangles and 26 original base-color images. Their UV coordinates and triangle connectivity match the original exports. The game scales and orients each aircraft, animates controls and gear, and uses its own lighting and reflections. Some aircraft supply alternative gear covers or fan poses, so the renderer selects the appropriate set at each instant. The ERJ, A318 and A380 get supplemental wheels while on the ground. The flight-deck camera uses the game's instrument panel.
 
+Phones decode large sheets one at a time, with a maximum of 2,048 pixels per side. The Cessna keeps all ten sheets and 311,433 triangles. The base paint maps take 25 MiB of uncompressed RGBA on mobile, down from 97 MiB at full resolution. A phone releases the flight textures when you collect a vehicle.
+
 The game shares geometry and texture buffers across aircraft of the same type. It releases inactive models when you leave the area. Distant traffic uses the small embedded atlas. Safe mode, software rendering and failed downloads use the AIR1 geometry with color sampled by triangle, so small decals lose detail on those paths.
+
+## Handling and instruments
+
+At 120 simulation steps per second the game resolves lift perpendicular to the relative wind and wing span, drag against airflow, and a side force from sideslip. Wind affects both the banked wing and the speed available for rotation. Pulling the nose too high can separate airflow even at high speed. Ease the nose down and roll level to recover. A separate low-speed message warns when the aircraft is slow with attached airflow.
+
+Wheel braking depends on tire load and runway wetness. Spoilers transfer weight to the wheels. The gear compresses and rebounds on arrival, and landing grades use the hardest contact. The Flight panel shows angle of attack, sideslip and load factor. Response rates are tuned for gameplay and the short island routes.
 
 ## Building the aircraft
 

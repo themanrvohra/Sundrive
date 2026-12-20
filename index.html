@@ -1337,6 +1337,9 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 .aurCircuit strong{display:block;color:white;font:600 17px/1.35 Inter;letter-spacing:-.5px;margin-top:4px}
 .aurCircuit footer{grid-column:1/-1;display:grid;grid-template-columns:.83fr 1.21fr 1fr;gap:6px}
 #pausePane #aureliaExplore button{font:600 12px Inter;padding:0 9px;height:42px;border-radius:10px;min-width:44px}
+#pausePane #aureliaExplore .aurReturn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:48px;background:#18383d;border:1px solid #78ddca80;color:#a2f5e6;padding:7px 12px;font-size:13px;text-align:left}
+#pausePane .aurReturn span:last-child{font:600 11px Inter;color:#e3f8f4;text-align:right}
+#gpsPane #pacificaGPS{background:#18383d;color:#a2f5e6;border-color:#78ddca80;padding:0 4px}
 #pausePane #aureliaExplore .aurCircuit .aurStart{background:#91e7d3;color:#102629}
 #pausePane #aureliaExplore .gravel .aurStart{background:#ffbd69;color:#302214}
 #pausePane #aureliaExplore button:disabled{opacity:.4}
@@ -1378,7 +1381,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
 <div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="globe">World ↗</button><button id="exitGPS" aria-label="Close GPS">✕</button></div>
 <div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
-<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="autoDrive" title="Follow GPS route (Y)">Start FSD</button><button id="drive">Drive</button></div></section></div>
+<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button hidden id="pacificaGPS" aria-label="Teleport to Pacifica" title="Teleport to Downtown Pacifica">To Pacifica</button><button id="cancelRoute">Clear route</button><button id="autoDrive" title="Follow GPS route (Y)">Start FSD</button><button id="drive">Drive</button></div></section></div>
 <div id="cabControls" hidden><button id="faceRear">Look back</button><button id="faceFront">Center</button></div>
 <div id="hubLabel"><small id="previewType">SUNDRIVE &nbsp; / &nbsp; GARAGE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
 <div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">
@@ -1900,17 +1903,37 @@ let seed=195761
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[floor(rnd()*a.length)]
 const solid=512,cut=1024,road=256|131072,W=0xffffff,obstacles=[]
 const images=[],rayBoxes=[],parkedCars=[];let ti=0
+// Decide before generating the first material. Phones upload at most 256²
+// per layer. Keep exactly the mip they sample, even for procedural artwork
+// painted at 512 or 1024. This matches engine.cpp's integer mip filter.
+const mobileDisplay=globalThis.matchMedia?.('(pointer:coarse)')?.matches||globalThis.navigator?.deviceMemory<=4
+function phoneMip(data,n){
+ const rgba=new Uint32Array(data.buffer,data.byteOffset,n*n)
+ for(;n>256;n>>=1){
+  let dst=0
+  for(let y=0;y<n;y+=2){
+   for(let i=y*n;i<(y+1)*n;i+=2){
+    rgba[dst++]=((rgba[i]>>>2&0x3f3f3f3f)+(rgba[i+1]>>>2&0x3f3f3f3f)+
+     (rgba[i+n]>>>2&0x3f3f3f3f)+(rgba[i+n+1]>>>2&0x3f3f3f3f))|0x03010101
+   }
+  }
+ }
+ return data.subarray(0,4*n*n)
+}
 function texture(p,paint,live=false){
  const c=document.createElement('canvas'),n=c.width=c.height=1<<p,i=++ti
  const b=c.getContext('2d',{willReadFrequently:true})
  // Pure pixel generators can skip the canvas write and subsequent readback.
  const raw=paint(b,n)
- const ptr=E.allocTex(i,p)
- new Uint8Array(E.memory.buffer,ptr,4*n*n).set(raw instanceof Uint8ClampedArray?raw:b.getImageData(0,0,n,n).data)
+ const pixels=raw instanceof Uint8ClampedArray?raw:b.getImageData(0,0,n,n).data
+ const small=mobileDisplay&&!live&&p>8
+ const ptr=E.allocTex(i,small?8:p)
+ const bytes=small?phoneMip(pixels,n):pixels
+ new Uint8Array(E.memory.buffer,ptr,bytes.length).set(bytes)
  E.mip(i)
  // Static texels already live in the WASM mip chain. Release the drawing
  // surface immediately instead of keeping every backing store until 94%.
- images[i]=live?c:{width:n}
+ images[i]=live?c:{width:small?256:n}
  if(!live){c.width=1;c.height=1}
  return i
 }
@@ -9429,7 +9452,7 @@ function drawAtlas(){
  $('drive').textContent=destination?'Drive • '+$('remaining').textContent:'Back to driving'
  $('cancelRoute').disabled=!destination
 }
-function clearNav(){if(typeof roadPilot!=='undefined')roadPilot.stop();$('landmark').value='';destination=null;route=[];$('directions').hidden=true;dirty=true}
+function clearNav(){if(typeof roadPilot!=='undefined')roadPilot.stop();$('landmark').value='';destination=null;route=[];routeLength=0;$('directions').hidden=true;dirty=true}
 function gps(open){
  if(open&&Dispatch.plane)return Dispatch.open("World")
  cancelAtlas()
@@ -9440,6 +9463,7 @@ function gps(open){
  if(eastern!==Dispatch.onIsland)refillLandmarks(Dispatch.onIsland)
  $('landmark').value='';$('landmark').hidden=!!endless
  $('repairGPS').hidden=!!endless||Dispatch.onIsland
+ $('pacificaGPS').hidden=!Dispatch.canReturn()
  $('allMap').textContent=endless?'Region':'Island'
  navigation(true)
  if(destination)fitRoute()
@@ -9552,6 +9576,7 @@ $('nearMap').onclick=locateCar
 $('zoomIn').onclick=()=>zoomGPS(1.66)
 $('zoomOut').onclick=()=>zoomGPS(1/1.66)
 $('allMap').onclick=entireMap
+$('pacificaGPS').onclick=()=>Dispatch.returnToPacifica()
 $('repairGPS').onclick=()=>{$('landmark').value='';navigation(true,true);fitRoute()}
 $('cancelRoute').onclick=()=>{clearNav();drawAtlas()}
 // A second finger doesn't always synthesize a click while a pedal is held.
@@ -10047,6 +10072,7 @@ vec3 sky(vec3 r){
  return c;
 }
 float depthSample(vec2 q,float height,highp usampler2D depthMap){
+ if(textureSize(depthMap,0).y==3072)q=(q-.5)*.5;
  if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(textureSize(depthMap,0)-ivec2(2)))))return 1.;
  ivec2 u=ivec2(q);vec2 f=fract(q);
  vec4 h=vec4(texelFetch(depthMap,u,0).r,texelFetch(depthMap,u+ivec2(1,0),0).r,texelFetch(depthMap,u+ivec2(0,1),0).r,texelFetch(depthMap,u+ivec2(1),0).r);
@@ -10054,7 +10080,9 @@ float depthSample(vec2 q,float height,highp usampler2D depthMap){
  return mix(mix(l.x,l.y,f.x),mix(l.z,l.w,f.x),f.y);
 }
 float mountainDepth(vec2 q,float h,int k){
- if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(1022.,566.))))return 1.;
+ ivec2 extent=textureSize(alpine,0).xy;
+ if(extent.x==512)q=(q-.5)*.5;
+ if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(extent-ivec2(2)))))return 1.;
  ivec3 u=ivec3(ivec2(q),k);vec2 f=fract(q);
  vec4 v=vec4(texelFetch(alpine,u,0).r,texelFetch(alpine,u+ivec3(1,0,0),0).r,texelFetch(alpine,u+ivec3(0,1,0),0).r,texelFetch(alpine,u+ivec3(1,1,0),0).r);
  v=step(v,vec4(h));return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
@@ -11296,7 +11324,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const surface=$('gpu')
  const gl=surface.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
  register(gl)
- if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<6144)return null
+ if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<(compact?4096:6144))return null
  // Software GL can queue multiple seconds of triangles on systems without
  // hardware acceleration. Prefer the depth-culled WebAssembly renderer there.
  const info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -11501,18 +11529,33 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  textureUnit(4,gl.TEXTURE_2D,u.street)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1600,2304,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(E.memory.buffer,E.lightfield(),1600*2304*4))
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
+ // Halve each axis on phones. The upper median of each 2×2 block
+ // preserves solid occluders without turning one leaf into four. Reuse
+ // one strip for the city, coast and streamed mountain shadow tiles.
+ const stepShadow=compact?2:1
+ const smallerDepths=compact?new Uint16Array(3072*192):null
+ function shadowRows(ptr,width,rows){
+  const src=new Uint16Array(E.memory.buffer,ptr,width*rows)
+  if(!compact)return src
+  let j=0
+  for(let y=0;y<rows;y+=2)for(let i=y*width;i<(y+1)*width;i+=2){
+   const a=src[i],b=src[i+1],c=src[i+width],d=src[i+width+1]
+   smallerDepths[j++]=max(min(a,b),min(c,d),min(max(a,b),max(c,d)))
+  }
+  return smallerDepths.subarray(0,j)
+ }
  async function shadowAtlas(width,ptr,progress){
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,width,6144)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,width/stepShadow,6144/stepShadow)
   for(let y=0;y<6144;y+=384){
    if(y%768===0)await stage('LOADING SHADOWS',progress)
-   const rows=new Uint16Array(E.memory.buffer,ptr+y*width*2,width*384)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,width,384,gl.RED_INTEGER,gl.UNSIGNED_SHORT,rows)
+   const rows=shadowRows(ptr+y*width*2,width,384)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y/stepShadow,width/stepShadow,384/stepShadow,gl.RED_INTEGER,gl.UNSIGNED_SHORT,rows)
   }
  }
  textureUnit(8,gl.TEXTURE_2D,u.coast)
  await shadowAtlas(3328,E.coastShadows(),93)
  textureUnit(7,gl.TEXTURE_2D_ARRAY,u.alpine)
- gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,1024,568,SLOTS)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,1024/stepShadow,568/stepShadow,SLOTS)
  textureUnit(1,gl.TEXTURE_2D,u.shadows)
  await shadowAtlas(6144,E.atlas(),94)
  let grid=new Float32Array(320*480*4)
@@ -11572,9 +11615,28 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  }
  let lastSea=null
  let prevProbe=-1,lastX=1e4,lastZ=1e4,numIndices=0
+ const fixed=gl.createBuffer(),cityStride=compact?96:120
  function bind(buf){
   gl.bindBuffer(gl.ARRAY_BUFFER,buf)
-  for(let i=0;i<4;i++){gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);gl.enableVertexAttribArray(i)}
+  const packed=compact&&buf===fixed,stride=packed?32:40
+  for(let i=0;i<4;i++){
+   gl.vertexAttribPointer(i,i===3?1:3,packed&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,false,stride,i===3?stride-4:i*12)
+   gl.enableVertexAttribArray(i)
+  }
+ }
+ // Static tint originates as three bytes. Compact it in the engine's
+ // scratch buffer, preserving float positions, normals, UVs and flags.
+ function cityData(start,end){
+  const v=pack(start,end,0,0)
+  if(!compact)return v
+  const words=new Uint32Array(v.buffer,v.byteOffset,v.length)
+  let j=0
+  for(let i=0;i<v.length;i+=10){
+   for(let k=0;k<6;k++)words[j++]=words[i+k]
+   words[j++]=v[i+6]|v[i+7]<<8|v[i+8]<<16
+   words[j++]=words[i+9]
+  }
+  return words.subarray(0,j)
  }
  function pack(start,end,veh,hood){
   let p=E.pack(start,end,veh,hood)
@@ -11731,7 +11793,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,solarMap)
   gl.uniform1i(u.lightPass,0);gl.uniform1f(u.shadowSize,target)
  }
- let fixed=gl.createBuffer(),dyn=gl.createBuffer(),back=gl.createBuffer()
+ const dyn=gl.createBuffer(),back=gl.createBuffer()
  // Reuse the airport and neighborhood mesh across shadow, reflection and
  // main passes. A new buffer upload is needed only after a cell change.
  const streamed=gl.createBuffer()
@@ -11754,7 +11816,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.drawArrays(gl.TRIANGLES,0,count)
   gl.uniform3f(u.rigidShell,0,0,0)
  }
- let uploaded=false,carCount=-1,cachedShell=null,bayView=false
+ let uploaded=false,carCount=-1,cachedShell=null,bayView=false,carResident=false
  function drawRivals(glass,X,Y,Z,A,B,C,D,extent){
   if(typeof RivalModels!=='undefined'&&RivalModels.submit(gl,u,glass,X,Y,Z,A,B,C,D,extent))bind(dyn)
  }
@@ -11842,6 +11904,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   bind(dyn)
  }
  function drawCar(){
+  carResident=true
   const range=carRanges[vehicle],end=range[1]
   let first=range[0]
   gl.uniform1i(u.mode,1)
@@ -11878,7 +11941,17 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  function streamPrefix(){
   const cache=typeof Lands==='undefined'?null:Lands.cache
   staticEnd=cache?cache.end:dynamicStart
-  if(!cache||cache.epoch===built)return
+  if(!cache){
+   if(compact&&built!==-1){
+    // On return to Pacifica the streamed island is no longer drawn.
+    for(const buffer of [streamed,streamGlass]){
+     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
+    }
+    built=-1;glassCount=0
+   }
+   return
+  }
+  if(cache.epoch===built)return
   built=cache.epoch
   glassCount=E.glassTriangles()
   if(glassCount){
@@ -11912,10 +11985,10 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   bind(dyn)
  }
- bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*120,gl.STATIC_DRAW)
+ bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*cityStride,gl.STATIC_DRAW)
  for(let i=0;i<trailBase;i+=40000){
   if(i%80000===0)await stage('UPLOADING CITY',96+floor(2*i/trailBase))
-  gl.bufferSubData(gl.ARRAY_BUFFER,i*120,pack(i,min(trailBase,i+40000),0,0))
+  gl.bufferSubData(gl.ARRAY_BUFFER,i*cityStride,cityData(i,min(trailBase,i+40000)))
  }
  bind(back);let q=new Float32Array(30);q[0]=q[1]=q[11]=q[20]=-1;q[10]=q[21]=3
  gl.bufferData(gl.ARRAY_BUFFER,q,gl.STATIC_DRAW)
@@ -12015,6 +12088,12 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   const query=timerStart()
   streamPrefix()
   const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
+  if(compact&&flying&&carResident){
+   for(const buffer of [shellMesh,shellGlass,carMesh]){
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
+   }
+   cachedShell=null;glassShellSize=0;carResident=false
+  }
   gl.uniform1i(u.flying,+flying)
   if(typeof AirModels!=='undefined'&&AirModels.shade)AirModels.shade.upload(gl,u,castMap)
   if(flying){
@@ -12026,8 +12105,8 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    bind(fixed);gl.activeTexture(gl.TEXTURE7)
    for(let slot of changedPatches){
     let patch=horizon[slot];if(!patch)continue
-    gl.bufferSubData(gl.ARRAY_BUFFER,patch.first*120,pack(patch.first,patch.last,0,0))
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,slot,1024,568,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(E.memory.buffer,E.shadeTile(slot),1024*568))
+    gl.bufferSubData(gl.ARRAY_BUFFER,patch.first*cityStride,cityData(patch.first,patch.last))
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,slot,1024/stepShadow,568/stepShadow,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,shadowRows(E.shadeTile(slot),1024,568))
    }
    changedPatches.clear();clipped=null;lastX=1e6
   }
@@ -14415,7 +14494,7 @@ function coastalLife(){
 // Pack two tangent slopes, grain roughness and cavity occlusion into one
 // texture sample. The Sobel kernel wraps so the mip edges meet on long roads.
 function pavementRelief(source,stone){
- return texture(9,(b,n)=>{
+ return texture(images[source].width===256?8:9,(b,n)=>{
   if(surfaceScan(b,n,stone?3:1))return
   const input=new Uint8Array(E.memory.buffer,E.surface(source),n*n*4)
   const out=b.createImageData(n,n),dest=out.data,mask=n-1
@@ -16007,8 +16086,9 @@ const Transit=(()=>{
  const services=['SunDash','SunRide','Parcel','Freight','Bus','Chauffeur','Valet','Links shuttle']
  const requirements=[1,5,3,15,15,12,5,1]
  const rides=[['Economy',[1,5,6,7,9,10]],['Comfort',[1,7,9,10]],['XL',[1,9]],['Black',[7]],['Black SUV',[9]],['Executive',[7,10]],['Airport',[1,7,9,10]]]
+ const downtown=[2.57,31,0]
  function fresh(free=false){
-  return {format:1,gapMiles:gap/mile,fleet29:true,free,fast:true,cash:15000,xp:0,owned:[],planes:[],garages:[],hangars:[],car:5,paint:0xf4b443,island:0,unlocked:false,trained:false,position:[2.57,31,0],miles:0,airMiles:0,earn:0,costs:0,hours:0,onlineTime:0,stars:5,airStars:5,flights:0,jobs:0,offers:0,accepts:0,completed:0,dashEarn:0,history:[],fuel:{},wear:{},insurance:false,plan:null,upgrades:{},expenses:!free,series:[],planeFuel:{},job:null}
+  return {format:1,gapMiles:gap/mile,fleet29:true,free,fast:true,cash:15000,xp:0,owned:[],planes:[],garages:[],hangars:[],car:5,paint:0xf4b443,island:0,unlocked:false,trained:false,position:[...downtown],miles:0,airMiles:0,earn:0,costs:0,hours:0,onlineTime:0,stars:5,airStars:5,flights:0,jobs:0,offers:0,accepts:0,completed:0,dashEarn:0,history:[],fuel:{},wear:{},insurance:false,plan:null,upgrades:{},expenses:!free,series:[],planeFuel:{},job:null}
  }
  const level=s=>s.free?50:Math.min(50,1+Math.floor(s.xp/100)),rank=s=>levels.filter(a=>a[0]<=level(s)).at(-1)
  function spend(s,cost){
@@ -16097,7 +16177,7 @@ const Transit=(()=>{
   s.completed++;if(j.kind===0)s.dashEarn+=result.amount
   return result
  }
- return {connectors,turnNodes,curbs,upper,parking,cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
+ return {connectors,turnNodes,curbs,upper,parking,cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,downtown,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
 })()
 
 // East/up/north frame. SI internally. Independent of animation frame rate.
@@ -16115,6 +16195,11 @@ const Aviation=(()=>{
  ['Delta A350-900','Airbus',236000,443,64.75,66.8,768000,254,.018,93000,3.2,12000000],
  ['Airbus A380-800','Double deck',522000,845,79.75,72.72,1260000,250,.019,186000,7.4,20100000]
  ].map(([name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price],id)=>({name,kind,mass,area,span,length,thrust,cruise,cd,tank,burn,price,id,prop:id<2,level:[18,20,21,24,25,28,30][id]}))
+ // Game tuning in degrees per second. Separate response rates give
+ // light trainers, fighters and long-span transports different inertia.
+ const controls=[
+  [52,23,13],[32,14,9],[38,16,10],[134,48,24],[28,13,8],[21,10,7],[17,8,6]
+ ]
  const runways=[[0,4419.6,60.96],[-1080,3657.6,60.96],[1160,3048,45.72],[-1780,2560.32,45.72]]
  function runwayName(id,from){
   return (from?'27':'09')+['C',from?'L':'R',from?'R':'L','S'][id]
@@ -16218,9 +16303,12 @@ const Aviation=(()=>{
   const speed=hypot(vx,vz,vy),fwd=vx*sy+vz*cy,side=vx*cy-vz*sy
   const along=s.vx*sy+s.vz*cy,slip=s.vx*cy-s.vz*sy
   const air=max(0,fwd*ct+vy*st),q=.5*rho*speed*speed
-  const alpha=atan2((fwd*st-vy*ct)*cr+side*sr,max(4,air))
-  const beta=atan2(side*cr+(vy*ct-fwd*st)*sr,max(8,air))
-  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225)
+  // Resolve the airstream against the banked wing. Right wing down
+  // rotates body up toward the right and body right toward the ground.
+  const down=fwd*st-vy*ct
+  const alpha=atan2(down*cr-side*sr,max(4,air))
+  const beta=atan2(side*cr+down*sr,max(8,air))
+  s.aoa=alpha/rad;s.ias=speed*sqrt(rho/1.225);s.slipAngle=beta/rad
   const stallAngle=(15.6-1.1*s.flapTravel)*rad
   const cl0=.24+.19*s.flapTravel,slope=5.25
   const stallSpeed=sqrt(2*mass*g/(rho*m.area*(cl0+slope*stallAngle)))
@@ -16239,7 +16327,7 @@ const Aviation=(()=>{
   s.rangeToAim=aim
   const auto=s.ap&&s.battery
   let pitch=c.pitch||0,roll=c.roll||0,rudder=c.rudder||0
-  let gamma=atan2(s.vy,max(5,along)),targetPitch,bank
+  let targetPitch,bank
   let height=s.targetAlt,target=s.targetSpeed
   let descending=aim<height*20+3500&&s.nav
   // Intercept the glide from below. Do not enter final on liftoff.
@@ -16293,12 +16381,20 @@ const Aviation=(()=>{
   s.spool+=((s.engine?max(.045,s.reverse?.65:s.throttle):0)-s.spool)*(1-exp(-dt/(prop?.56:1.65)))
   s.fuel=max(0,s.fuel-dt*m.burn*(s.engine?.09+.91*s.spool:0))
   const thrust=m.thrust*s.spool*(rho/1.225)**.76*max(.26,1-(prop?.60:.21)*speed/m.cruise)*(s.reverse&&s.ground?-.52:1)
-  let stall=clip((abs(alpha)-stallAngle)/.2,0,1)
-  s.stall=!s.ground&&(abs(alpha)>stallAngle||speed<stallSpeed*.93)
+  // Airflow detaches progressively beyond the critical angle. Lowering
+  // the nose restores attached flow with a short lag, even at low speed.
+  const excess=abs(alpha)-stallAngle
+  const detached=s.ground?0:clip(excess/.19,0,1)
+  const previous=s.separation||0
+  const stall=s.separation=previous+(detached-previous)*(1-exp(-dt/(detached>previous?.1:.29)))
+  s.stall=!s.ground&&(excess>0||stall>.17)
+  s.slow=!s.ground&&!s.stall&&speed<stallSpeed*.96
   s.overspeed=s.ias>m.cruise*1.11||s.gearDown>.1&&s.id>0&&s.ias>m.cruise*.79
   let cl=clip(cl0+alpha*slope,-1.3,2.02)*(1-.69*stall)*(s.spoilers?.37:1)
-  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.39*exp(-h/(m.span*.20)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
-  const inertia=clip(1.22-m.length*.009,.53,1.2),authority=clip(speed/stallSpeed,.12,1.18)
+  let lift=q*m.area*cl,drag=q*m.area*(m.cd+.045*cl*cl*(1-.43*exp(-max(0,s.agl??h)/(m.span*.22)))+.011*s.flapTravel+s.gearDown*.023+(s.spoilers?.14:0)+.36*stall+.45*beta*beta)
+  const inertia=clip(1.22-m.length*.009,.53,1.2)
+  const authority=clip((speed/stallSpeed)**2,.08,1.15)*(1-.48*stall)
+  const [rollLimit,pitchLimit,yawLimit]=controls[s.id]
   const assist=s.mode===0?1:s.mode===1?.38:0
   if(!auto){
    const trim=(mass*g/(max(1,q)*m.area*max(.7,cr))-cl0)/slope
@@ -16306,31 +16402,54 @@ const Aviation=(()=>{
    bank=roll*.71
   }
   const flightRate=auto||s.mode===0?clip((targetPitch-s.pitch)*2.5,-.62,.62):pitch*.58-(alpha-.04)*.58-.08*s.pitch
-  const groundPitch=along>s.vr*.93&&!(s.ground&&s.airborne)?(auto?.156:Math.max(0,pitch)*.195):0
-  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-stall*.35
-  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?(bank-s.roll)*2.5:roll*1.52-s.roll*assist
+  const groundPitch=fwd>s.vr*.93&&!s.airborne?(auto?.156:Math.max(0,pitch)*.195):0
+  const pitchRate=s.ground?(groundPitch-s.pitch)*3.1:flightRate-Math.sign(alpha)*stall*.43
+  const rollRate=s.ground?-s.roll*5:auto||s.mode===0?wrap(bank-s.roll)*2.5:roll*rollLimit*rad-s.roll*assist
   const yawRate=s.ground?rudder*min(.6,abs(along)*.065)/(1+.013*abs(along)):
-    g*sr/max(9,speed*max(.3,cr))+rudder*.21+beta*(auto?.32:1.3)
-  s.q+=(pitchRate*authority-s.q)*dt*5.2*inertia
-  s.p+=(rollRate*authority-s.p)*dt*5.1*inertia
+    lift*sr/(mass*max(12,speed))+rudder*yawLimit*rad*authority+beta*(auto?.32:1.3)
+  const turnLimit=rollLimit*rad,rotationLimit=pitchLimit*rad
+  s.q+=(clip(pitchRate*authority,-rotationLimit,rotationLimit)-s.q)*(1-exp(-dt*5.2*inertia))
+  s.p+=(clip(rollRate*authority,-turnLimit,turnLimit)-s.p)*(1-exp(-dt*5.1*inertia))
   s.r+=(yawRate-s.r)*dt*(s.ground?9:3.4)
   s.pitch=clip(s.pitch+s.q*dt,-1.46,1.46);s.roll=wrap(s.roll+s.p*dt);s.yaw=wrap(s.yaw+s.r*dt)
-  const acc=(thrust*ct-drag*cos(gamma)-lift*sin(gamma)*cr)/mass
-  const axial=s.ground?acc-(s.brake?(weather?.34:.47):.018)*g:acc
-  const lateral=lift*sr/mass-q*m.area*.68*beta/mass
-  const v=s.ground?max(0,along+axial*dt):along+axial*dt,u=s.ground?slip*exp(-dt*6):slip+lateral*dt
+  // Wind axes in the horizontal heading frame (forward, right, up).
+  // Lift is perpendicular to both airflow and wing span. Drag opposes
+  // the air-relative velocity, including vertical gusts and sideslip.
+  const inv=1/max(.01,speed),fx=fwd*inv,fy=vy*inv,fz=side*inv
+  const lx=-fz*ct*sr-fy*cr,lz=(fx*ct+fy*st)*sr,ly=fx*cr-fz*st*sr
+  const liftScale=lift/max(.01,hypot(lx,ly,lz))
+  const sideForce=-q*m.area*.68*beta
+  const acc=(thrust*ct-drag*fx+liftScale*lx+sideForce*(lz*fy-ly*fz))/mass
+  const lateral=(-drag*fz+liftScale*lz+sideForce*(ly*fx-lx*fy))/mass
+  const normal=(thrust*st-drag*fy+liftScale*ly+sideForce*(lx*fz-lz*fx))/mass
+  // Wheel braking builds as weight returns to the tires. Spoilers dump
+  // lift after touchdown, reverse thrust stays independent of grip.
+  const wet=clip((weather-.18)/.82,0,1),weight=clip(1-normal/g,0,1.5)
+  const rolling=(s.brake?.47-.13*wet:.018)*weight*g
+  const v=s.ground?max(0,along+(acc-rolling)*dt):along+acc*dt
+  const u=s.ground?slip*exp(-dt*(6-1.45*wet)):slip+lateral*dt
+  s.loadFactor=s.ground?1:(normal*ct*cr-acc*st*cr+lateral*sr)/g
   s.vx=v*sy+u*cy;s.vz=v*cy-u*sy
-  const normal=(thrust*st+lift*cr*cos(gamma)-drag*sin(gamma))/mass
-  if(s.ground&&(along<stallSpeed*.85||normal<g||s.brake))s.vy=0
+  if(s.ground&&(fwd<stallSpeed*.85||normal<g||s.brake))s.vy=0
   else s.vy+=dt*(normal-g)
   s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.distance+=dt*hypot(s.vx,s.vz)
-  s.gearLoad*=exp(-dt*6)
+  // Damped shock strut travel drives the wheels and cockpit together.
+  const sag=s.ground?.12*weight:0
+  s.strutRate=(s.strutRate||0)+dt*(145*(sag-s.gearLoad)-18*(s.strutRate||0))
+  s.gearLoad=clip(s.gearLoad+dt*s.strutRate,0,1)
   if(s.y<=H){
    if(!s.ground){
     const k=runway(s.x,s.z)
-    s.impact=abs(s.vy);s.landed=k;s.gearLoad=min(1,s.impact/4)
-    s.damage=clip((s.impact-2)*.14+abs(s.roll)*.82,0,1)
+    const sink=abs(s.vy)
+    s.impact=max(s.impact,sink);s.landed=k;s.strutRate=min(21,sink*4.1)
+    s.damage=max(s.damage,clip((sink-2)*.14+abs(s.roll)*.82,0,1))
     if(!s.gear||s.gearDown<.975||k<0||abs(s.roll)>.32||s.impact>7.2||abs(slip)>10){s.failed='Hard landing or outside a runway';return}
+   }
+   // A firm arrival can rebound. Do not latch rollout or autobrakes
+   // until the aircraft settles, and retain the worst impact for grading.
+   if(!s.ground&&s.vy< -3.6&&!s.spoilers&&v>stallSpeed*.9){
+    s.vy=min(1.65,(-s.vy-3.6)*.55);s.y=H+.001;s.phase='Bounce'
+    s.bounces=(s.bounces||0)+1;s.alt=.001;return
    }
    s.ground=true;s.y=H;s.vy=0
    if(s.taxi){
@@ -16343,7 +16462,7 @@ const Aviation=(()=>{
    s.ground=false;if(s.y>H+1)s.airborne=true
   }
   s.alt=max(0,s.y-H);s.maxAlt=max(s.alt,s.maxAlt)
-  s.comfort=max(1,s.comfort-dt*(max(0,abs(normal/g-1)-.52)*.12+(s.stall?.2:0)))
+  s.comfort=max(1,s.comfort-dt*(max(0,abs(s.loadFactor-1)-.52)*.12+(s.stall?.2:0)))
   s.phase=s.secured?'Parked':s.ground?(s.airborne?'Rollout':s.brake?'Stand':s.taxi||v<10?'Taxi':'Takeoff'):land?(h<15?'Flare':aim<2000?'Final':'Descent'):s.vy>2||!s.airborne?'Climb':s.vy< -2?'Descent':'Cruise'
  }
  return {routes,fixes,fixNames,aimOffset,deviation,routeLength,nextFix,types,start,apron,lineup,step,runway,runways,allowed,runwayName}
@@ -18049,11 +18168,14 @@ const AirModels=(()=>{
   return m
  }
  const submissions=[],coats=new Map(),inFlight=new Map(),retry=new Map()
- const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
- // Estimated resident MiB per UV2 pack, including full mip chains and buffers.
- // This ceiling only defers traffic. The selected aircraft always gets its
- // original mesh and every paint sheet at source resolution.
- const residentMiB=[139,65,26,88,6,108,11]
+ const compact=globalThis.matchMedia?.('(pointer:coarse)')?.matches||globalThis.navigator?.deviceMemory<=4||Math.min(globalThis.innerWidth||Infinity,globalThis.innerHeight||Infinity)<=540
+ // UV2 paint sheets are square. Request a smaller decode of the largest
+ // packs on phones. Preserve every sheet, mesh index and control surface.
+ const phoneMaps=[[512,512,512,512,1024,1024,512,1024,1024,1024],[1024,1024,1024],[],[2048],[],[2048,1024],[]]
+ // Upper estimates in MiB for compact mip chains plus geometry. Reserve
+ // room for the player before loading additional aircraft at the gates.
+ const residentMiB=[42,17,26,24,6,28,11]
+ let decoding=Promise.resolve()
  let frameNumber=0,decodedBytes=0,selected=null
  function evict(id,coat){
   coat.dispose?.()
@@ -18064,7 +18186,7 @@ const AirModels=(()=>{
  function prioritize(id){
   if(!compact||selected===id)return
   selected=id
-  if(id===null)return
+  for(const old of fine.keys())if(old!==id)fine.delete(old)
   for(const [other,task] of inFlight)if(other!==id){
    task.controller?.abort()
    inFlight.delete(other)
@@ -18135,28 +18257,44 @@ const AirModels=(()=>{
   return joined.buffer
  }
  async function getCoat(id,signal){
+  if(signal?.aborted)throw Error('Aircraft changed')
   const data=await coatData(id,signal)
   const {end,nv,nf,batches,sizes,length,total}=coatHeader(data,id)
   if(total!==data.byteLength)throw Error('Incomplete aircraft payload')
   const vertices=new Uint8Array(data,4+end,length)
   const order=new Uint32Array(data,4+end+length,nf*3)
   let cursor=4+end+length+nf*12
-  async function decode(n){
+  async function decode(n,index){
    if(signal?.aborted)throw Error('Aircraft changed')
    const bytes=new Uint8Array(data,cursor,n);cursor+=n
    const blob=new Blob([bytes],{type:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp'})
+   const side=compact&&phoneMaps[id][index]
+   let image
    if(typeof createImageBitmap==='function'){
-    try{return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
+    const options={premultiplyAlpha:'none',colorSpaceConversion:'none'}
+    if(side)Object.assign(options,{resizeWidth:side,resizeHeight:side,resizeQuality:'high'})
+    try{image=await createImageBitmap(blob,options)}catch{}
    }
-   const image=new Image(),url=URL.createObjectURL(blob)
-   try{image.src=url;await image.decode();return image}finally{URL.revokeObjectURL(url)}
+   if(!image){
+    image=new Image()
+    const url=URL.createObjectURL(blob)
+    try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
+   }
+   if(signal?.aborted){image.close?.();throw Error('Aircraft changed')}
+   if(!side||image.width<=side)return image
+   // Some browsers accept resize options but return the original image.
+   const tile=document.createElement('canvas')
+   tile.width=tile.height=side
+   try{tile.getContext('2d').drawImage(image,0,0,side,side)}finally{image.close?.()}
+   tile.close=()=>{tile.width=tile.height=1}
+   return tile
   }
   // Avoid simultaneous large decoder scratch buffers on phones. An aborted
   // fetch can still finish decoding an image already handed to the browser.
   let images=[]
   if(compact){
    try{
-    for(const n of sizes)images.push(await decode(n))
+    for(const n of sizes)images.push(await decode(n,images.length))
    }catch(error){
     for(const image of images)image.close?.()
     throw error
@@ -18171,11 +18309,13 @@ const AirModels=(()=>{
   if(clock<(retry.get(id)||0))return
   if(compact&&id!==selected){
    if(inFlight.size||selected!==null&&!coats.has(selected))return
-   if(decodedBytes+residentMiB[id]*1048576>176*1048576)return
+   if(decodedBytes+residentMiB[id]*1048576>56*1048576)return
   }
   const controller=compact&&typeof AbortController!=='undefined'?new AbortController():null
   const task={controller}
-  task.promise=getCoat(id,controller?.signal).then(item=>{
+  const run=()=>getCoat(id,controller?.signal)
+  const result=compact?decoding.then(run):run()
+  task.promise=result.then(item=>{
    if(inFlight.get(id)!==task){
     for(const image of item.images)image.close?.()
     return
@@ -18186,6 +18326,7 @@ const AirModels=(()=>{
   }).finally(()=>{
    if(inFlight.get(id)===task)inFlight.delete(id)
   })
+  if(compact)decoding=task.promise
   inFlight.set(id,task)
   return task.promise
  }
@@ -18193,7 +18334,9 @@ const AirModels=(()=>{
   if(fine.has(id)||pending.has(id)||(failed.get(id)||0)>clock)return
   pending.add(id)
   try{
-   fine.set(id,mesh(await stream('flight-'+id,'.bin',failed.has(id)),id))
+   const data=await stream('flight-'+id,'.bin',failed.has(id))
+   if(compact&&selected!==id&&typeof hardware!=='undefined'&&hardware)return
+   fine.set(id,mesh(data,id))
    dirty=true;failed.delete(id)
   }catch{failed.set(id,clock+25)}
   finally{pending.delete(id)}
@@ -18384,7 +18527,7 @@ const AirModels=(()=>{
   const waiting=compact&&hardware&&ai&&selected!==null&&selected!==id&&!coats.has(selected)
   if(nearby&&!waiting){
    if(hardware)loadCoat(id)
-   if(!fine.has(id)&&!pending.has(id))loadFallback(id)
+   if((!ai||!compact||!hardware)&&!fine.has(id)&&!pending.has(id))loadFallback(id)
   }
   const coat=hardware&&nearby&&coats.get(id)
   const detail=nearby&&fine.get(id)
@@ -18511,7 +18654,15 @@ const AirModels=(()=>{
   if(!inFlight.has(id)&&retry.has(id))return 'failed'
   return 'loading'
  }
- return {load,begin,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
+ function release(){
+  if(!compact)return
+  selected=null
+  for(const task of inFlight.values())task.controller?.abort()
+  inFlight.clear();submissions.length=0
+  for(const [id,coat] of coats)evict(id,coat)
+  fine.clear()
+ }
+ return {load,begin,release,submissions,shade,textured:id=>coats.has(id),detail,basic,structure,draw,ready:id=>fine.has(id)}
 })()
 
 // Stream visible road tiles directly into the existing scene buffer.
@@ -24970,7 +25121,8 @@ const Aurelia=(()=>{
    return '<div class="aurStop"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="'+hue(p)+'" stroke-width="1.75" stroke-linejoin="round"><path d="'+symbol(p)+'"/></svg>'+
    '<span>'+p.name+(visited(p)?' <b class="aurCheck" aria-label="Visited">✓</b>':'')+'</span><button data-route="'+n+'">Route</button>'+(free?'<button data-go="'+n+'">Go</button>':'')+'</div>'
   }
-  panel.innerHTML='<h2>Aurelia Motor Park</h2>'+motors.courses.map(trial).join('')+
+  panel.innerHTML=(Dispatch.canReturn()?'<button class="aurReturn" data-pacifica><span>Teleport to Pacifica</span><span>Downtown ↗</span></button>':'')+
+   '<h2>Aurelia Motor Park</h2>'+motors.courses.map(trial).join('')+
    (canDrive?'':'<p>Finish your trip or rental to race.</p>')+
    '<div class="aurProgress"><span>Places visited</span><progress max="'+poi.length+'" value="'+count+'"></progress><b>'+count+' / '+poi.length+'</b></div>'+
    '<h2>Highlands</h2>'+natural.map(stop).join('')+
@@ -24979,6 +25131,7 @@ const Aurelia=(()=>{
   panel.onclick=e=>{
    const btn=e.target.closest('button')
    if(!btn||btn.disabled)return
+   if(btn.hasAttribute('data-pacifica'))return Dispatch.returnToPacifica()
    const {go,route,trial,grid}=btn.dataset
    if(grid!=null)motors.start(+grid,true)
    else if(trial!=null)motors.start(+trial)
@@ -25702,7 +25855,14 @@ function applyStyle(c){
  rememberPaint()
 }
 let edition=null,editionCabin=false,editionRequest=0
-async function decodeEdition(car,signal=null){
+let editionFetch=null
+function abortEdition(){
+ if(!editionFetch)return
+ editionFetch.controller.abort()
+ delete editionFetch.car.pending
+ editionFetch=null
+}
+async function decodeEdition(car,signal=null,player=!signal){
  if(car.parts)return
  const key=car.source||car.id,src=collectionFiles[key]
  let bytes
@@ -25712,7 +25872,9 @@ async function decodeEdition(car,signal=null){
   if(!response.ok)throw Error('Missing vehicle')
   bytes=await response.arrayBuffer()
  }
- const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ if(signal?.aborted)throw Error('Vehicle changed')
+ const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'),{signal:signal||undefined})).arrayBuffer()
+ if(signal?.aborted)throw Error('Vehicle changed')
  const view=new DataView(raw),parts=[]
  let pos=0,total=0
  while(pos<raw.byteLength){
@@ -25763,7 +25925,7 @@ async function decodeEdition(car,signal=null){
  if(total<(key==='cyber'?3000:6000))throw Error('Empty vehicle')
  car.bounds=garageBounds(parts)
  car.parts=parts
- if(signal)return
+ if(!player)return
  // Bound decoded mesh memory. Vehicle bytes remain available through the browser cache.
  for(const other of collection)if(other!==edition&&other!==car&&!other.pending){delete other.parts;delete other.bounds}
 }
@@ -25811,14 +25973,28 @@ async function selectEdition(c,restore=false){
  }
  c.button.setAttribute('aria-busy','true')
  $('editionStatus').textContent='Loading '+c.name+'…'
- try{await (c.pending??=decodeEdition(c))}catch(err){
+ if(mobileDisplay){
+  if(editionFetch?.car!==c)abortEdition()
+  cabinFetch?.abort()
+  guardLoad()
+  editionFetch??={controller:new AbortController(),car:c}
+ }
+ const task=c.pending??=decodeEdition(c,editionFetch?.controller.signal??null,true)
+ try{await task}catch(err){
   if(id===editionRequest)$('editionStatus').textContent='Model unavailable. Reconnect and tap to retry.'
   return
- }finally{delete c.pending;c.button.removeAttribute('aria-busy')}
+ }finally{
+  if(c.pending===task){
+   delete c.pending
+   if(editionFetch?.car===c)editionFetch=null
+  }
+  if(!c.pending)c.button.removeAttribute('aria-busy')
+ }
  if(id!==editionRequest||s!==Dispatch.state)return
  if(!restore&&inGarage&&$('pausePane').hidden){syncEdition();return}
  if(restore){
   if(s.car!==c.base||s.edition!==c.id)return
+  guardLoad()
   edition=c
   applyStyle(c);loadVehicle(c.base);describeCar();dirty=true
  }else{
@@ -25827,7 +26003,6 @@ async function selectEdition(c,restore=false){
    return
   }
   if(race)closeRace()
-  applyStyle(c);loadVehicle(c.base)
   selectAngle(4)
   selectView(0);orbit=.33
   Dispatch.persist()
@@ -28426,16 +28601,29 @@ const Dispatch=(()=>{
   if(mods.includes('Suspension'))v.height*=.85
   return v
  }
- function choose(i,restore=false,custom=null){
+ function choose(i,restore=false,custom=null,departing=false){
   if(!s.free&&!s.owned.includes(i)&&!trial&&s.rental?.id!==i)return false
   if(s.rental&&s.rental.id!==i||s.leases?.[i]||Company.busy(s,false,i))return false
   if(s.job&&!restore){flash('Finish the current trip first');return false}
+  guardLoad()
   editionRequest++
+  abortEdition()
+  cancelOpeningCar()
   const saved=custom||(restore&&collection.find(c=>c.base===i&&c.id===s.edition))||defaults[i]
-  edition=custom||(saved?.parts?saved:null)
-  s.edition=(custom||saved)?.id||null
-  if(saved&&!edition)selectEdition(saved,true)
-  else if(saved&&!custom)applyStyle(saved)
+  edition=departing?null:custom||(saved?.parts?saved:null)
+  if(mobileDisplay&&!edition?.original){
+   cabinFetch?.abort()
+   if(localDriver.renderer)releaseCabin()
+  }
+  s.edition=saved?.id||null
+  if(!departing&&saved){
+   if(!edition){
+    selectEdition(saved,true)
+    // On a warm connection, avoid building and uploading the temporary
+    // vehicle just before replacing it with the saved one.
+    if(restore&&mobileDisplay&&hardware)openingCar={model:saved,until:performance.now()+2000}
+   }else if(!edition.original)applyStyle(saved)
+  }
   s.car=i
   const base=i<16?i:configs[i-16][0]
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
@@ -28444,7 +28632,9 @@ const Dispatch=(()=>{
   let strip=$('garageRatings')
   if(!strip){strip=document.createElement('div');strip.id='garageRatings';$('showroomPage').prepend(strip)}
   strip.innerHTML=VehicleCondition.ratings(ratings,T.prices[i])+'<small>Reliability in game miles · Repair cost per 10% body damage before insurance</small>'
-  loadVehicle(base);speed=0;clearDynamics();restoreDamage();resetLabel();doors=false;trailer=null;cam=0;orbit=0
+  if(departing||openingCar)parkVehicle()
+  else loadVehicle(base)
+  speed=0;clearDynamics();restoreDamage();resetLabel();doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
   describeCar();$('launchInfo').hidden=!models[base].coldGas;dirty=true
   return true
@@ -28455,7 +28645,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34.1</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -28511,7 +28701,7 @@ const Dispatch=(()=>{
  function begin(v,departing=false){
   tourFocus=tourResult=cupResult=null;fareUntil=0;lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
-  clearNav();paint=legalShade(s.paint);choose(s.car,true);reset(...s.position,0,0,true)
+  clearNav();paint=legalShade(s.paint);choose(s.car,true,null,departing);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
   if(s.job)navigate(active())
   close();persist();if(!departing)flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Race in the Coast Cup or take a job')
@@ -29006,6 +29196,24 @@ const Dispatch=(()=>{
   items.sort((a,b)=>near(a)-near(b))
   return items.slice(0,40).map(p=>button(`<span>${p.name}<br><small>${p.type} · ${miles(near(p))}</small></span><span class="mint">${p.type==='Food'?T.demand(p,islandHour,rain).toFixed(2)+'×':'↗'}</span>`,()=>{navigate(p);close()},'listPoint',!!plane)).join('')||info('No matching destinations nearby.')
  }
+ // This is a ground move in Free Roam. Never run flight settlement or
+ // replace the vehicle, garage or Career save when changing islands.
+ const canReturn=()=>started&&s.free&&s.island===1&&!plane&&!s.job&&!s.rental&&!trial&&!race
+ function returnToPacifica(){
+  if(!canReturn())return
+  if(!$('gpsPane').hidden)gps(false)
+  if(!overlay.hidden)close()
+  clearNav()
+  // Offer addresses and the directory filters belong to the old island.
+  offer=null;shiftTime=0;query='';filter='All';hold=0;doors=false
+  guardLoad()
+  s.island=0
+  Lands.invalidate()
+  reset(...T.downtown)
+  if(trailer)trailer.a=yaw
+  persist()
+  flash('Downtown · Pacifica')
+ }
  function world(){
   if(plane){
    const p=plane
@@ -29015,7 +29223,9 @@ const Dispatch=(()=>{
     actions(button('Flight controls',()=>open('Flight')),link('Resume flight',close))
   }
   return `<canvas id="islands" class="world" width="1100" height="350"></canvas>`+
-  info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.')+
+  (s.free&&s.island?actions(button('Teleport to Pacifica',returnToPacifica,'seaButton',!canReturn()))+
+   info(canReturn()?'Go straight to Downtown with your current vehicle.':'Finish your current activity before returning to Pacifica.'):
+   info(s.unlocked?(s.free?'Fly to Aurelia. You can teleport back in Free Roam.':'Aurelia unlocked · Air travel required both ways.'):'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.'))+
   (s.free?'':passportLink())+actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
   `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All',...(s.island?['Explore']:[]),'Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
  }
@@ -29529,7 +29739,9 @@ const Dispatch=(()=>{
   const step=(text,done)=>'<li class="'+(done?'mint':'')+'">'+(done?'✓  ':'○  ')+text+'</li>'
   return card(row(contracts[contract],'RWY '+A.runwayName(p.lane,p.from))+
    '<ul class="checklist">'+step('Electrical power and engine',p.battery&&p.engine)+step('Tower clearance',atc)+step('Taxi and rotate',p.airborne)+step('Climb through 400 ft',p.maxAlt>=122)+step('Reach the destination approach',p.airborne&&p.rangeToAim<2150)+step('Configure landing gear and flaps',p.airborne&&p.gearDown>.975&&p.flapTravel>0&&p.rangeToAim<2150)+step('Land and brake',p.secured)+'</ul>'+
-   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★']]))
+   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★'],
+    ['Angle of attack',p.ground?'—':p.aoa.toFixed(1)+'°'],['Load factor',(p.loadFactor??1).toFixed(2)+' g'],
+    ['Sideslip',p.ground?'—':(p.slipAngle??0).toFixed(1)+'°'],['Wind',round(p.wind*1.944)+' kt']]))
  }
 
  function hangar(){
@@ -29626,6 +29838,14 @@ const Dispatch=(()=>{
   if(contract===6)changeSky(6)
   if(contract===7)changeSky(4)
   persist();online=false;offer=null;clearNav();inputs={};atc=0;lastAltitude=0;look=0
+  guardLoad()
+  if(mobileDisplay){
+   // Stop garage work before decoding aircraft maps. Restore through the
+   // saved edition on exit, including when boarding from the terminal.
+   editionRequest++;abortEdition();cabinFetch?.abort()
+   cancelOpeningCar();edition=null;parkVehicle();localSelection()
+   releaseCabin()
+  }
   AirModels.load(id)
   plane=A.start(id,s.island,cold,lane);if(longTaxi)A.apron(plane);plane.via=airway;plane.mode=airMode;plane.training=contract===0
   plane.payload=loadPlan(A.types[id]).payload
@@ -29667,11 +29887,14 @@ const Dispatch=(()=>{
  }
  function deplane(){
   airTilt.stop()
-  if(mobileDisplay)airCanvas.width=airCanvas.height=1
+  if(mobileDisplay){
+   AirModels.release()
+   airCanvas.width=airCanvas.height=1
+  }
   plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
-  reset(p.x,p.z,PI);resize();choose(s.car);close();persist()
+  reset(p.x,p.z,PI);resize();choose(s.car,true);close();persist()
   if(s.island)flash('Welcome to Aurelia · Open Explore for the highlands and circuits')
  }
  function command(k){
@@ -29852,7 +30075,7 @@ const Dispatch=(()=>{
    const mark='translate('+round(airTilt.stick.roll*6)+' '+round(airTilt.stick.pitch*6)+')'
    if(tiltDot.getAttribute('transform')!==mark)tiltDot.setAttribute('transform',mark)
   }
-  advisory.classList.toggle('alert',!!(p.stall||p.overspeed||p.terrainWarning))
+  advisory.classList.toggle('alert',!!(p.stall||p.slow||p.overspeed||p.terrainWarning))
  }
  function navDisplay(p,m,ctx,compact){
   const dim=min(154,innerWidth*.162,innerHeight*.22),s=w/innerWidth*dim/150
@@ -29948,7 +30171,9 @@ const Dispatch=(()=>{
    E.localCamera(X-x,V-z,Lands.localFirst)
    E.flightView(1,sin(bank),cos(bank))
    E.planar(0,0,0,0,0,0,0,1,0,1,0,0)
-   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,...carRanges[vehicle],dynamicStart,1,0,dynamicStart)
+   // Direct flight entry has no parked car mesh. Pass an empty range
+   // even if Safe Mode took over after the flight was already underway.
+   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,0,0,dynamicStart,1,0,dynamicStart)
    E.flightView(0,0,1);E.localCamera(0,0,-1)
    if(!frame||frame.width!==w||frame.height!==h)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,ptr,w*h*4),w,h)
    ctx.putImageData(frame,0,0)
@@ -30148,7 +30373,8 @@ const Dispatch=(()=>{
    texture==='loading'?'Loading original aircraft and textures…':
    texture==='failed'?'Using backup aircraft · Retrying textures…':
    texture==='software'&&p.elapsed<12?'Software display · Textures need WebGL 2':'')
-  const msg=p.terrainWarning?'Terrain ahead · Climb':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
+  const msg=p.terrainWarning?'Terrain ahead · Climb':p.stall?'Stall · Lower the nose and level the wings':
+   p.slow?'Low airspeed · Add power':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
   if(compact)showReadings(p,kn,ft,hdg,msg,textureHint||'')
   else{rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)}
   ctx.restore()
@@ -30400,7 +30626,7 @@ const Dispatch=(()=>{
   }
   persist()
  }
- return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,recordDamage,restoreDamage,resetLabel,paidCar,bill,
+ return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,recordDamage,restoreDamage,resetLabel,paidCar,bill,canReturn,returnToPacifica,
   get state(){return s},get plane(){return plane},get boarding(){return hold},get doors(){return doors},get trailer(){return trailer},get started(){return started},get page(){return page},
   get busy(){return !!(trial||s.rental||s.job||plane)},get onIsland(){return s.island===1},
   poll(){if(plane)try{joystick=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}},
@@ -32102,6 +32328,12 @@ const turfAtlas=texture(8,(_b,n)=>makeTurf(n))
 const garageBase=E.size()
 const factoryRanges=carRanges.slice()
 let dynamicStart=garageBase
+function parkVehicle(){
+ restorePanels()
+ editionCabin=false
+ Lands.invalidate()
+ E.rewind(garageBase);dynamicStart=garageBase
+}
 function loadVehicle(i,cabin=false){
  restorePanels()
  editionCabin=cabin
@@ -32159,11 +32391,9 @@ try{
  low=['safeMode','lite','lo'].includes(detail);balanced=detail==='regular'||detail==='balanced'
  superUltra=detail==='super'||detail==='cinema';ultra=detail==='ultra'||superUltra
 }catch{}
-// A phone can have a 3× display and a fast GPU while still having a small
-// per-tab working set. Limit the physical targets independently of car detail.
-const mobileDisplay=matchMedia('(pointer:coarse)').matches||globalThis.navigator?.deviceMemory<=4
 let gpuContext=null
 function releaseGPU(){
+ AirModels.release()
  hardware=null;$('gpu').hidden=true
  try{gpuContext?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
  gpuContext=null
@@ -32891,14 +33121,18 @@ function calibrateCockpit(rig){
 const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},idle:null,request:0}
 const seatFields=['seatX','seatY','seatZ']
 const originalStatus=$('originalStatus')
+function releaseCabin(){
+ clearTimeout(localDriver.idle)
+ localDriver.renderer?.dispose()
+ Object.assign(localDriver,{rig:null,renderer:null,car:null})
+}
 function localSelection(){
  const active=!!edition?.original
  clearTimeout(localDriver.idle)
  if(!active&&localDriver.renderer){
   localDriver.idle=setTimeout(()=>{
    if(edition?.original||!localDriver.renderer)return
-   localDriver.renderer.dispose()
-   Object.assign(localDriver,{rig:null,renderer:null,car:null})
+   releaseCabin()
   },typeof mobileDisplay!=='undefined'&&mobileDisplay?350:20000)
  }
  document.body.classList.toggle('localModel',active)
@@ -32989,7 +33223,7 @@ function importCabinRenderer(){
  if(cabinImport)return cabinImport
  cabinImport=new Promise((resolve,reject)=>{
   const tag=document.createElement('script')
-  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js?v=34'
+  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js?v=34.1'
   tag.onload=()=>resolve(window.OriginalDriver)
   tag.onerror=()=>{cabinImport=null;reject(Error('Cannot load the cabin renderer. Please reconnect.'))}
   document.head.appendChild(tag)
@@ -33009,6 +33243,7 @@ async function cabinData(key,signal){
 let cabinFetch=null,cabinQueue=Promise.resolve()
 async function loadCabin(m,b){
  if(!allowLocal())return
+ if(mobileDisplay){abortEdition();guardLoad()}
  cabinFetch?.abort()
  const controller=cabinFetch=new AbortController()
  const generation=++localDriver.request,request=++editionRequest
@@ -33023,7 +33258,7 @@ async function loadCabin(m,b){
     if(!live())return
     const data=await Promise.all([importCabinRenderer(),cabinData(m.key,controller.signal)])
     if(!live())return
-    api=data[0];rig=await api.load(data[1])
+    api=data[0];rig=await api.load(data[1],mobileDisplay?controller.signal:undefined)
    }
    if(typeof mobileDisplay!=='undefined'&&mobileDisplay){
     const task=cabinQueue.then(load)
@@ -33054,7 +33289,7 @@ async function loadCabin(m,b){
   $('pages').scrollTop=0;dirty=true
   Dispatch.persist()
  }catch(error){
-  if(generation===localDriver.request){
+  if(generation===localDriver.request&&!controller.signal.aborted){
    originalStatus.textContent=$('editionStatus').textContent=error.message||'Could not open this model.'
   }
  }finally{
@@ -33083,8 +33318,7 @@ describeCar();$('garage').children[0].classList.add('active')
 Array.from($('garage').children).forEach((b,i)=>b.onclick=()=>{
  if(!Dispatch.choose(i))return flash('Select an owned car in Fleet')
  if(race&&vehicle!==i)closeRace()
- vehicle=i;loadVehicle(i);speed=0;dirty=true
- describeCar()
+ dirty=true
  $('launchInfo').hidden=!models[i].coldGas
  if(i>=12){selectView(0);orbit=.38}
  if(i===3){selectView(0);orbit=.31}
@@ -33441,7 +33675,7 @@ function pause(p,showMap=false){
 }
 function cameraView(){selectView((cam+1)%5);dirty=true;flash(['Chase camera','High chase','Driver seat','Hood camera','Tracking camera'][cam])}
 $('sound').onclick=audio;$('view').onclick=cameraView;$('pause').onclick=()=>pause(true)
-$('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(2.57,31);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
+$('close').onclick=$('resume').onclick=()=>pause(false);$('town').onclick=()=>reset(...Transit.downtown);$('bay').onclick=()=>reset(2.57,198);$('hills').onclick=()=>reset(2.57,537);$('reset').onclick=nearest
 function atGarage(){return abs(speed)<2&&depots.some(p=>abs(x-p.x)<10&&z>p.z-3&&z<p.z+13)}
 $('service').onclick=()=>Dispatch.open('Fleet')
 for(let [i,b] of [...$('endless').children].entries())b.onclick=()=>{
@@ -33594,11 +33828,11 @@ function suspendDrive(){
  else if(!paused&&abs(speed)>.3)pause(true)
 }
 addEventListener('blur',suspendDrive)
-addEventListener('pagehide',suspendDrive)
+addEventListener('pagehide',()=>{clearLoadGuard();suspendDrive();Dispatch.persist()})
 document.addEventListener('visibilitychange',()=>{
  last=performance.now();accumulator=0
  if(document.hidden){
-  suspendDrive();Dispatch.persist()
+  clearLoadGuard();suspendDrive();Dispatch.persist()
   if(mobileDisplay&&Dispatch.started&&!paused)pause(true)
  }else{dirty=true;warmup=3}
 })
@@ -33663,15 +33897,27 @@ function studioSize(enabled){
  if(width<=w||height<=h)return
  setSurface(width,height);garagePixels=true
 }
+function cancelOpeningCar(){
+ if(openingCar)$('load').hidden=true
+ openingCar=null
+}
+function finishOpeningCar(){
+ if(!openingCar)return
+ cancelOpeningCar()
+ if(!edition&&!Dispatch.plane)loadVehicle(vehicle)
+ dirty=true
+}
 function draw(){
+ // Photo mode and explicit previews may render outside the animation loop.
+ finishOpeningCar()
  let saved=[cam,orbit,tilt]
  if(paused&&!$('pausePane').hidden&&stage===0){cam=garageCam;orbit=garageAngle;tilt=garageTilt}
  else if(keys.q){if(!edition?.original||cam!==2)cam=0;orbit=PI;tilt=0}
  cabButtons(!paused&&!!edition?.original&&cam===2&&!Dispatch.plane)
  studioSize(edition&&!edition.original&&cam===0&&paused&&stage===0&&studioEnabled&&!drag&&!$('pausePane').hidden&&!Dispatch.plane&&$('pausePane').clientWidth)
  if(runningGear.flip&&(cam===2||cam===3))cam=0
- if(edition&&!edition.original&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
- if(!edition?.original)damagedPose()
+ if(!Dispatch.plane&&edition&&!edition.original&&editionCabin!==(cam===2))loadVehicle(vehicle,cam===2)
+ if(!Dispatch.plane&&!edition?.original)damagedPose()
  paintScene()
  ;[cam,orbit,tilt]=saved
 }
@@ -34112,6 +34358,20 @@ function showRain(X,Y,Z,A,B,C,D){
 }
 let lastPaint=0,rateTime=0,rateFrames=0,accumulator=0,trafficStep=0
 const tickLength=1/120
+// An interrupted GPU upload can kill a mobile tab without a JS error.
+// Leave the existing Safe Mode marker armed until the new scene has
+// survived several frames. Clean exits and backgrounding disarm it.
+let loadingFrames=0,openingCar=null
+function guardLoad(){
+ if(!mobileDisplay||!hardware)return
+ loadingFrames=6
+ try{sessionStorage.setItem(bootKey,'pending')}catch{}
+}
+function clearLoadGuard(){
+ if(!loadingFrames)return
+ loadingFrames=0
+ try{sessionStorage.removeItem(bootKey)}catch{}
+}
 function tick(t){
  try{driveFrame(t)}catch(err){
   console.error(err)
@@ -34137,7 +34397,15 @@ function driveFrame(t){
   }
   last=t;requestAnimationFrame(tick);return
  }
- if(!lastPaint&&hardware)try{sessionStorage.setItem(bootKey,'pending')}catch{}
+ if(openingCar){
+  if(!edition&&openingCar.model.pending&&t<openingCar.until){
+   $('load').hidden=false;$('phase').textContent='LOADING '+openingCar.model.name.toUpperCase()
+   last=t;accumulator=0;requestAnimationFrame(tick);return
+  }
+  // Offline, failed or slow downloads can still enter with the local model.
+  finishOpeningCar()
+ }
+ if(!lastPaint&&hardware&&!loadingFrames)try{sessionStorage.setItem(bootKey,'pending')}catch{}
  if(Dispatch.plane)Dispatch.poll()
  else if(!Dispatch.page)controller()
  if(demo&&!dirty)sound()
@@ -34198,7 +34466,7 @@ function driveFrame(t){
    rateFrames++
    if(t-rateTime>680){
     const profile=automatic?'Auto '+tune.fps+' · '+(tune.extra?6:tune.tier+1):presetName[preset]
-    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
+    $('fps').textContent=round(1000*rateFrames/(t-rateTime))+' FPS · '+((t-rateTime)/rateFrames).toFixed(1)+' ms · '+w+' × '+h+' · '+(hardware?'WebGL 2':'CPU')+(hardware?' · '+profile+' · v34.1':'')+(hardware&&gpuFrameMs>0&&innerWidth>755?' · GPU '+gpuFrameMs.toFixed(1)+' ms':'')+(rain?' · '+(webRain&&!low&&hardware?rainStatus:'Canvas')+' rain':'')
     rateTime=t;rateFrames=0
    }
   }
@@ -34206,9 +34474,13 @@ function driveFrame(t){
   frameDt=paused?0:dt;draw()
   if(!lastPaint){
    $('load').hidden=true
-   try{sessionStorage.removeItem(bootKey)}catch{}
+   if(!loadingFrames)try{sessionStorage.removeItem(bootKey)}catch{}
   }
   dirty=false;lastPaint=t
+ }
+ if(loadingFrames&&(!Dispatch.plane||AirModels.detail(Dispatch.plane.id)!=='loading')){
+  if(loadingFrames===1)clearLoadGuard()
+  else loadingFrames--
  }
  requestAnimationFrame(tick)
 }

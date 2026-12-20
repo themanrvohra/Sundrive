@@ -426,7 +426,8 @@ const Aurelia=(()=>{
    return '<div class="aurStop"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="'+hue(p)+'" stroke-width="1.75" stroke-linejoin="round"><path d="'+symbol(p)+'"/></svg>'+
    '<span>'+p.name+(visited(p)?' <b class="aurCheck" aria-label="Visited">✓</b>':'')+'</span><button data-route="'+n+'">Route</button>'+(free?'<button data-go="'+n+'">Go</button>':'')+'</div>'
   }
-  panel.innerHTML='<h2>Aurelia Motor Park</h2>'+motors.courses.map(trial).join('')+
+  panel.innerHTML=(Dispatch.canReturn()?'<button class="aurReturn" data-pacifica><span>Teleport to Pacifica</span><span>Downtown ↗</span></button>':'')+
+   '<h2>Aurelia Motor Park</h2>'+motors.courses.map(trial).join('')+
    (canDrive?'':'<p>Finish your trip or rental to race.</p>')+
    '<div class="aurProgress"><span>Places visited</span><progress max="'+poi.length+'" value="'+count+'"></progress><b>'+count+' / '+poi.length+'</b></div>'+
    '<h2>Highlands</h2>'+natural.map(stop).join('')+
@@ -435,6 +436,7 @@ const Aurelia=(()=>{
   panel.onclick=e=>{
    const btn=e.target.closest('button')
    if(!btn||btn.disabled)return
+   if(btn.hasAttribute('data-pacifica'))return Dispatch.returnToPacifica()
    const {go,route,trial,grid}=btn.dataset
    if(grid!=null)motors.start(+grid,true)
    else if(trial!=null)motors.start(+trial)

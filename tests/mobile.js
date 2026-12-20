@@ -141,6 +141,35 @@ async function checkAudio(){
  console.log('Master mute, car recall, previews and independent levels passed')
 }
 ;(async()=>{
+ if(process.argv.includes('--flight')){
+  // A saved car outside the four startup meshes must not be required by
+  // the software renderer on a direct departure after a GPU interruption.
+  const cache=new Map(),requested=[]
+  localStorage.getItem=k=>cache.get(k)??null
+  localStorage.setItem=(k,v)=>cache.set(k,v)
+  global.fetch=async name=>{requested.push(name);return new Response(fs.readFileSync('dist/'+name))}
+  global.confirm=()=>true
+  await eval(code.replace('Dispatch.init()',`
+   globalThis.sessionTest=Dispatch
+   localStorage.setItem('sundrive.free.1',JSON.stringify({...Transit.fresh(true),car:12}))
+   Dispatch.init()`))
+  assert(lastTick,$('load').textContent);frame()
+  $('dispatch').querySelector('.flightQuick').click()
+  $('dispatch').querySelector('.menu button').click()
+  frame()
+  assert.equal(sessionTest.state.car,12)
+  assert.equal(sessionTest.plane.id,5)
+  assert($('load').hidden,$('phase').textContent)
+  assert(!requested.some(p=>p.startsWith('vehicles/')))
+  sessionTest.open('Flight')
+  ;[...$('dispatch').querySelectorAll('button')].find(b=>b.textContent.includes('Abort to origin')).click()
+  frame()
+  assert(!sessionTest.plane&&$('load').hidden)
+  assert.equal(sessionTest.state.car,12)
+  assert(requested.some(p=>p.startsWith('vehicles/')))
+  console.log('Software flight from a saved garage slot, abort and car restoration passed')
+  return
+ }
  await eval(code)
  if(safe||recovery){
   assert($('safeStart').disabled)

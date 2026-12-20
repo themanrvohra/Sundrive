@@ -1,8 +1,14 @@
-# SunDrive 34 • Surface detail
+# SunDrive 34.1 • Island travel and flight dynamics
 
 Fly between Pacifica and Aurelia, now **8.00 statute miles (12,874.752 m)** between airport reference points. For the fastest start choose **Free Roam**. Use **J** to explore the island, **P** for the airport, map and jobs, or **Esc → Garage** for 152 regular builds and 16 Designer vehicles. Visit Pacifica International Raceway and the 18-hole Meridian Links west of Cliff Walk.
 
-## What to try in V34
+## What to try in V34.1
+
+- **Return to Pacifica.** In Free Roam on Aurelia, choose **Pause → Explore → Teleport to Pacifica**. The same shortcut is in **Phone → World** or **GPS → To Pacifica**. Finish any trip, race, rental or test drive first. You keep your car and discoveries, and your next Free Roam session starts downtown. Career still requires a flight.
+- **Fly by hand.** Try the same bank input in the Cessna and the A380. The larger jet rolls more slowly. Try a crosswind approach and watch the load factor, sideslip and angle of attack in the Flight panel. A firm landing can bounce, and wet runways need more space to stop.
+- **Resume on a phone.** Continue Career gives the saved car up to two seconds to load before bringing in a local substitute. A late download can still finish. Free Flight skips the parked car. Large aircraft paint sheets are scaled for mobile while retaining the original mesh.
+
+## Surface detail in V34
 
 - **Drive past a café at an angle.** Look at the mortar between bricks, the inset apartment windows, the shop counters and the joints between sidewalk slabs. Switch on rain with **V** to see the finish change.
 - **Visit Heron Falls.** Compare wet rock, bark, hedges, grass and beach sand as you move from a close view to the chase camera. The lake, pools and falling water have separate ripple and highlight patterns.
@@ -44,7 +50,7 @@ Fly between Pacifica and Aurelia, now **8.00 statute miles (12,874.752 m)** betw
 
 **Aircraft detail** uses the original meshes and 26 paint textures for the seven aircraft up close in WebGL 2. A lighter model can appear while loading, for distant traffic or in software mode. See [Aircraft](docs/Aircraft.md) for the source credits.
 
-On phones, look for **V34** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
+On phones, look for **V34.1** next to Pacifica and Aurelia on the start screen. In portrait mode, the flight controls and instruments sit below the aircraft. The game loads your aircraft first, then nearby traffic. If the aircraft is still loading on the runway, the status above the plane shows its progress.
 
 Select **Free Flight** to choose from seven aircraft, from the Cessna 172 to the Airbus A380. Hover over a choice or tap the preview label to switch images. Select the aircraft to board. Press **T**, **B**, then **Space** for the assisted flight. On touch, tap ATC, AP, then Brake. Use **C** or **View** to change cameras.
 
@@ -56,7 +62,9 @@ For the installable edition, serve all files in dist together from HTTPS or loca
 
 [Airport screenshots and career results](docs/Airport.md) · [Eight views around Pacifica](docs/Sundrive-Gallery.jpg) · [Garage gallery](src/gallery.webp) · [Test notes](docs/Checks.md)
 
-On phones, the game caps render targets separately from display density. It queues large car decodes and avoids allocating a second full-size display during a rotation. **Auto · 30 FPS** targets detail on devices that have room to spare. Switch to **Performance** or **Safe** if the browser still runs out of memory.
+On phones, the game keeps smaller shadow maps and only the material levels the renderer can display. The game marks vehicle changes, flight loading and the return to Pacifica in session storage. If a tab closes during one of these transitions and the browser retains the marker, reopening in the same tab starts in Safe Mode. This leaves your saved graphics preference and Career intact.
+
+The game caps render targets separately from display density on phones. It queues large car decodes and avoids allocating a second full-size display during a rotation. **Auto · 30 FPS** targets detail on devices that have room to spare. Switch to **Performance** or **Safe** if the browser still runs out of memory.
 
 ## Startup recovery
 
@@ -136,6 +144,8 @@ Use Bash, Python 3 and Node.js. To rebuild WebAssembly, install Clang 19 with th
     node tests/weather.js
     node tests/day.js
     node tests/drive.js
+
+Run `node tests/flight-dynamics.js` for manual handling checks and `node tests/airways.js` for all 42 assisted crossings with variable winds. With Playwright and `CHROMIUM` set to the browser path, run `node tests/mobile-load.js` for a touch browser session spanning a delayed Career load, flight, car recovery, island return and rapid car choices. Use `node tests/air-webgl.js --compact` for the seven mobile aircraft and `node tests/finish-browser.js --compact` for Designer car loading.
 
 Run `node tests/mobile.js` with `linkedom` and `@napi-rs/canvas` installed to check touch controls, interrupted gestures, GPS routes and rotation in the offline build. With `web-audio-engine` installed, run `node tests/mobile.js --audio` for the offline sound checks.
 

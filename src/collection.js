@@ -513,7 +513,14 @@ function applyStyle(c){
  rememberPaint()
 }
 let edition=null,editionCabin=false,editionRequest=0
-async function decodeEdition(car,signal=null){
+let editionFetch=null
+function abortEdition(){
+ if(!editionFetch)return
+ editionFetch.controller.abort()
+ delete editionFetch.car.pending
+ editionFetch=null
+}
+async function decodeEdition(car,signal=null,player=!signal){
  if(car.parts)return
  const key=car.source||car.id,src=collectionFiles[key]
  let bytes
@@ -523,7 +530,9 @@ async function decodeEdition(car,signal=null){
   if(!response.ok)throw Error('Missing vehicle')
   bytes=await response.arrayBuffer()
  }
- const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ if(signal?.aborted)throw Error('Vehicle changed')
+ const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'),{signal:signal||undefined})).arrayBuffer()
+ if(signal?.aborted)throw Error('Vehicle changed')
  const view=new DataView(raw),parts=[]
  let pos=0,total=0
  while(pos<raw.byteLength){
@@ -574,7 +583,7 @@ async function decodeEdition(car,signal=null){
  if(total<(key==='cyber'?3000:6000))throw Error('Empty vehicle')
  car.bounds=garageBounds(parts)
  car.parts=parts
- if(signal)return
+ if(!player)return
  // Bound decoded mesh memory. Vehicle bytes remain available through the browser cache.
  for(const other of collection)if(other!==edition&&other!==car&&!other.pending){delete other.parts;delete other.bounds}
 }
@@ -622,14 +631,28 @@ async function selectEdition(c,restore=false){
  }
  c.button.setAttribute('aria-busy','true')
  $('editionStatus').textContent='Loading '+c.name+'…'
- try{await (c.pending??=decodeEdition(c))}catch(err){
+ if(mobileDisplay){
+  if(editionFetch?.car!==c)abortEdition()
+  cabinFetch?.abort()
+  guardLoad()
+  editionFetch??={controller:new AbortController(),car:c}
+ }
+ const task=c.pending??=decodeEdition(c,editionFetch?.controller.signal??null,true)
+ try{await task}catch(err){
   if(id===editionRequest)$('editionStatus').textContent='Model unavailable. Reconnect and tap to retry.'
   return
- }finally{delete c.pending;c.button.removeAttribute('aria-busy')}
+ }finally{
+  if(c.pending===task){
+   delete c.pending
+   if(editionFetch?.car===c)editionFetch=null
+  }
+  if(!c.pending)c.button.removeAttribute('aria-busy')
+ }
  if(id!==editionRequest||s!==Dispatch.state)return
  if(!restore&&inGarage&&$('pausePane').hidden){syncEdition();return}
  if(restore){
   if(s.car!==c.base||s.edition!==c.id)return
+  guardLoad()
   edition=c
   applyStyle(c);loadVehicle(c.base);describeCar();dirty=true
  }else{
@@ -638,7 +661,6 @@ async function selectEdition(c,restore=false){
    return
   }
   if(race)closeRace()
-  applyStyle(c);loadVehicle(c.base)
   selectAngle(4)
   selectView(0);orbit=.33
   Dispatch.persist()

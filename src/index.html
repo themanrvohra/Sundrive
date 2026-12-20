@@ -675,6 +675,9 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 .aurCircuit strong{display:block;color:white;font:600 17px/1.35 Inter;letter-spacing:-.5px;margin-top:4px}
 .aurCircuit footer{grid-column:1/-1;display:grid;grid-template-columns:.83fr 1.21fr 1fr;gap:6px}
 #pausePane #aureliaExplore button{font:600 12px Inter;padding:0 9px;height:42px;border-radius:10px;min-width:44px}
+#pausePane #aureliaExplore .aurReturn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:48px;background:#18383d;border:1px solid #78ddca80;color:#a2f5e6;padding:7px 12px;font-size:13px;text-align:left}
+#pausePane .aurReturn span:last-child{font:600 11px Inter;color:#e3f8f4;text-align:right}
+#gpsPane #pacificaGPS{background:#18383d;color:#a2f5e6;border-color:#78ddca80;padding:0 4px}
 #pausePane #aureliaExplore .aurCircuit .aurStart{background:#91e7d3;color:#102629}
 #pausePane #aureliaExplore .gravel .aurStart{background:#ffbd69;color:#302214}
 #pausePane #aureliaExplore button:disabled{opacity:.4}
@@ -716,7 +719,7 @@ body.showroom:has(#backdrop button:nth-child(2).active) #hubLabel{display:none}
 <button id="directions" hidden><span id="direction"></span><strong id="remaining"></strong></button>
 <div id="gpsPane" hidden><section class="panel gps" role="dialog" aria-label="GPS map"><div id="gpsHead" class="row"><h1>GPS map</h1><button id="globe">World ↗</button><button id="exitGPS" aria-label="Close GPS">✕</button></div>
 <div class="mapOptions"><p id="mapHelp">Tap a road or choose a stop.</p><select aria-label="Route to a landmark" id="landmark"><option value="">Route to…</option></select></div><div id="zoom" class="row wide"><button id="allMap">Island</button><button id="nearMap">My car</button><button aria-label="Zoom out" id="zoomOut">−</button><button aria-label="Zoom in" id="zoomIn">+</button></div><div id="mapViewport"><canvas id="atlas" aria-label="Island roads. Tap a road to route, drag to pan or pinch to zoom."></canvas><span id="mapScale"></span><span id="mapNorth">N</span></div>
-<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button id="cancelRoute">Clear route</button><button id="autoDrive" title="Follow GPS route (Y)">Start FSD</button><button id="drive">Drive</button></div></section></div>
+<div class="row wide" id="mapActions"><button title="Route to the nearest garage" id="repairGPS">Garage</button><button hidden id="pacificaGPS" aria-label="Teleport to Pacifica" title="Teleport to Downtown Pacifica">To Pacifica</button><button id="cancelRoute">Clear route</button><button id="autoDrive" title="Follow GPS route (Y)">Start FSD</button><button id="drive">Drive</button></div></section></div>
 <div id="cabControls" hidden><button id="faceRear">Look back</button><button id="faceFront">Center</button></div>
 <div id="hubLabel"><small id="previewType">SUNDRIVE &nbsp; / &nbsp; GARAGE</small><span id="previewName"></span></div><div id="flash"></div><div id="eventHUD" hidden><strong id="eventTitle"></strong><span id="eventInfo"></span></div>
 <div id="pausePane" hidden><section class="panel" role="dialog" aria-label="Game paused" aria-modal="true">

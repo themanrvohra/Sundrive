@@ -5,9 +5,9 @@ const {createCanvas,ImageData}=require('@napi-rs/canvas')
 const src=fs.readFileSync('tests/scenarios.js','utf8')
 const test=src.slice(0,src.lastIndexOf("// Run scenarios"))
 const buffers={},attributes=[],textures={},samplers={},vars={}
-let active=0,fb=null,stats={},surface={}
+let stride=40,active=0,fb=null,stats={},surface={}
 function record(n,instances=1){
- assert(attributes[0].length>=n*40)
+ assert(attributes[0].length>=n*stride)
  if(instances>1)assert(attributes[4].length>=instances*20)
  // It is illegal to sample from an attached texture, even in a branch
  // that does not execute in this pass.
@@ -17,7 +17,7 @@ function record(n,instances=1){
  stats[stage]=(stats[stage]||0)+n*instances/3
 }
 const upgrade=process.argv.includes('--upgrade'),slow=upgrade||process.argv.includes('--slow-link')
-let checks=0,quickUsed=false,promoted=false,depth=0,uploadedTiles=0,profiles
+let checks=0,quickUsed=false,promoted=false,depth=0,uploadedTiles=0,profiles,atlasSide
 let programs=0,resolves=0
 const gl=new Proxy({
  createProgram:()=>++programs,blitFramebuffer:()=>resolves++,
@@ -29,13 +29,13 @@ const gl=new Proxy({
  TEXTURE0:0,NO_ERROR:0,FRAMEBUFFER_COMPLETE:100,
  getParameter:()=>16384,getExtension:k=>slow&&k==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:91}:null,getError:()=>0,
  checkFramebufferStatus:()=>100,getProgramParameter:(p,k)=>{if(k===91)return p!==2||upgrade&&++checks>=24;assert(p===1||p===programs||upgrade&&p===2);return true},getShaderParameter:()=>true,
- texStorage3D:(target,levels,format,x,y,z)=>{if(active===0)depth=z},
+ texStorage3D:(target,levels,format,x,y,z)=>{if(active===0){depth=z;atlasSide=x}},
  texSubImage3D:(target,level,x,y,layer,w,h,d,format,type,data)=>{
   if(active!==0)return
   assert(layer<depth)
   if(layer===0){assert.equal(h,1);profiles=data}
   if(layer>=depth-16){
-   assert.equal(w,slow?256:512);assert.equal(h,w)
+   assert.equal(w,atlasSide);assert.equal(h,w)
    uploadedTiles++
   }
  },
@@ -58,13 +58,17 @@ const gl=new Proxy({
   }
  },
  bufferSubData:(t,i,a)=>assert(i+a.byteLength<=buffers[t].length),
- vertexAttribPointer:i=>attributes[i]=buffers.ARRAY_BUFFER,
+ vertexAttribPointer:(i,count,type,norm,bytes,offset)=>{
+  if(i===0){assert(bytes===32||bytes===40);stride=bytes}
+  if(i===2&&bytes===32)assert(type===gl.UNSIGNED_BYTE&&!norm&&offset===24)
+  attributes[i]=buffers.ARRAY_BUFFER
+ },
  drawElements:(t,n)=>{
   let b=buffers.ELEMENT_ARRAY_BUFFER
-  assert(b.length>=n*4&&attributes[0].length>=(b.high+1)*40)
+  assert(b.length>=n*4&&attributes[0].length>=(b.high+1)*stride)
   record(n)
  },
- drawArrays:(t,i,n)=>{assert((i+n)*40<=attributes[0].length);record(n)},
+ drawArrays:(t,i,n)=>{assert((i+n)*stride<=attributes[0].length);record(n)},
  drawArraysInstanced:(t,i,n,q)=>record(n,q)
 },{get:(o,k)=>o[k]??(k.startsWith('TEXTURE')&&/^TEXTURE\d+$/.test(k)?Number(k.slice(7)):/^[A-Z]/.test(k)?k:()=>{})})
 surface.getContext=()=>gl
@@ -98,6 +102,7 @@ Promise.all(['landscape','relief'].map(name=>require('@napi-rs/canvas').loadImag
  new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('vendor/engine.wasm'))).exports,
  assert,createCanvas,ImageData,surface,()=>stats={},(s,lit)=>{
   if(slow)assert(quickUsed)
+  assert.equal(atlasSide,slow?256:512)
   assert.equal(vars.surfaceBase,depth-16)
   assert.equal(uploadedTiles,16)
   assert.equal(profiles[2*4],0,'Asphalt keeps its original material')

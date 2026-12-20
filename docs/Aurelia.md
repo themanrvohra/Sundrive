@@ -2,7 +2,7 @@
 
 In **Free Flight**, check the departure line shows Pacifica to Aurelia. A Free Roam save on Aurelia already starts there, so in that case choose **Free Roam**. On a fresh save, choose an aircraft and use **ATC**, **AP** and **Brake** for the assisted trip. To fly by hand, follow [phone tilt](Tilt.md).
 
-After parking at Aurelia, tap **Explore Aurelia**. On the road use **Pause → Explore** or **J**. Choose **Route** for driving directions. In Free Roam, **Go** puts you on a nearby road facing the attraction. Finish any current trip or rental first. The airport crossing still requires a flight. Changing islands or modes does not give a career extra money or progress.
+After parking at Aurelia, tap **Explore Aurelia**. On the road use **Pause → Explore** or **J**. Choose **Route** for driving directions. In Free Roam, **Go** puts you on a nearby road facing the attraction. Finish any current trip or rental first. To go home, finish your current race or test drive and select **Teleport to Pacifica** at the top of Explore. You can also open the phone’s **World** tab or use **To Pacifica** in GPS. The game parks your current car in Downtown Pacifica and clears the old route. Your discoveries and unlocks stay in your Free Roam save. Career travel still requires a flight in either direction.
 
 ## A first drive
 

@@ -121,16 +121,29 @@ const Dispatch=(()=>{
   if(mods.includes('Suspension'))v.height*=.85
   return v
  }
- function choose(i,restore=false,custom=null){
+ function choose(i,restore=false,custom=null,departing=false){
   if(!s.free&&!s.owned.includes(i)&&!trial&&s.rental?.id!==i)return false
   if(s.rental&&s.rental.id!==i||s.leases?.[i]||Company.busy(s,false,i))return false
   if(s.job&&!restore){flash('Finish the current trip first');return false}
+  guardLoad()
   editionRequest++
+  abortEdition()
+  cancelOpeningCar()
   const saved=custom||(restore&&collection.find(c=>c.base===i&&c.id===s.edition))||defaults[i]
-  edition=custom||(saved?.parts?saved:null)
-  s.edition=(custom||saved)?.id||null
-  if(saved&&!edition)selectEdition(saved,true)
-  else if(saved&&!custom)applyStyle(saved)
+  edition=departing?null:custom||(saved?.parts?saved:null)
+  if(mobileDisplay&&!edition?.original){
+   cabinFetch?.abort()
+   if(localDriver.renderer)releaseCabin()
+  }
+  s.edition=saved?.id||null
+  if(!departing&&saved){
+   if(!edition){
+    selectEdition(saved,true)
+    // On a warm connection, avoid building and uploading the temporary
+    // vehicle just before replacing it with the saved one.
+    if(restore&&mobileDisplay&&hardware)openingCar={model:saved,until:performance.now()+2000}
+   }else if(!edition.original)applyStyle(saved)
+  }
   s.car=i
   const base=i<16?i:configs[i-16][0]
   if(vehicle!==base)models[vehicle]=baseModels[vehicle]
@@ -139,7 +152,9 @@ const Dispatch=(()=>{
   let strip=$('garageRatings')
   if(!strip){strip=document.createElement('div');strip.id='garageRatings';$('showroomPage').prepend(strip)}
   strip.innerHTML=VehicleCondition.ratings(ratings,T.prices[i])+'<small>Reliability in game miles · Repair cost per 10% body damage before insurance</small>'
-  loadVehicle(base);speed=0;clearDynamics();restoreDamage();resetLabel();doors=false;trailer=null;cam=0;orbit=0
+  if(departing||openingCar)parkVehicle()
+  else loadVehicle(base)
+  speed=0;clearDynamics();restoreDamage();resetLabel();doors=false;trailer=null;cam=0;orbit=0
   for(const [k,b] of Array.from($('garage').children).entries())b.classList.toggle('active',k===i&&!edition)
   describeCar();$('launchInfo').hidden=!models[base].coldGas;dirty=true
   return true
@@ -150,7 +165,7 @@ const Dispatch=(()=>{
   choices=[];page='start';overlay.hidden=false;overlay.className='front'
   paused=true;resetInput();document.body.classList.add('hub')
   const save=read()
-  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
+  overlay.innerHTML=`<div class="intro"><div class="islands"><svg viewBox="84 124 325 257" aria-hidden="true"><defs><linearGradient id="coastMark" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe987"/><stop offset="1" stop-color="#ff6b2a"/></linearGradient></defs><path fill="url(#coastMark)" d="M144 235C161 107 349 95 390 235ZM117 255H384L370 285H105ZM105 304H360L337 329H92ZM134 348H315L280 373H122Z"/></svg>Pacifica &nbsp; / &nbsp; Aurelia<span class="version">V34.1</span></div><h1>SUNDRIVE<i>COAST TO COAST</i></h1>
 
   <div class="menu">${button('Free Roam <span>↗</span>',()=>begin(read(true)||T.fresh(true)),'sunButton')}
   ${button('Free Flight <span>7 aircraft &nbsp; ↗</span>',departures,'flightQuick')}
@@ -206,7 +221,7 @@ const Dispatch=(()=>{
  function begin(v,departing=false){
   tourFocus=tourResult=cupResult=null;fareUntil=0;lane=0;query='';filter='All';s=v;started=true;kind=option=0;trailer=null;trial=offer=null;online=false;plane=null;contract=v.trained||v.free?1:0
   if(s.free&&!s.owned.length&&s.xp===0&&s.miles===0&&!read(true))s.car=0
-  clearNav();paint=legalShade(s.paint);choose(s.car,true);reset(...s.position,0,0,true)
+  clearNav();paint=legalShade(s.paint);choose(s.car,true,null,departing);reset(...s.position,0,0,true)
   if(s.car===17&&s.attached&&Number.isFinite(s.attached.a))trailer={a:s.attached.a,mass:2500+(s.job?.cargo||0)}
   if(s.job)navigate(active())
   close();persist();if(!departing)flash(s.free?'P  ·  Vehicles, airport & jobs':'P  ·  Race in the Coast Cup or take a job')
@@ -701,6 +716,24 @@ const Dispatch=(()=>{
   items.sort((a,b)=>near(a)-near(b))
   return items.slice(0,40).map(p=>button(`<span>${p.name}<br><small>${p.type} · ${miles(near(p))}</small></span><span class="mint">${p.type==='Food'?T.demand(p,islandHour,rain).toFixed(2)+'×':'↗'}</span>`,()=>{navigate(p);close()},'listPoint',!!plane)).join('')||info('No matching destinations nearby.')
  }
+ // This is a ground move in Free Roam. Never run flight settlement or
+ // replace the vehicle, garage or Career save when changing islands.
+ const canReturn=()=>started&&s.free&&s.island===1&&!plane&&!s.job&&!s.rental&&!trial&&!race
+ function returnToPacifica(){
+  if(!canReturn())return
+  if(!$('gpsPane').hidden)gps(false)
+  if(!overlay.hidden)close()
+  clearNav()
+  // Offer addresses and the directory filters belong to the old island.
+  offer=null;shiftTime=0;query='';filter='All';hold=0;doors=false
+  guardLoad()
+  s.island=0
+  Lands.invalidate()
+  reset(...T.downtown)
+  if(trailer)trailer.a=yaw
+  persist()
+  flash('Downtown · Pacifica')
+ }
  function world(){
   if(plane){
    const p=plane
@@ -710,7 +743,9 @@ const Dispatch=(()=>{
     actions(button('Flight controls',()=>open('Flight')),link('Resume flight',close))
   }
   return `<canvas id="islands" class="world" width="1100" height="350"></canvas>`+
-  info(s.unlocked?'Aurelia unlocked · Air travel required both ways.':'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.')+
+  (s.free&&s.island?actions(button('Teleport to Pacifica',returnToPacifica,'seaButton',!canReturn()))+
+   info(canReturn()?'Go straight to Downtown with your current vehicle.':'Finish your current activity before returning to Pacifica.'):
+   info(s.unlocked?(s.free?'Fly to Aurelia. You can teleport back in Free Roam.':'Aurelia unlocked · Air travel required both ways.'):'Aurelia Island · '+T.gap/T.mile+' mi. Complete your first landing at AUR to unlock.'))+
   (s.free?'':passportLink())+actions(button('Island GPS',()=>{close();gps(true)},'',!!plane),button('Route to '+T.code(s.island),()=>{navigate(here());close()},'sunButton',!!plane))+
   `<div class="split"><input id="lookup" aria-label="Search addresses" placeholder="Street, shop, stop…" value="${esc(query)}"><select id="category" aria-label="Category">${['All',...(s.island?['Explore']:[]),'Food','Airport','Home','Estate','Resort','Cargo','Service','Bus','Fleet','Hangar','Golf','Racing'].map(n=>'<option '+(filter===n?'selected':'')+'>'+n+'</option>').join('')}</select></div><div id="listing">${directory()}</div>`
  }
@@ -1224,7 +1259,9 @@ const Dispatch=(()=>{
   const step=(text,done)=>'<li class="'+(done?'mint':'')+'">'+(done?'✓  ':'○  ')+text+'</li>'
   return card(row(contracts[contract],'RWY '+A.runwayName(p.lane,p.from))+
    '<ul class="checklist">'+step('Electrical power and engine',p.battery&&p.engine)+step('Tower clearance',atc)+step('Taxi and rotate',p.airborne)+step('Climb through 400 ft',p.maxAlt>=122)+step('Reach the destination approach',p.airborne&&p.rangeToAim<2150)+step('Configure landing gear and flaps',p.airborne&&p.gearDown>.975&&p.flapTravel>0&&p.rangeToAim<2150)+step('Land and brake',p.secured)+'</ul>'+
-   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★']]))
+   stats([['Cruise',round(p.targetAlt*3.28)+' ft'],['Aircraft load',loadPlan(A.types[p.id]).label],['Fuel remaining',round(p.fuel)+' kg'],['Comfort',p.comfort.toFixed(1)+' ★'],
+    ['Angle of attack',p.ground?'—':p.aoa.toFixed(1)+'°'],['Load factor',(p.loadFactor??1).toFixed(2)+' g'],
+    ['Sideslip',p.ground?'—':(p.slipAngle??0).toFixed(1)+'°'],['Wind',round(p.wind*1.944)+' kt']]))
  }
 
  function hangar(){
@@ -1321,6 +1358,14 @@ const Dispatch=(()=>{
   if(contract===6)changeSky(6)
   if(contract===7)changeSky(4)
   persist();online=false;offer=null;clearNav();inputs={};atc=0;lastAltitude=0;look=0
+  guardLoad()
+  if(mobileDisplay){
+   // Stop garage work before decoding aircraft maps. Restore through the
+   // saved edition on exit, including when boarding from the terminal.
+   editionRequest++;abortEdition();cabinFetch?.abort()
+   cancelOpeningCar();edition=null;parkVehicle();localSelection()
+   releaseCabin()
+  }
   AirModels.load(id)
   plane=A.start(id,s.island,cold,lane);if(longTaxi)A.apron(plane);plane.via=airway;plane.mode=airMode;plane.training=contract===0
   plane.payload=loadPlan(A.types[id]).payload
@@ -1362,11 +1407,14 @@ const Dispatch=(()=>{
  }
  function deplane(){
   airTilt.stop()
-  if(mobileDisplay)airCanvas.width=airCanvas.height=1
+  if(mobileDisplay){
+   AirModels.release()
+   airCanvas.width=airCanvas.height=1
+  }
   plane=null;muteFlight();showEngineMix();updateMixer();document.body.classList.remove('pilot');$('airStrip').hidden=true;$('airKeys').hidden=true
   const p=here()
   if(s.trained&&contract===0)contract=1
-  reset(p.x,p.z,PI);resize();choose(s.car);close();persist()
+  reset(p.x,p.z,PI);resize();choose(s.car,true);close();persist()
   if(s.island)flash('Welcome to Aurelia · Open Explore for the highlands and circuits')
  }
  function command(k){
@@ -1547,7 +1595,7 @@ const Dispatch=(()=>{
    const mark='translate('+round(airTilt.stick.roll*6)+' '+round(airTilt.stick.pitch*6)+')'
    if(tiltDot.getAttribute('transform')!==mark)tiltDot.setAttribute('transform',mark)
   }
-  advisory.classList.toggle('alert',!!(p.stall||p.overspeed||p.terrainWarning))
+  advisory.classList.toggle('alert',!!(p.stall||p.slow||p.overspeed||p.terrainWarning))
  }
  function navDisplay(p,m,ctx,compact){
   const dim=min(154,innerWidth*.162,innerHeight*.22),s=w/innerWidth*dim/150
@@ -1643,7 +1691,9 @@ const Dispatch=(()=>{
    E.localCamera(X-x,V-z,Lands.localFirst)
    E.flightView(1,sin(bank),cos(bank))
    E.planar(0,0,0,0,0,0,0,1,0,1,0,0)
-   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,...carRanges[vehicle],dynamicStart,1,0,dynamicStart)
+   // Direct flight entry has no parked car mesh. Pass an empty range
+   // even if Safe Mode took over after the flight was already underway.
+   let ptr=E.render(w,h,f,X,Y,V,A,B,C,D,x,z,sin(p.yaw),cos(p.yaw),paint,0,0,dynamicStart,1,0,dynamicStart)
    E.flightView(0,0,1);E.localCamera(0,0,-1)
    if(!frame||frame.width!==w||frame.height!==h)frame=new ImageData(new Uint8ClampedArray(E.memory.buffer,ptr,w*h*4),w,h)
    ctx.putImageData(frame,0,0)
@@ -1843,7 +1893,8 @@ const Dispatch=(()=>{
    texture==='loading'?'Loading original aircraft and textures…':
    texture==='failed'?'Using backup aircraft · Retrying textures…':
    texture==='software'&&p.elapsed<12?'Software display · Textures need WebGL 2':'')
-  const msg=p.terrainWarning?'Terrain ahead · Climb':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
+  const msg=p.terrainWarning?'Terrain ahead · Climb':p.stall?'Stall · Lower the nose and level the wings':
+   p.slow?'Low airspeed · Add power':textureHint&&!compact?textureHint:callTimer>0?flightNotice:p.taxi?'BRAVO   /   '+round(p.taxiLeft)+' m to lineup   /   '+(p.taxiStep?(p.sign>0?'TURN RIGHT':'TURN LEFT'):'STRAIGHT')+'   /   '+round(hypot(p.vx,p.vz)*1.944)+' KT':p.phase+'   /   '+warn+'   /   '+T.code(1-p.from)+'  ·  '+round(p.wind*1.94)+' KT WIND   /   '+(p.ground?'Vr '+round((p.vr||0)*1.94)+' KT':'LOC '+round(p.crossTrack||0)+' m')
   if(compact)showReadings(p,kn,ft,hdg,msg,textureHint||'')
   else{rect(-399,y0-92,798,32,'#08111eca');text(msg,0,y0-70,p.stall?'#ff7970':amber,14)}
   ctx.restore()
@@ -2095,7 +2146,7 @@ const Dispatch=(()=>{
   }
   persist()
  }
- return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,recordDamage,restoreDamage,resetLabel,paidCar,bill,
+ return {init,open,tick,roadStep,choose,close,graph,map,raceFinish,flightDraw,simulate,keyDown,keyUp,interact,guide,refill,persist,driveFactor,recordDamage,restoreDamage,resetLabel,paidCar,bill,canReturn,returnToPacifica,
   get state(){return s},get plane(){return plane},get boarding(){return hold},get doors(){return doors},get trailer(){return trailer},get started(){return started},get page(){return page},
   get busy(){return !!(trial||s.rental||s.job||plane)},get onIsland(){return s.island===1},
   poll(){if(plane)try{joystick=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}},

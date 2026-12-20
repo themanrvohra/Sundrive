@@ -14,7 +14,7 @@ For a full departure use **Taxi from apron**. Follow the yellow centerline for 4
 
 **B** engages autopilot. Keep GPS and auto power enabled. **Space** releases the parking brake. The aircraft taxis along the centerline, accelerates, climbs, cruises, descends, flares and brakes on the destination runway. There is no time skip. Stay in the tab for the crossing. Opening the flight panel or switching away pauses the simulation.
 
-After a successful landing, let the airplane stop, choose **Collect vehicle**, then use **P → Fleet**. **P → World** lets you look up an address or a point of interest. Try Washington Street, Willow Drive, Aspen Heights, Solstice Resort and Ocean Links. To return, route to AUR with **P → Flight**. Travel between islands always requires a flight. A reload mid-flight restores you at the departure airport.
+After a successful landing, let the airplane stop, choose **Collect vehicle**, then use **P → Fleet**. **P → World** lets you look up an address or a point of interest. Try Washington Street, Willow Drive, Aspen Heights, Solstice Resort and Ocean Links. In Free Roam on Aurelia, select **J → Teleport to Pacifica** for a one-way trip to Downtown in your current car. To fly back instead, route to AUR with **P → Flight**. Career requires a flight each way. A reload mid-flight restores you at the departure airport.
 
 | Flight control | Keyboard |
 | --- | --- |

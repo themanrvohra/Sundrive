@@ -17,10 +17,17 @@ async function main(){
   })
   await page.goto('http://localhost/')
   await page.addScriptTag({path:'dist/coach/driver.js'})
-  await page.evaluate(()=>{
+  await page.evaluate(compact=>{
    const engine=OriginalDriver.create(),ctx=document.querySelector('canvas').getContext('2d')
    window.sample=async(file,save)=>{
-    const rig=await OriginalDriver.load(new Uint8Array(await (await fetch('/'+file)).arrayBuffer()))
+    const bytes=new Uint8Array(await (await fetch('/'+file)).arrayBuffer())
+    if(compact&&file==='lucid.sdc'){
+     const stopped=new AbortController()
+     const early=OriginalDriver.load(bytes,stopped.signal)
+     stopped.abort()
+     if(!await early.then(()=>false,e=>e.message==='Vehicle changed'))throw Error('Stale Designer load')
+    }
+    const rig=await OriginalDriver.load(bytes,compact?new AbortController().signal:undefined)
     engine.set(rig)
     const maps=new Set()
     let count=0
@@ -38,7 +45,7 @@ async function main(){
     return {maps:maps.size,count,visible,shot:save?ctx.canvas.toDataURL().split(',')[1]:null}
    }
    window.finish=()=>engine.dispose()
-  })
+  },process.argv.includes('--compact'))
   const files=fs.readdirSync('dist/coach').filter(s=>s.endsWith('.sdc'))
   assert(files.length>=16)
   for(const f of files){

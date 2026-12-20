@@ -10,11 +10,11 @@ async function check(){
  localStorage.setItem=(k,v)=>saves.set(k,v)
  global.fetch=async url=>new Response(fs.readFileSync('dist/'+url))
  $('atlas').getBoundingClientRect=()=>({left:20,top:120,width:353,height:456})
- await eval(code.replace('Dispatch.init()',`
+ await eval(code.replace('return {init,open,tick,roadStep','return {valid,init,open,tick,roadStep').replace('Dispatch.init()',`
   globalThis.worldTest={D:Dispatch,A:Aurelia,H:Highlands,R:RacePark,T:Transit,L:Lands,reset,gps,snap,entireMap,
    explore(){pause(true);selectTab(2)},
    frame(){E.rewind(dynamicStart);Lands.invalidate();Lands.scene(Dispatch.state,null);return E.size()},
-   get state(){return {x,z,yaw,orbit,tilt,destination,route,routeLength,paused,cam}},
+   get state(){return {x,z,yaw,speed,orbit,tilt,destination,route,routeLength,paused,cam}},
    clear(){clearNav();traffic=walkers=false},
    firstPerson(){selectView(2)}
   }
@@ -107,7 +107,46 @@ async function check(){
  w.firstPerson();w.explore();panel.querySelector('[data-go="0"]').click()
  assert.equal(w.state.cam,2)
  assert.equal(w.state.orbit,0)
+ // An already rendered shortcut must still refuse a newly active trip.
+ w.explore()
+ const shortcut=panel.querySelector('[data-pacifica]')
+ assert(shortcut)
+ D.state.job={kind:0,path:[0],stage:0}
+ shortcut.click();assert.equal(D.state.island,1)
+ D.state.job=null
+ const driver=D.state.car,seen=D.state.aureliaSeen
+ const career='sundrive.career.1',free='sundrive.free.1'
+ saves.set(career,JSON.stringify(T.fresh()))
+ const before=saves.get(career)
+ for(const menu of ['Explore','GPS','World']){
+  D.state.island=1;start();w.explore()
+  panel.querySelector('[data-route="0"]').click()
+  assert(w.state.destination)
+  if(menu==='GPS'){
+   assert(!$('pacificaGPS').hidden)
+   $('pacificaGPS').click()
+  }else{
+   w.gps(false)
+   if(menu==='Explore'){w.explore();panel.querySelector('[data-pacifica]').click()}
+   else{
+    D.open('World')
+    ;[...$('dispatch').querySelectorAll('button')].find(b=>b.textContent.includes('Teleport to Pacifica')).click()
+   }
+  }
+  const result=w.state,stored=D.valid(JSON.parse(saves.get(free)))
+  assert.deepEqual([result.x,result.z,result.yaw],T.downtown)
+  assert.equal(result.speed,0)
+  assert(!result.paused&&!result.destination&&!result.route.length&&!result.routeLength)
+  assert($('dispatch').hidden&&$('gpsPane').hidden&&$('pausePane').hidden)
+  assert.equal(stored.island,0);assert.deepEqual(stored.position,T.downtown)
+  assert.equal(stored.car,driver);assert.equal(stored.aureliaSeen,seen)
+  assert(stored.free&&stored.unlocked);assert.equal(saves.get(career),before)
+  assert(!D.canReturn());w.frame()
+ }
+ console.log('Free Roam return via Explore, GPS and World preserved both saves and cleared navigation')
+ D.state.island=1;start()
  D.state.free=false;w.explore()
+ assert(!panel.querySelector('[data-pacifica]'));D.returnToPacifica();assert.equal(D.state.island,1)
  assert.equal(panel.querySelectorAll('[data-go]').length,0)
  D.state.job={kind:0,path:[0],stage:0};A.explore()
  for(const b of panel.querySelectorAll('[data-trial]'))assert(b.disabled)

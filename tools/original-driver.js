@@ -126,7 +126,7 @@ function surfaceShader(shader,texture,recipe){
   `)
 }
 
-export async function load(compressed){
+export async function load(compressed,signal){
  let grain=null
  const field=()=>({value:Array.from({length:12},()=>new T.Vector4())})
  const hits={hitCount:{value:0},hitSite:field(),hitLoad:field()}
@@ -135,13 +135,26 @@ export async function load(compressed){
  if(!compact&&format!=='SDC1')throw Error('Invalid model. Please reload SunDrive.')
  const offset=new DataView(raw.buffer).getUint32(4,true)+8
  const meta=JSON.parse(new TextDecoder().decode(raw.subarray(8,offset)))
- const textures=await Promise.all(meta.textures.map(async([off,size])=>{
+ const decode=async([off,size])=>{
+  if(signal?.aborted)throw Error('Vehicle changed')
   const image=new Image(),url=URL.createObjectURL(new Blob([raw.subarray(offset+off,offset+off+size)],{type:compact?'image/webp':'image/png'}))
   try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
+  if(signal?.aborted){image.removeAttribute('src');throw Error('Vehicle changed')}
   const t=new T.Texture(image)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true
   return t
- }))
+ }
+ // A single cabin may carry 55 maps. Avoid allocating that many decoder
+ // workspaces at the same time on phones. Leave desktop loads parallel.
+ const textures=[]
+ if(signal){
+  try{
+   for(const part of meta.textures)textures.push(await decode(part))
+  }catch(e){
+   for(const t of textures){t.dispose();t.image.removeAttribute('src')}
+   throw e
+  }
+ }else textures.push(...await Promise.all(meta.textures.map(decode)))
  const vec=p=>new T.Vector3(...p),root=new T.Group()
  const wheels=meta.centers.map(p=>{
   const yaw=new T.Group(),roll=new T.Group(),center=vec(p)
@@ -301,7 +314,10 @@ export function release(node){
   if(m.material?.emissiveMap)maps.add(m.material.emissiveMap)
   m.material?.dispose()
  })
- for(const t of maps)t.dispose()
+ for(const t of maps){
+  t.dispose()
+  if(t.image instanceof HTMLImageElement)t.image.removeAttribute('src')
+ }
 }
 export function paint(rig,color,matte=false){
  for(const {mat,col,map,rough,metal,vc} of rig.finish){

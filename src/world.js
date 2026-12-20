@@ -3,17 +3,37 @@ let seed=195761
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[floor(rnd()*a.length)]
 const solid=512,cut=1024,road=256|131072,W=0xffffff,obstacles=[]
 const images=[],rayBoxes=[],parkedCars=[];let ti=0
+// Decide before generating the first material. Phones upload at most 256²
+// per layer. Keep exactly the mip they sample, even for procedural artwork
+// painted at 512 or 1024. This matches engine.cpp's integer mip filter.
+const mobileDisplay=globalThis.matchMedia?.('(pointer:coarse)')?.matches||globalThis.navigator?.deviceMemory<=4
+function phoneMip(data,n){
+ const rgba=new Uint32Array(data.buffer,data.byteOffset,n*n)
+ for(;n>256;n>>=1){
+  let dst=0
+  for(let y=0;y<n;y+=2){
+   for(let i=y*n;i<(y+1)*n;i+=2){
+    rgba[dst++]=((rgba[i]>>>2&0x3f3f3f3f)+(rgba[i+1]>>>2&0x3f3f3f3f)+
+     (rgba[i+n]>>>2&0x3f3f3f3f)+(rgba[i+n+1]>>>2&0x3f3f3f3f))|0x03010101
+   }
+  }
+ }
+ return data.subarray(0,4*n*n)
+}
 function texture(p,paint,live=false){
  const c=document.createElement('canvas'),n=c.width=c.height=1<<p,i=++ti
  const b=c.getContext('2d',{willReadFrequently:true})
  // Pure pixel generators can skip the canvas write and subsequent readback.
  const raw=paint(b,n)
- const ptr=E.allocTex(i,p)
- new Uint8Array(E.memory.buffer,ptr,4*n*n).set(raw instanceof Uint8ClampedArray?raw:b.getImageData(0,0,n,n).data)
+ const pixels=raw instanceof Uint8ClampedArray?raw:b.getImageData(0,0,n,n).data
+ const small=mobileDisplay&&!live&&p>8
+ const ptr=E.allocTex(i,small?8:p)
+ const bytes=small?phoneMip(pixels,n):pixels
+ new Uint8Array(E.memory.buffer,ptr,bytes.length).set(bytes)
  E.mip(i)
  // Static texels already live in the WASM mip chain. Release the drawing
  // surface immediately instead of keeping every backing store until 94%.
- images[i]=live?c:{width:n}
+ images[i]=live?c:{width:small?256:n}
  if(!live){c.width=1;c.height=1}
  return i
 }

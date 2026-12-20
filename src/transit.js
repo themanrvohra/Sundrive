@@ -133,8 +133,9 @@ const Transit=(()=>{
  const services=['SunDash','SunRide','Parcel','Freight','Bus','Chauffeur','Valet','Links shuttle']
  const requirements=[1,5,3,15,15,12,5,1]
  const rides=[['Economy',[1,5,6,7,9,10]],['Comfort',[1,7,9,10]],['XL',[1,9]],['Black',[7]],['Black SUV',[9]],['Executive',[7,10]],['Airport',[1,7,9,10]]]
+ const downtown=[2.57,31,0]
  function fresh(free=false){
-  return {format:1,gapMiles:gap/mile,fleet29:true,free,fast:true,cash:15000,xp:0,owned:[],planes:[],garages:[],hangars:[],car:5,paint:0xf4b443,island:0,unlocked:false,trained:false,position:[2.57,31,0],miles:0,airMiles:0,earn:0,costs:0,hours:0,onlineTime:0,stars:5,airStars:5,flights:0,jobs:0,offers:0,accepts:0,completed:0,dashEarn:0,history:[],fuel:{},wear:{},insurance:false,plan:null,upgrades:{},expenses:!free,series:[],planeFuel:{},job:null}
+  return {format:1,gapMiles:gap/mile,fleet29:true,free,fast:true,cash:15000,xp:0,owned:[],planes:[],garages:[],hangars:[],car:5,paint:0xf4b443,island:0,unlocked:false,trained:false,position:[...downtown],miles:0,airMiles:0,earn:0,costs:0,hours:0,onlineTime:0,stars:5,airStars:5,flights:0,jobs:0,offers:0,accepts:0,completed:0,dashEarn:0,history:[],fuel:{},wear:{},insurance:false,plan:null,upgrades:{},expenses:!free,series:[],planeFuel:{},job:null}
  }
  const level=s=>s.free?50:Math.min(50,1+Math.floor(s.xp/100)),rank=s=>levels.filter(a=>a[0]<=level(s)).at(-1)
  function spend(s,cost){
@@ -223,5 +224,5 @@ const Transit=(()=>{
   s.completed++;if(j.kind===0)s.dashEarn+=result.amount
   return result
  }
- return {connectors,turnNodes,curbs,upper,parking,cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
+ return {connectors,turnNodes,curbs,upper,parking,cartWay,tour,parkRoads,fairways,onCourse,mile,gap,P,U,Z,H,field,code,dist,locations,shops,homes,terminals,stations,stops,yards,prices,limits,extra,services,requirements,rides,downtown,fresh,levels,level,rank,spend,award,createOffer,settle,demand,rush,late}
 })()

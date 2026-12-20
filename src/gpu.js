@@ -461,6 +461,7 @@ vec3 sky(vec3 r){
  return c;
 }
 float depthSample(vec2 q,float height,highp usampler2D depthMap){
+ if(textureSize(depthMap,0).y==3072)q=(q-.5)*.5;
  if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(textureSize(depthMap,0)-ivec2(2)))))return 1.;
  ivec2 u=ivec2(q);vec2 f=fract(q);
  vec4 h=vec4(texelFetch(depthMap,u,0).r,texelFetch(depthMap,u+ivec2(1,0),0).r,texelFetch(depthMap,u+ivec2(0,1),0).r,texelFetch(depthMap,u+ivec2(1),0).r);
@@ -468,7 +469,9 @@ float depthSample(vec2 q,float height,highp usampler2D depthMap){
  return mix(mix(l.x,l.y,f.x),mix(l.z,l.w,f.x),f.y);
 }
 float mountainDepth(vec2 q,float h,int k){
- if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(1022.,566.))))return 1.;
+ ivec2 extent=textureSize(alpine,0).xy;
+ if(extent.x==512)q=(q-.5)*.5;
+ if(any(lessThan(q,vec2(0)))||any(greaterThan(q,vec2(extent-ivec2(2)))))return 1.;
  ivec3 u=ivec3(ivec2(q),k);vec2 f=fract(q);
  vec4 v=vec4(texelFetch(alpine,u,0).r,texelFetch(alpine,u+ivec3(1,0,0),0).r,texelFetch(alpine,u+ivec3(0,1,0),0).r,texelFetch(alpine,u+ivec3(1,1,0),0).r);
  v=step(v,vec4(h));return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
@@ -1710,7 +1713,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  const surface=$('gpu')
  const gl=surface.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
  register(gl)
- if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<6144)return null
+ if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<(compact?4096:6144))return null
  // Software GL can queue multiple seconds of triangles on systems without
  // hardware acceleration. Prefer the depth-culled WebAssembly renderer there.
  const info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -1915,18 +1918,33 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  textureUnit(4,gl.TEXTURE_2D,u.street)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1600,2304,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(E.memory.buffer,E.lightfield(),1600*2304*4))
  for(let flt of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flt,gl.LINEAR)
+ // Halve each axis on phones. The upper median of each 2×2 block
+ // preserves solid occluders without turning one leaf into four. Reuse
+ // one strip for the city, coast and streamed mountain shadow tiles.
+ const stepShadow=compact?2:1
+ const smallerDepths=compact?new Uint16Array(3072*192):null
+ function shadowRows(ptr,width,rows){
+  const src=new Uint16Array(E.memory.buffer,ptr,width*rows)
+  if(!compact)return src
+  let j=0
+  for(let y=0;y<rows;y+=2)for(let i=y*width;i<(y+1)*width;i+=2){
+   const a=src[i],b=src[i+1],c=src[i+width],d=src[i+width+1]
+   smallerDepths[j++]=max(min(a,b),min(c,d),min(max(a,b),max(c,d)))
+  }
+  return smallerDepths.subarray(0,j)
+ }
  async function shadowAtlas(width,ptr,progress){
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,width,6144)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,width/stepShadow,6144/stepShadow)
   for(let y=0;y<6144;y+=384){
    if(y%768===0)await stage('LOADING SHADOWS',progress)
-   const rows=new Uint16Array(E.memory.buffer,ptr+y*width*2,width*384)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,width,384,gl.RED_INTEGER,gl.UNSIGNED_SHORT,rows)
+   const rows=shadowRows(ptr+y*width*2,width,384)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y/stepShadow,width/stepShadow,384/stepShadow,gl.RED_INTEGER,gl.UNSIGNED_SHORT,rows)
   }
  }
  textureUnit(8,gl.TEXTURE_2D,u.coast)
  await shadowAtlas(3328,E.coastShadows(),93)
  textureUnit(7,gl.TEXTURE_2D_ARRAY,u.alpine)
- gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,1024,568,SLOTS)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,1024/stepShadow,568/stepShadow,SLOTS)
  textureUnit(1,gl.TEXTURE_2D,u.shadows)
  await shadowAtlas(6144,E.atlas(),94)
  let grid=new Float32Array(320*480*4)
@@ -1986,9 +2004,28 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  }
  let lastSea=null
  let prevProbe=-1,lastX=1e4,lastZ=1e4,numIndices=0
+ const fixed=gl.createBuffer(),cityStride=compact?96:120
  function bind(buf){
   gl.bindBuffer(gl.ARRAY_BUFFER,buf)
-  for(let i=0;i<4;i++){gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);gl.enableVertexAttribArray(i)}
+  const packed=compact&&buf===fixed,stride=packed?32:40
+  for(let i=0;i<4;i++){
+   gl.vertexAttribPointer(i,i===3?1:3,packed&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,false,stride,i===3?stride-4:i*12)
+   gl.enableVertexAttribArray(i)
+  }
+ }
+ // Static tint originates as three bytes. Compact it in the engine's
+ // scratch buffer, preserving float positions, normals, UVs and flags.
+ function cityData(start,end){
+  const v=pack(start,end,0,0)
+  if(!compact)return v
+  const words=new Uint32Array(v.buffer,v.byteOffset,v.length)
+  let j=0
+  for(let i=0;i<v.length;i+=10){
+   for(let k=0;k<6;k++)words[j++]=words[i+k]
+   words[j++]=v[i+6]|v[i+7]<<8|v[i+8]<<16
+   words[j++]=words[i+9]
+  }
+  return words.subarray(0,j)
  }
  function pack(start,end,veh,hood){
   let p=E.pack(start,end,veh,hood)
@@ -2145,7 +2182,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,solarMap)
   gl.uniform1i(u.lightPass,0);gl.uniform1f(u.shadowSize,target)
  }
- let fixed=gl.createBuffer(),dyn=gl.createBuffer(),back=gl.createBuffer()
+ const dyn=gl.createBuffer(),back=gl.createBuffer()
  // Reuse the airport and neighborhood mesh across shadow, reflection and
  // main passes. A new buffer upload is needed only after a cell change.
  const streamed=gl.createBuffer()
@@ -2168,7 +2205,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   gl.drawArrays(gl.TRIANGLES,0,count)
   gl.uniform3f(u.rigidShell,0,0,0)
  }
- let uploaded=false,carCount=-1,cachedShell=null,bayView=false
+ let uploaded=false,carCount=-1,cachedShell=null,bayView=false,carResident=false
  function drawRivals(glass,X,Y,Z,A,B,C,D,extent){
   if(typeof RivalModels!=='undefined'&&RivalModels.submit(gl,u,glass,X,Y,Z,A,B,C,D,extent))bind(dyn)
  }
@@ -2256,6 +2293,7 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   bind(dyn)
  }
  function drawCar(){
+  carResident=true
   const range=carRanges[vehicle],end=range[1]
   let first=range[0]
   gl.uniform1i(u.mode,1)
@@ -2292,7 +2330,17 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
  function streamPrefix(){
   const cache=typeof Lands==='undefined'?null:Lands.cache
   staticEnd=cache?cache.end:dynamicStart
-  if(!cache||cache.epoch===built)return
+  if(!cache){
+   if(compact&&built!==-1){
+    // On return to Pacifica the streamed island is no longer drawn.
+    for(const buffer of [streamed,streamGlass]){
+     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
+    }
+    built=-1;glassCount=0
+   }
+   return
+  }
+  if(cache.epoch===built)return
   built=cache.epoch
   glassCount=E.glassTriangles()
   if(glassCount){
@@ -2326,10 +2374,10 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   }
   bind(dyn)
  }
- bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*120,gl.STATIC_DRAW)
+ bind(fixed);gl.bufferData(gl.ARRAY_BUFFER,worldEnd*cityStride,gl.STATIC_DRAW)
  for(let i=0;i<trailBase;i+=40000){
   if(i%80000===0)await stage('UPLOADING CITY',96+floor(2*i/trailBase))
-  gl.bufferSubData(gl.ARRAY_BUFFER,i*120,pack(i,min(trailBase,i+40000),0,0))
+  gl.bufferSubData(gl.ARRAY_BUFFER,i*cityStride,cityData(i,min(trailBase,i+40000)))
  }
  bind(back);let q=new Float32Array(30);q[0]=q[1]=q[11]=q[20]=-1;q[10]=q[21]=3
  gl.bufferData(gl.ARRAY_BUFFER,q,gl.STATIC_DRAW)
@@ -2429,6 +2477,12 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
   const query=timerStart()
   streamPrefix()
   const flying=typeof Dispatch!=='undefined'&&!!Dispatch.plane
+  if(compact&&flying&&carResident){
+   for(const buffer of [shellMesh,shellGlass,carMesh]){
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW)
+   }
+   cachedShell=null;glassShellSize=0;carResident=false
+  }
   gl.uniform1i(u.flying,+flying)
   if(typeof AirModels!=='undefined'&&AirModels.shade)AirModels.shade.upload(gl,u,castMap)
   if(flying){
@@ -2440,8 +2494,8 @@ async function graphics(stage=async()=>{},compact=false,register=()=>{}){
    bind(fixed);gl.activeTexture(gl.TEXTURE7)
    for(let slot of changedPatches){
     let patch=horizon[slot];if(!patch)continue
-    gl.bufferSubData(gl.ARRAY_BUFFER,patch.first*120,pack(patch.first,patch.last,0,0))
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,slot,1024,568,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(E.memory.buffer,E.shadeTile(slot),1024*568))
+    gl.bufferSubData(gl.ARRAY_BUFFER,patch.first*cityStride,cityData(patch.first,patch.last))
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,slot,1024/stepShadow,568/stepShadow,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,shadowRows(E.shadeTile(slot),1024,568))
    }
    changedPatches.clear();clipped=null;lastX=1e6
   }

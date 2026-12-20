@@ -50,14 +50,18 @@ function calibrateCockpit(rig){
 const localDriver={rig:null,renderer:null,car:null,adjust:{x:0,y:0,z:0},idle:null,request:0}
 const seatFields=['seatX','seatY','seatZ']
 const originalStatus=$('originalStatus')
+function releaseCabin(){
+ clearTimeout(localDriver.idle)
+ localDriver.renderer?.dispose()
+ Object.assign(localDriver,{rig:null,renderer:null,car:null})
+}
 function localSelection(){
  const active=!!edition?.original
  clearTimeout(localDriver.idle)
  if(!active&&localDriver.renderer){
   localDriver.idle=setTimeout(()=>{
    if(edition?.original||!localDriver.renderer)return
-   localDriver.renderer.dispose()
-   Object.assign(localDriver,{rig:null,renderer:null,car:null})
+   releaseCabin()
   },typeof mobileDisplay!=='undefined'&&mobileDisplay?350:20000)
  }
  document.body.classList.toggle('localModel',active)
@@ -148,7 +152,7 @@ function importCabinRenderer(){
  if(cabinImport)return cabinImport
  cabinImport=new Promise((resolve,reject)=>{
   const tag=document.createElement('script')
-  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js?v=34'
+  tag.src=cabinScript?'data:text/javascript;base64,'+cabinScript:'coach/driver.js?v=34.1'
   tag.onload=()=>resolve(window.OriginalDriver)
   tag.onerror=()=>{cabinImport=null;reject(Error('Cannot load the cabin renderer. Please reconnect.'))}
   document.head.appendChild(tag)
@@ -168,6 +172,7 @@ async function cabinData(key,signal){
 let cabinFetch=null,cabinQueue=Promise.resolve()
 async function loadCabin(m,b){
  if(!allowLocal())return
+ if(mobileDisplay){abortEdition();guardLoad()}
  cabinFetch?.abort()
  const controller=cabinFetch=new AbortController()
  const generation=++localDriver.request,request=++editionRequest
@@ -182,7 +187,7 @@ async function loadCabin(m,b){
     if(!live())return
     const data=await Promise.all([importCabinRenderer(),cabinData(m.key,controller.signal)])
     if(!live())return
-    api=data[0];rig=await api.load(data[1])
+    api=data[0];rig=await api.load(data[1],mobileDisplay?controller.signal:undefined)
    }
    if(typeof mobileDisplay!=='undefined'&&mobileDisplay){
     const task=cabinQueue.then(load)
@@ -213,7 +218,7 @@ async function loadCabin(m,b){
   $('pages').scrollTop=0;dirty=true
   Dispatch.persist()
  }catch(error){
-  if(generation===localDriver.request){
+  if(generation===localDriver.request&&!controller.signal.aborted){
    originalStatus.textContent=$('editionStatus').textContent=error.message||'Could not open this model.'
   }
  }finally{

@@ -853,7 +853,7 @@ function coastalLife(){
 // Pack two tangent slopes, grain roughness and cavity occlusion into one
 // texture sample. The Sobel kernel wraps so the mip edges meet on long roads.
 function pavementRelief(source,stone){
- return texture(9,(b,n)=>{
+ return texture(images[source].width===256?8:9,(b,n)=>{
   if(surfaceScan(b,n,stone?3:1))return
   const input=new Uint8Array(E.memory.buffer,E.surface(source),n*n*4)
   const out=b.createImageData(n,n),dest=out.data,mask=n-1
